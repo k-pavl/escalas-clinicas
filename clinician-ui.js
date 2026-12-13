@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Panel Profesional Privado (v1.0.0)
+ * Escalas Clínicas — Panel Profesional Privado (v1.0.1)
  * - Acceso exclusivo mediante Google Sign-In (OAuth 2.0)
  * - Bóveda cifrada AES-GCM sincronizada en 3 dispositivos (PC casa, PC trabajo, celular)
  * - Gráficos SVG, contraste Paciente vs. Allegado, seguimiento longitudinal + CGI-S/I
@@ -1336,8 +1336,7 @@ window.ClinicianUI = (function () {
         ];
         lines.push(row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';'));
       });
-      downloadFile('escalas-clinicas-resumen-' + new Date().toISOString().slice(0, 10) + '.csv', '﻿' + lines.join('
-'), 'text/csv;charset=utf-8');
+      downloadFile('escalas-clinicas-resumen-' + new Date().toISOString().slice(0, 10) + '.csv', '\uFEFF' + lines.join('\r\n'), 'text/csv;charset=utf-8');
       modal.remove();
     });
   }
@@ -1454,10 +1453,8 @@ window.ClinicianUI = (function () {
         const link = btn.getAttribute('data-copy-wa');
         const rol = btn.getAttribute('data-wa-rol');
         const msg = rol === 'Allegado'
-          ? `Hola, te comparto este enlace para completar un cuestionario breve como allegado para la evaluación en el consultorio de Pablo Fleitas Rumak. Podés completarlo por partes y retomarlo desde el celular o la computadora con el mismo link:
-${link}`
-          : `Hola, te comparto el enlace para completar las escalas de evaluación antes de la consulta. No hace falta hacerlo todo de una vez: tu avance se guarda por bloques y podés empezar en el celular y seguir en la computadora con este mismo link:
-${link}`;
+          ? `Hola, te comparto este enlace para completar un cuestionario breve como allegado para la evaluación en el consultorio de Pablo Fleitas Rumak. Podés completarlo por partes y retomarlo desde el celular o la computadora con el mismo link:\n${link}`
+          : `Hola, te comparto el enlace para completar las escalas de evaluación antes de la consulta. No hace falta hacerlo todo de una vez: tu avance se guarda por bloques y podés empezar en el celular y seguir en la computadora con este mismo link:\n${link}`;
         navigator.clipboard.writeText(msg).then(() => showToast('Mensaje listo para pegar en WhatsApp.'));
       });
     });

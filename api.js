@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Capa de Datos, Persistencia Local y Bóveda Cifrada (v1.0.0)
+ * Escalas Clínicas — Capa de Datos, Persistencia Local y Bóveda Cifrada (v1.0.1)
  * - Comunicación CORS-safe con Google Apps Script (text/plain)
  * - Respaldo local en IndexedDB (migraciones no destructivas)
  * - Bóveda cifrada AES-GCM 256-bit (Web Crypto API) sincronizada entre dispositivos
@@ -10,7 +10,7 @@ window.AppAPI = (function () {
 
   const DB_NAME = 'EscalasClinicasDB';
   const DB_VERSION = 1;
-  let idToken = sessionStorage.getItem('ec_id_token') || '';
+  let idToken = (function(){ try { return sessionStorage.getItem('ec_id_token') || ''; } catch (e) { return ''; } })();
   let dbPromise = null;
 
   function isDemoMode() {
@@ -20,8 +20,10 @@ window.AppAPI = (function () {
 
   function setIdToken(token) {
     idToken = token || '';
-    if (idToken) sessionStorage.setItem('ec_id_token', idToken);
-    else sessionStorage.removeItem('ec_id_token');
+    try {
+      if (idToken) sessionStorage.setItem('ec_id_token', idToken);
+      else sessionStorage.removeItem('ec_id_token');
+    } catch (e) { /* modo privado sin sessionStorage */ }
   }
 
   function getIdToken() { return idToken; }
@@ -31,16 +33,20 @@ window.AppAPI = (function () {
   // ===========================================================================
   function openDb() {
     if (dbPromise) return dbPromise;
-    dbPromise = new Promise((resolve, reject) => {
-      if (!window.indexedDB) return resolve(null);
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
-      req.onupgradeneeded = (ev) => {
-        const db = ev.target.result;
-        if (!db.objectStoreNames.contains('drafts')) db.createObjectStore('drafts', { keyPath: 'token' });
-        if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv', { keyPath: 'key' });
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+    dbPromise = new Promise((resolve) => {
+      try {
+        if (!window.indexedDB) return resolve(null);
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (ev) => {
+          const db = ev.target.result;
+          if (!db.objectStoreNames.contains('drafts')) db.createObjectStore('drafts', { keyPath: 'token' });
+          if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv', { keyPath: 'key' });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (e) {
+        resolve(null);
+      }
     });
     return dbPromise;
   }
