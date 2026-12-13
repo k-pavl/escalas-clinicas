@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Escalas Clínicas</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <div class="boot-screen">
+      <div class="spinner" aria-hidden="true"></div>
+      <p>Cargando aplicación...</p>
+    </div>
+  </div>
+
+  <!-- Contenedor oculto en pantalla, exclusivo para impresión / Guardar como PDF -->
+  <section id="print-report" class="print-only" aria-hidden="true"></section>
+
+  <!-- Toast flotante para avisos breves y botón rápido de Deshacer -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Scripts modulares en orden de dependencia (sin frameworks ni compilación) -->
+  <script src="config.js"></script>
+  <script src="scoring.js"></script>
+  <script src="api.js"></script>
+  <script src="patient-ui.js"></script>
+  <script src="clinician-ui.js"></script>
+  <script>
+    (function boot() {
+      document.title = window.APP_CONFIG.APP_SHORT_NAME || 'Escalas Clínicas';
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get('t');
+      if (token) {
+        window.PatientUI.init(token.trim());
+      } else {
+        window.ClinicianUI.init();
+      }
+    })();
+  </script>
+</body>
+</html>
