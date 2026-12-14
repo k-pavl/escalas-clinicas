@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <title>Escalas Clínicas</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.1">
+  <link rel="stylesheet" href="styles.css?v=1.1.0">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -16,18 +16,23 @@
     </div>
   </div>
 
-  <!-- Contenedor oculto en pantalla, exclusivo para impresión / Guardar como PDF -->
+  <!-- Contenedor exclusivo para impresión / Guardar como PDF (Paciente o Historia Clínica) -->
   <section id="print-report" class="print-only" aria-hidden="true"></section>
 
-  <!-- Toast flotante para avisos breves y botón rápido de Deshacer -->
+  <!-- Notificaciones breves -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <!-- Scripts modulares en orden de dependencia (sin frameworks ni compilación) -->
-  <script src="config.js?v=1.0.1"></script>
-  <script src="scoring.js?v=1.0.1"></script>
-  <script src="api.js?v=1.0.1"></script>
-  <script src="patient-ui.js?v=1.0.1"></script>
-  <script src="clinician-ui.js?v=1.0.1"></script>
+  <!-- 12 módulos planos en orden de dependencia (sin frameworks ni compilación) -->
+  <script src="config.js?v=1.1.0"></script>
+  <script src="scoring.js?v=1.1.0"></script>
+  <script src="charts.js?v=1.1.0"></script>
+  <script src="api.js?v=1.1.0"></script>
+  <script src="manual-ui.js?v=1.1.0"></script>
+  <script src="settings-ui.js?v=1.1.0"></script>
+  <script src="reports.js?v=1.1.0"></script>
+  <script src="interview-ui.js?v=1.1.0"></script>
+  <script src="patient-ui.js?v=1.1.0"></script>
+  <script src="clinician-ui.js?v=1.1.0"></script>
   <script>
     (function boot() {
       function showBootError(msg) {
@@ -37,7 +42,7 @@
           '<main class="container"><div class="card">' +
           '<h2 class="card-title">No se pudo iniciar la aplicación</h2>' +
           '<p class="card-desc">' + String(msg || 'Error inesperado al cargar los módulos.').replace(/</g, '&lt;') + '</p>' +
-          '<p class="small muted" style="margin-top:10px;">Probá recargar la página (Ctrl+F5 / Cmd+Shift+R). Si el problema persiste, verificá que todos los archivos de <code>frontend/</code> estén en la raíz del repositorio.</p>' +
+          '<p class="small muted" style="margin-top:10px;">Probá recargar la página (Ctrl+F5 / Cmd+Shift+R). Verificá que los 12 archivos de <code>frontend/</code> estén en la raíz del repositorio.</p>' +
           '</div></main>';
       }
 

@@ -1,230 +1,418 @@
 /**
- * Escalas Clínicas — Interfaz de Paciente y Allegado (v1.0.0)
- * - Bloques cortos con autocolapso al completarse (editable mientras sea borrador)
- * - Guardado automático en nube por bloque completado y barra inferior fija
- * - Bloqueo en solo lectura tras enviar y pantalla de confirmación sobria
+ * Escalas Clínicas — Vista Paciente / Allegado (v1.1.0)
+ * - Barra superior fija (sticky) con título, consigna y referencia numérica de la escala activa.
+ * - Acordeón automático en todas las escalas: abre solo el bloque activo.
+ * - Botón "Guardar y continuar" al pie de cada bloque con guardado local + nube.
+ * - Aviso suave ante ítems pendientes con opción discreta "Continuar sin responderlas" (nunca imputa 1).
+ * - Comentarios siempre visibles debajo de cada ítem para fomentar ejemplos clínicos.
+ * - Soporte de casillas múltiples (ámbitos) y edad de inicio (con "No sé" en Allegado).
  */
 window.PatientUI = (function () {
   'use strict';
 
-  const state = {
+  const SCALE_OPTIONS = {
+    likert_1_4: [
+      { v: 1, l: 'Nunca o casi nunca' },
+      { v: 2, l: 'A veces' },
+      { v: 3, l: 'A menudo' },
+      { v: 4, l: 'Muy a menudo' }
+    ],
+    likert_0_3: [
+      { v: 0, l: 'Nunca' },
+      { v: 1, l: 'Varios días / A veces' },
+      { v: 2, l: 'Más de la mitad / A menudo' },
+      { v: 3, l: 'Casi siempre / Muy a menudo' }
+    ],
+    isi_0_4: [
+      { v: 0, l: '0 · Ninguno' },
+      { v: 1, l: '1 · Leve' },
+      { v: 2, l: '2 · Moderado' },
+      { v: 3, l: '3 · Grave' },
+      { v: 4, l: '4 · Muy grave' }
+    ],
+    yes_no: [
+      { v: 'Sí', l: 'Sí' },
+      { v: 'No', l: 'No' }
+    ],
+    bfis_0_9_no: [
+      { v: 0, l: '0' }, { v: 1, l: '1' }, { v: 2, l: '2' }, { v: 3, l: '3' },
+      { v: 4, l: '4' }, { v: 5, l: '5' }, { v: 6, l: '6' }, { v: 7, l: '7' },
+      { v: 8, l: '8' }, { v: 9, l: '9' }, { v: 'NO', l: 'NO' }
+    ]
+  };
+
+  let state = {
     token: '',
     assignment: null,
     scales: [],
-    respuestas: {},
-    comentarios: {},
-    metadatos: {},
-    collapsed: {},
-    openComments: {},
-    saving: false,
-    lastSaved: '',
-    dirty: false
+    flatBlocks: [], // [{ key, scaleIdx, blockIdx, scale, block, isLastOfScale }]
+    activeBlockKey: '',
+    draft: { respuestas: {}, comentarios: {}, metadatos: {} },
+    missingWarnBlocks: {}, // blockKey -> [itemIds]
+    syncStatus: 'Listo',
+    isSaving: false,
+    lastSavedAt: ''
   };
 
   function esc(s) {
-    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
   function showToast(msg) {
-    const c = document.getElementById('toast-container');
-    if (!c) return;
+    const box = document.getElementById('toast-container');
+    if (!box) return;
     const el = document.createElement('div');
     el.className = 'toast';
     el.innerHTML = `<span>${esc(msg)}</span>`;
-    c.appendChild(el);
-    setTimeout(() => { el.remove(); }, 3500);
+    box.appendChild(el);
+    setTimeout(() => { if (el.parentNode) el.remove(); }, 3400);
   }
 
-  async function init(token) {
-    state.token = token;
-    document.body.classList.remove('theme-oled'); // Estética clara y legible siempre para el paciente
-    const app = document.getElementById('app');
-
-    try {
-      const res = await window.AppAPI.patientLoad(token);
-      if (res.locked) {
-        renderSubmittedScreen(res.enviado_en, res.rol);
-        return;
-      }
-      state.assignment = res.assignment;
-      state.scales = res.scales || [];
-      state.respuestas = (res.draft && res.draft.respuestas) || {};
-      state.comentarios = (res.draft && res.draft.comentarios) || {};
-      state.metadatos = (res.draft && res.draft.metadatos) || {};
-      state.lastSaved = state.assignment.actualizado_en || '';
-
-      // Autocolapsar inicialmente solo los bloques que ya estaban 100 % completos en el borrador
-      state.scales.forEach(sc => {
-        (sc.blocks || []).forEach(b => {
-          const bKey = sc.scale_id + ':' + b.id;
-          if (isBlockComplete(sc.scale_id, b)) state.collapsed[bKey] = true;
-        });
-      });
-
-      renderForm();
-    } catch (err) {
-      app.innerHTML = `
-        <header class="topbar"><div class="topbar-inner">
-          <div><h1 class="brand-title">${esc(window.APP_CONFIG.APP_HEADER_TITLE)}</h1></div>
-        </div></header>
-        <main class="container">
-          <div class="card">
-            <h2 class="card-title">No se pudo abrir el cuestionario</h2>
-            <p class="card-desc">${esc(err.message)}</p>
-            <p class="small muted" style="margin-top:12px;">Si considerás que se trata de un error, solicitalo nuevamente al consultorio.</p>
-          </div>
-        </main>`;
+  function getScaleOptions(sc) {
+    if (sc.scale_id === 'aci_cds') {
+      return [{ v: 0, l: 'Nunca' }, { v: 1, l: 'A veces' }, { v: 2, l: 'A menudo' }, { v: 3, l: 'Muy a menudo' }];
     }
+    if (sc.scale_id === 'phq9' || sc.scale_id === 'gad7') {
+      return [{ v: 0, l: 'Nunca' }, { v: 1, l: 'Varios días' }, { v: 2, l: 'Más de la mitad' }, { v: 3, l: 'Casi todos los días' }];
+    }
+    return SCALE_OPTIONS[sc.scale_type] || SCALE_OPTIONS.likert_1_4;
   }
 
-  function isItemAnswered(scaleId, itemId) {
-    const v = state.respuestas[scaleId] && state.respuestas[scaleId][itemId];
-    return v !== undefined && v !== null && v !== '';
+  function isHighScore(sc, val) {
+    if (val === undefined || val === null || val === '' || val === 'NO') return false;
+    const n = Number(val);
+    if (Number.isNaN(n)) return false;
+    if (sc.scale_type === 'likert_1_4') return n >= 3;
+    if (sc.scale_type === 'bfis_0_9_no') return n >= 5;
+    if (sc.scale_type === 'likert_0_3') return n >= 2;
+    if (sc.scale_type === 'isi_0_4') return n >= 3;
+    return false;
   }
 
-  function isBlockComplete(scaleId, block) {
-    return (block.items || []).every(it => isItemAnswered(scaleId, it.id));
+  function ensureScaleResp(scaleId) {
+    if (!state.draft.respuestas[scaleId]) state.draft.respuestas[scaleId] = {};
+    return state.draft.respuestas[scaleId];
   }
 
-  function computeProgress() {
-    let total = 0, answered = 0;
-    state.scales.forEach(sc => {
-      (sc.blocks || []).forEach(b => {
-        (b.items || []).forEach(it => {
-          total++;
-          if (isItemAnswered(sc.scale_id, it.id)) answered++;
+  function countBlockProgress(scaleId, block) {
+    const r = state.draft.respuestas[scaleId] || {};
+    let answered = 0;
+    const missingIds = [];
+    block.items.forEach(it => {
+      const v = r[it.id];
+      if (v !== undefined && v !== null && String(v).trim() !== '') answered++;
+      else missingIds.push(it.id);
+    });
+    return { answered, total: block.items.length, missingIds };
+  }
+
+  function computeTotalProgress() {
+    let answered = 0, total = 0;
+    state.flatBlocks.forEach(fb => {
+      const p = countBlockProgress(fb.scale.scale_id, fb.block);
+      answered += p.answered;
+      total += p.total;
+    });
+    return { answered, total, pct: total ? Math.round((answered / total) * 100) : 0 };
+  }
+
+  function buildFlatBlocks() {
+    const flat = [];
+    state.scales.forEach((sc, si) => {
+      const blks = sc.blocks || [];
+      blks.forEach((b, bi) => {
+        flat.push({
+          key: sc.scale_id + '__' + b.id,
+          scaleIdx: si,
+          blockIdx: bi,
+          scale: sc,
+          block: b,
+          isLastOfScale: bi === blks.length - 1
         });
       });
     });
-    const pct = total ? Math.round((answered / total) * 100) : 0;
-    return { total, answered, pct };
+    state.flatBlocks = flat;
+    // Abrir inicialmente el primer bloque con pendientes (o el primero si están todos completos)
+    const firstPending = flat.find(fb => countBlockProgress(fb.scale.scale_id, fb.block).missingIds.length > 0);
+    state.activeBlockKey = (firstPending || flat[0] || {}).key || '';
   }
 
-  function renderForm() {
-    const app = document.getElementById('app');
-    const isAllegado = state.assignment && state.assignment.rol === 'Allegado';
-    const vinculo = (state.assignment && state.assignment.vinculo) || '';
-    const prog = computeProgress();
+  function getActiveScale() {
+    const fb = state.flatBlocks.find(x => x.key === state.activeBlockKey) || state.flatBlocks[0];
+    return fb ? fb.scale : null;
+  }
 
-    let html = `
-      <header class="topbar">
-        <div class="topbar-inner">
-          <div>
-            <h1 class="brand-title">${esc(window.APP_CONFIG.APP_HEADER_TITLE)}</h1>
-            <p class="brand-sub">${isAllegado ? 'Cuestionario para familiar / allegado' + (vinculo ? ' (' + esc(vinculo) + ')' : '') : 'Cuestionario de evaluación'}</p>
-          </div>
-          <span class="badge badge-primary">${prog.answered} de ${prog.total}</span>
-        </div>
-      </header>
-      <main class="container">
-        <div class="card">
-          <h2 class="card-title">${isAllegado ? 'Gracias por colaborar con esta evaluación' : 'Indicaciones antes de comenzar'}</h2>
-          <p class="card-desc">
-            ${isAllegado
-              ? 'Respondé cada afirmación pensando en cómo observás a la persona evaluada. No hay respuestas correctas ni incorrectas.'
-              : 'Respondé según tu experiencia habitual. No es necesario completarlo todo de una sola vez: cada vez que terminás un bloque tu avance se guarda automáticamente y podés continuar más tarde desde tu celular o desde una computadora con este mismo enlace.'}
-          </p>
-          ${state.assignment.notas_asignacion ? `<p class="small muted" style="margin-top:8px;"><strong>Nota:</strong> ${esc(state.assignment.notas_asignacion)}</p>` : ''}
-        </div>
-    `;
+  function updateStickyLegend(sc) {
+    const box = document.getElementById('patient-sticky-legend');
+    if (!box || !sc) return;
+    box.querySelector('.patient-sticky-title').textContent = sc.titulo || '';
+    box.querySelector('.patient-sticky-inst').textContent = sc.instrucciones || '';
+    const scaleLine = box.querySelector('.patient-sticky-scale');
+    if (sc.legend_text) {
+      scaleLine.textContent = sc.legend_text;
+      scaleLine.style.display = '';
+    } else {
+      scaleLine.style.display = 'none';
+    }
+  }
 
-    state.scales.forEach((sc, sIdx) => {
-      html += `
-        <section class="card scale-header-card" data-scale="${esc(sc.scale_id)}">
-          <div class="card-header" style="margin-bottom:4px;">
-            <div>
-              <span class="badge badge-accent">Parte ${sIdx + 1} de ${state.scales.length}</span>
-              <h2 class="card-title" style="margin-top:6px;">${esc(sc.titulo)}</h2>
-            </div>
-          </div>
-          <p class="card-desc">${esc(sc.instrucciones || '')}</p>
-          ${sc.escala_referencia ? `<div class="scale-ref">${esc(sc.escala_referencia)}</div>` : ''}
-        </section>
-      `;
+  function updateFooterUI() {
+    const prog = computeTotalProgress();
+    const txt = document.getElementById('pt-progress-text');
+    const fill = document.getElementById('pt-progress-fill');
+    const syncEl = document.getElementById('pt-sync-label');
+    if (txt) txt.textContent = `${prog.answered} de ${prog.total} respondidas (${prog.pct}%)`;
+    if (fill) fill.style.width = prog.pct + '%';
+    if (syncEl) syncEl.textContent = state.syncStatus;
+  }
 
-      (sc.blocks || []).forEach(block => {
-        const bKey = sc.scale_id + ':' + block.id;
-        const complete = isBlockComplete(sc.scale_id, block);
-        const collapsed = !!state.collapsed[bKey];
-        const doneCount = block.items.filter(it => isItemAnswered(sc.scale_id, it.id)).length;
-        const optClass = sc.options.length === 2 ? 'opt-2' : (sc.options.length === 5 ? 'opt-5' : (sc.options.length > 6 ? 'opt-bfis' : ''));
+  async function saveDraft(remote) {
+    if (remote && state.isSaving) return;
+    if (remote) { state.isSaving = true; state.syncStatus = 'Guardando en la nube...'; updateFooterUI(); }
+    try {
+      const res = await window.AppAPI.patientSaveDraft(state.token, state.draft, !remote);
+      if (remote) {
+        const hhmm = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+        state.lastSavedAt = hhmm;
+        state.syncStatus = `Guardado en la nube (${hhmm})`;
+      } else {
+        state.syncStatus = 'Avance respaldado localmente';
+      }
+      return res;
+    } catch (err) {
+      state.syncStatus = 'Guardado en este dispositivo (pendiente de señal)';
+      if (remote) showToast('Sin conexión: tu avance quedó guardado en este dispositivo.');
+    } finally {
+      if (remote) state.isSaving = false;
+      updateFooterUI();
+    }
+  }
 
-        html += `
-          <div class="block-card ${complete ? 'is-complete' : ''} ${collapsed ? 'is-collapsed' : ''}" id="blk-${esc(bKey)}">
-            <button type="button" class="block-head" data-toggle-block="${esc(bKey)}">
-              <div class="block-title-wrap">
-                <span class="block-title">${esc(block.title)}</span>
-                <span class="block-meta">${doneCount} de ${block.items.length} respondidas</span>
+  function renderExtraFields(sc) {
+    const extras = sc.extra_fields || [];
+    if (!extras.length) return '';
+    const r = state.draft.respuestas[sc.scale_id] || {};
+    return `
+      <div class="card-subtle" style="margin-top:14px;margin-bottom:4px;">
+        <div class="small" style="font-weight:700;color:var(--primary);margin-bottom:8px;">Preguntas de cierre de ${esc(sc.titulo_corto)}</div>
+        ${extras.map(ef => {
+          const cur = r[ef.id];
+          if (ef.type === 'checkboxes') {
+            const arr = Array.isArray(cur) ? cur : (cur ? [cur] : []);
+            return `
+              <div class="field" style="margin-bottom:10px;">
+                <label>${esc(ef.label)}</label>
+                <div class="checkbox-group">
+                  ${(ef.options || []).map(opt => `
+                    <label class="checkbox-pill">
+                      <input type="checkbox" data-extra-cb="${esc(sc.scale_id)}" data-field="${esc(ef.id)}" value="${esc(opt)}" ${arr.indexOf(opt) !== -1 ? 'checked' : ''}>
+                      <span>${esc(opt)}</span>
+                    </label>
+                  `).join('')}
+                </div>
               </div>
-              <div style="display:flex;align-items:center;gap:8px;">
-                ${complete ? '<span class="badge badge-ok">Completado</span>' : '<span class="badge">Pendiente</span>'}
-                <span class="small muted">${collapsed ? 'Editar ▾' : 'Ocultar ▴'}</span>
+            `;
+          }
+          if (ef.type === 'age_input') {
+            const isUnk = String(cur || '') === 'No sé';
+            return `
+              <div class="field" style="margin-bottom:10px;">
+                <label>${esc(ef.label)}</label>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                  <input type="number" min="2" max="90" class="input" style="max-width:130px;"
+                    data-extra-age="${esc(sc.scale_id)}" data-field="${esc(ef.id)}"
+                    value="${isUnk ? '' : esc(cur || '')}" ${isUnk ? 'disabled' : ''} placeholder="${esc(ef.placeholder || 'Ej.: 8')}">
+                  ${ef.allow_unknown ? `
+                    <label class="checkbox-pill">
+                      <input type="checkbox" data-extra-age-unk="${esc(sc.scale_id)}" data-field="${esc(ef.id)}" ${isUnk ? 'checked' : ''}>
+                      <span>No sé</span>
+                    </label>
+                  ` : ''}
+                </div>
               </div>
-            </button>
-            <div class="block-body">
-        `;
-
-        block.items.forEach(item => {
-          const curVal = state.respuestas[sc.scale_id] ? state.respuestas[sc.scale_id][item.id] : undefined;
-          const commKey = sc.scale_id + '.' + item.id;
-          const commVal = state.comentarios[commKey] || '';
-          const showComm = !!state.openComments[commKey] || commVal !== '';
-
-          html += `
-            <div class="q-item ${curVal !== undefined && curVal !== '' ? 'answered' : ''}">
-              <div class="q-top">
-                <span class="q-num">${item.num}</span>
-                <p class="q-text">${esc(item.text)}</p>
-              </div>
-              <div class="opt-row ${optClass}">
-                ${sc.options.map(opt => {
-                  const sel = String(curVal) === String(opt.v);
-                  return `<button type="button" class="opt-btn ${sel ? 'selected' : ''}" data-scale="${esc(sc.scale_id)}" data-block="${esc(block.id)}" data-item="${esc(item.id)}" data-val="${esc(opt.v)}">
-                    <span class="opt-val">${esc(opt.l)}</span>
-                    ${opt.d ? `<span class="opt-lbl">${esc(opt.d)}</span>` : ''}
-                  </button>`;
-                }).join('')}
-              </div>
-              <button type="button" class="q-comment-toggle" data-comm-toggle="${esc(commKey)}">
-                ${showComm ? 'Ocultar comentario' : '+ Agregar comentario (opcional)'}
-              </button>
-              <div class="q-comment-box ${showComm ? '' : 'hidden'}">
-                <input type="text" class="input" data-comm-input="${esc(commKey)}" value="${esc(commVal)}" placeholder="Podés agregar una aclaración o ejemplo si lo necesitás...">
-              </div>
-            </div>
-          `;
-        });
-
-        html += `</div></div>`;
-      });
-
-      // Campos complementarios de la escala (ámbitos, P2–P5 de MDQ, impacto de PHQ-9)
-      if (sc.extra_fields && sc.extra_fields.length > 0) {
-        html += `<div class="card-subtle">`;
-        sc.extra_fields.forEach(ef => {
-          const cur = (state.respuestas[sc.scale_id] && state.respuestas[sc.scale_id][ef.id]) || '';
-          html += `
+            `;
+          }
+          return `
             <div class="field" style="margin-bottom:10px;">
               <label>${esc(ef.label)}</label>
-              <select class="select" data-extra-scale="${esc(sc.scale_id)}" data-extra-id="${esc(ef.id)}">
+              <select class="select" data-extra-sel="${esc(sc.scale_id)}" data-field="${esc(ef.id)}">
                 <option value="">Seleccioná una opción...</option>
                 ${(ef.options || []).map(o => `<option value="${esc(o)}" ${cur === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}
               </select>
             </div>
           `;
-        });
-        html += `</div>`;
-      }
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderLockedScreen(enviadoEn, rol) {
+    const app = document.getElementById('app');
+    const fecha = enviadoEn ? window.AppScoring.formatDateAR(enviadoEn) : '';
+    app.innerHTML = `
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div>
+            <h1 class="brand-title">${esc(window.APP_CONFIG.APP_HEADER_TITLE)}</h1>
+            <p class="brand-sub">${rol === 'Allegado' ? 'Cuestionario para informante / allegado' : 'Evaluación clínica'}</p>
+          </div>
+        </div>
+      </header>
+      <main class="container">
+        <div class="card" style="text-align:center;padding:30px 22px;">
+          <span class="badge badge-ok" style="margin-bottom:12px;">Cuestionario enviado</span>
+          <h2 class="card-title" style="font-size:1.25rem;">Muchas gracias por completar las escalas</h2>
+          <p class="card-desc" style="max-width:520px;margin:10px auto 0;">
+            Tus respuestas ya fueron recibidas${fecha ? ' el ' + fecha : ''} y quedaron cerradas en modo de solo lectura.
+            El profesional las revisará para conversarlas en consulta.
+          </p>
+        </div>
+      </main>
+    `;
+  }
+
+  function renderErrorScreen(msg) {
+    document.getElementById('app').innerHTML = `
+      <main class="container">
+        <div class="card">
+          <h2 class="card-title">No se pudo abrir el cuestionario</h2>
+          <p class="card-desc">${esc(msg)}</p>
+        </div>
+      </main>
+    `;
+  }
+
+  function renderForm() {
+    const app = document.getElementById('app');
+    const isInformant = state.assignment.rol === 'Allegado';
+    const activeScale = getActiveScale();
+
+    let scalesHtml = '';
+    state.scales.forEach((sc, si) => {
+      const opts = getScaleOptions(sc);
+      const optClass = sc.scale_type === 'bfis_0_9_no' ? 'opt-bfis' : (sc.scale_type === 'yes_no' ? 'opt-2' : (sc.scale_type === 'isi_0_4' ? 'opt-5' : ''));
+      const scaleBlocks = state.flatBlocks.filter(fb => fb.scaleIdx === si);
+
+      scalesHtml += `
+        <section class="scale-section" data-scale-section="${esc(sc.scale_id)}">
+          <div class="card scale-header-card">
+            <h2 class="card-title">${esc(sc.titulo)}</h2>
+            <p class="card-desc">${esc(sc.instrucciones || '')}</p>
+            ${sc.legend_text ? `<div class="scale-ref">${esc(sc.legend_text)}</div>` : ''}
+          </div>
+      `;
+
+      scaleBlocks.forEach(fb => {
+        const b = fb.block;
+        const prog = countBlockProgress(sc.scale_id, b);
+        const isComplete = prog.missingIds.length === 0;
+        const isOpen = fb.key === state.activeBlockKey;
+        const warnMissing = state.missingWarnBlocks[fb.key] || [];
+        const flatIdx = state.flatBlocks.findIndex(x => x.key === fb.key);
+        const isVeryLast = flatIdx === state.flatBlocks.length - 1;
+        const scaleResp = state.draft.respuestas[sc.scale_id] || {};
+
+        scalesHtml += `
+          <div class="block-card ${isComplete ? 'is-complete' : ''} ${isOpen ? '' : 'is-collapsed'}" data-block-card="${esc(fb.key)}" data-scale-id="${esc(sc.scale_id)}">
+            <button type="button" class="block-head" data-toggle-block="${esc(fb.key)}">
+              <div class="block-title-wrap">
+                <span class="block-title">${esc(b.title)}</span>
+                <span class="block-meta">${prog.answered} de ${prog.total} respondidas</span>
+              </div>
+              <span class="badge ${isComplete ? 'badge-ok' : (isOpen ? 'badge-primary' : '')}">
+                ${isComplete ? 'Completo ✓' : (isOpen ? 'En curso' : 'Pendiente')}
+              </span>
+            </button>
+            <div class="block-body">
+              ${b.items.map(it => {
+                const curVal = scaleResp[it.id];
+                const isAns = curVal !== undefined && curVal !== null && String(curVal).trim() !== '';
+                const commKey = sc.scale_id + '.' + it.id;
+                const commVal = state.draft.comentarios[commKey] || '';
+                const high = isHighScore(sc, curVal);
+                const isMissingWarn = warnMissing.indexOf(it.id) !== -1 && !isAns;
+
+                return `
+                  <div class="q-item ${isAns ? 'answered' : ''} ${isMissingWarn ? 'missing-gentle' : ''}" data-q-item="${esc(sc.scale_id)}__${esc(it.id)}">
+                    <div class="q-top">
+                      <span class="q-num">${esc(it.num)}</span>
+                      <p class="q-text">${esc(it.text)}</p>
+                    </div>
+                    <div class="opt-row ${optClass}">
+                      ${opts.map(o => `
+                        <button type="button" class="opt-btn ${String(curVal) === String(o.v) ? 'selected' : ''}"
+                          data-ans-scale="${esc(sc.scale_id)}" data-ans-item="${esc(it.id)}" data-ans-val="${esc(o.v)}" data-ans-block="${esc(fb.key)}">
+                          <span class="opt-val">${esc(o.v)}</span>
+                          ${sc.scale_type !== 'bfis_0_9_no' && sc.scale_type !== 'yes_no' ? `<span class="opt-lbl">${esc(o.l)}</span>` : ''}
+                        </button>
+                      `).join('')}
+                    </div>
+                    <div class="item-comment-always">
+                      <textarea class="item-comment-input ${high ? 'encourage-high' : ''}" rows="1"
+                        data-comm-key="${esc(commKey)}"
+                        placeholder="${high ? '¿Podés anotar un ejemplo breve de tu día a día? (opcional)' : 'Comentario o ejemplo breve (opcional)'}">${esc(commVal)}</textarea>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+
+              ${fb.isLastOfScale ? renderExtraFields(sc) : ''}
+
+              <div class="block-footer-bar">
+                ${warnMissing.length ? `
+                  <div class="block-missing-banner">
+                    Quedaron <strong>${warnMissing.length} pregunta(s) sin responder</strong> en este bloque. Si fue por descuido, podés completarlas ahora.
+                  </div>
+                ` : ''}
+                <div class="block-footer-actions">
+                  ${warnMissing.length ? `
+                    <button type="button" class="btn btn-sm btn-ghost" data-skip-block="${esc(fb.key)}">Continuar sin responderlas</button>
+                  ` : `<span class="small muted">Tu avance se guarda al continuar.</span>`}
+                  <button type="button" class="btn btn-primary" data-next-block="${esc(fb.key)}">
+                    ${isVeryLast ? 'Guardar bloque' : 'Guardar y continuar →'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+
+      scalesHtml += '</section>';
     });
 
-    // Comentario general opcional al cierre
-    const notaGeneral = state.comentarios['_general'] || '';
-    html += `
-        <div class="card">
-          <div class="field" style="margin-bottom:0;">
-            <label>Comentarios generales o aclaraciones (opcional)</label>
-            <textarea class="textarea" id="general-comment" placeholder="Si querés dejar alguna aclaración general sobre cómo completaste estas preguntas, podés escribirla acá...">${esc(notaGeneral)}</textarea>
+    app.innerHTML = `
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div>
+            <h1 class="brand-title">${esc(window.APP_CONFIG.APP_HEADER_TITLE)}</h1>
+            <p class="brand-sub">${isInformant ? `Cuestionario para allegado${state.assignment.vinculo ? ' (' + esc(state.assignment.vinculo) + ')' : ''}` : 'Cuestionario de evaluación clínica'}</p>
           </div>
+          <span class="badge badge-primary">${state.scales.length} escala(s)</span>
+        </div>
+      </header>
+
+      <main class="container">
+        <div class="card-subtle" style="margin-bottom:14px;">
+          <strong style="color:var(--primary);">Cómo completar estas escalas</strong>
+          <p class="small muted" style="margin:6px 0 0;">
+            No hace falta completar todo de una sola vez: al finalizar cada bloque tocá <strong>Guardar y continuar</strong> y podés retomar desde el celular o la computadora con este mismo enlace.
+            Debajo de cada pregunta tenés un espacio breve para anotar ejemplos de tu vida cotidiana (especialmente útiles en puntuaciones altas o cuando compensás una dificultad).
+          </p>
+        </div>
+
+        <div id="patient-sticky-legend" class="patient-sticky-legend">
+          <div class="patient-sticky-title">${esc(activeScale ? activeScale.titulo : '')}</div>
+          <div class="patient-sticky-inst">${esc(activeScale ? activeScale.instrucciones : '')}</div>
+          <div class="patient-sticky-scale" ${activeScale && activeScale.legend_text ? '' : 'style="display:none;"'}>${esc(activeScale ? activeScale.legend_text : '')}</div>
+        </div>
+
+        ${scalesHtml}
+
+        <div class="card" style="margin-top:20px;">
+          <h3 class="card-title">Comentarios generales (opcional)</h3>
+          <p class="card-desc">Si querés agregar alguna aclaración general para la entrevista, podés escribirla acá.</p>
+          <textarea id="pt-general-comment" class="textarea" style="margin-top:8px;" placeholder="Observaciones generales...">${esc(state.draft.comentarios._general || '')}</textarea>
         </div>
       </main>
 
@@ -232,264 +420,244 @@ window.PatientUI = (function () {
         <div class="sticky-footer-inner">
           <div class="progress-wrap">
             <div class="progress-top">
-              <span id="prog-text">${prog.answered} de ${prog.total} (${prog.pct} %)</span>
-              <span id="save-status">${formatSaveStatus()}</span>
+              <span id="pt-progress-text">0 de 0</span>
+              <span id="pt-sync-label">${esc(state.syncStatus)}</span>
             </div>
-            <div class="progress-bar"><div class="progress-fill" id="prog-fill" style="width:${prog.pct}%"></div></div>
+            <div class="progress-bar"><div id="pt-progress-fill" class="progress-fill" style="width:0%"></div></div>
           </div>
           <div style="display:flex;gap:8px;">
-            <button type="button" class="btn" id="btn-save-later">Guardar y seguir después</button>
-            <button type="button" class="btn btn-primary" id="btn-submit-final">Enviar respuestas</button>
+            <button type="button" class="btn btn-sm" id="pt-btn-save">Guardar borrador</button>
+            <button type="button" class="btn btn-sm btn-accent" id="pt-btn-submit">Enviar cuestionario</button>
           </div>
         </div>
       </footer>
     `;
 
-    app.innerHTML = html;
-    bindEvents();
+    updateFooterUI();
+    bindFormEvents();
   }
 
-  function formatSaveStatus() {
-    if (state.saving) return 'Guardando...';
-    if (state.dirty) return 'Cambios pendientes';
-    if (state.lastSaved) {
-      const d = new Date(state.lastSaved);
-      if (!Number.isNaN(d.getTime())) {
-        return 'Guardado · ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
-      }
-    }
-    return 'Borrador activo';
-  }
+  async function advanceFromBlock(blockKey, allowMissing) {
+    const idx = state.flatBlocks.findIndex(x => x.key === blockKey);
+    if (idx === -1) return;
+    const fb = state.flatBlocks[idx];
+    const prog = countBlockProgress(fb.scale.scale_id, fb.block);
 
-  function updateFooterOnly() {
-    const prog = computeProgress();
-    const pt = document.getElementById('prog-text');
-    const pf = document.getElementById('prog-fill');
-    const ss = document.getElementById('save-status');
-    if (pt) pt.textContent = `${prog.answered} de ${prog.total} (${prog.pct} %)`;
-    if (pf) pf.style.width = prog.pct + '%';
-    if (ss) ss.textContent = formatSaveStatus();
-  }
-
-  function bindEvents() {
-    document.querySelectorAll('[data-toggle-block]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const key = btn.getAttribute('data-toggle-block');
-        state.collapsed[key] = !state.collapsed[key];
-        const card = document.getElementById('blk-' + key);
-        if (card) {
-          card.classList.toggle('is-collapsed', state.collapsed[key]);
-          const lbl = btn.querySelector('.small.muted');
-          if (lbl) lbl.textContent = state.collapsed[key] ? 'Editar ▾' : 'Ocultar ▴';
-        }
-      });
-    });
-
-    document.querySelectorAll('.opt-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const sid = btn.getAttribute('data-scale');
-        const bid = btn.getAttribute('data-block');
-        const iid = btn.getAttribute('data-item');
-        const rawVal = btn.getAttribute('data-val');
-        const val = (rawVal === 'NO' || rawVal === 'Sí' || rawVal === 'No') ? rawVal : Number(rawVal);
-
-        if (!state.respuestas[sid]) state.respuestas[sid] = {};
-        state.respuestas[sid][iid] = val;
-        state.dirty = true;
-
-        // Respaldo inmediato en IndexedDB local
-        window.AppAPI.idbPut('drafts', {
-          token: state.token,
-          respuestas: state.respuestas,
-          comentarios: state.comentarios,
-          metadatos: state.metadatos,
-          updatedAt: new Date().toISOString()
-        });
-
-        // Verificar si se acaba de completar el bloque para autocolapsar y sincronizar con nube
-        const sc = state.scales.find(s => s.scale_id === sid);
-        const block = sc && sc.blocks.find(b => b.id === bid);
-        const bKey = sid + ':' + bid;
-        const justCompleted = block && isBlockComplete(sid, block);
-
-        if (justCompleted) {
-          state.collapsed[bKey] = true;
-          renderForm();
-          syncDraftToCloud(true);
-          // Desplazar suavemente al siguiente bloque abierto
-          setTimeout(() => {
-            const nextOpen = document.querySelector('.block-card:not(.is-collapsed)');
-            if (nextOpen) nextOpen.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }, 120);
-        } else {
-          // Actualización puntual sin redibujar toda la página (sin saltos)
-          const row = btn.parentElement;
-          row.querySelectorAll('.opt-btn').forEach(b => b.classList.remove('selected'));
-          btn.classList.add('selected');
-          const qItem = btn.closest('.q-item');
-          if (qItem) qItem.classList.add('answered');
-          // Actualizar contador del bloque
-          if (block) {
-            const doneCount = block.items.filter(it => isItemAnswered(sid, it.id)).length;
-            const meta = document.querySelector('#blk-' + CSS.escape(bKey) + ' .block-meta');
-            if (meta) meta.textContent = `${doneCount} de ${block.items.length} respondidas`;
-          }
-          updateFooterOnly();
-        }
-      });
-    });
-
-    document.querySelectorAll('[data-comm-toggle]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const key = btn.getAttribute('data-comm-toggle');
-        state.openComments[key] = !state.openComments[key];
-        const box = btn.nextElementSibling;
-        if (box) box.classList.toggle('hidden', !state.openComments[key]);
-        btn.textContent = state.openComments[key] ? 'Ocultar comentario' : '+ Agregar comentario (opcional)';
-      });
-    });
-
-    document.querySelectorAll('[data-comm-input]').forEach(inp => {
-      inp.addEventListener('input', () => {
-        const key = inp.getAttribute('data-comm-input');
-        state.comentarios[key] = inp.value;
-        state.dirty = true;
-        updateFooterOnly();
-      });
-    });
-
-    document.querySelectorAll('[data-extra-scale]').forEach(sel => {
-      sel.addEventListener('change', () => {
-        const sid = sel.getAttribute('data-extra-scale');
-        const eid = sel.getAttribute('data-extra-id');
-        if (!state.respuestas[sid]) state.respuestas[sid] = {};
-        state.respuestas[sid][eid] = sel.value;
-        state.dirty = true;
-        syncDraftToCloud(true);
-      });
-    });
-
-    const gen = document.getElementById('general-comment');
-    if (gen) {
-      gen.addEventListener('input', () => {
-        state.comentarios['_general'] = gen.value;
-        state.dirty = true;
-        updateFooterOnly();
-      });
+    if (prog.missingIds.length > 0 && !allowMissing) {
+      state.missingWarnBlocks[blockKey] = prog.missingIds;
+      renderForm();
+      const firstId = prog.missingIds[0];
+      const qEl = document.querySelector(`[data-q-item="${fb.scale.scale_id}__${firstId}"]`);
+      if (qEl) qEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
     }
 
-    const btnSave = document.getElementById('btn-save-later');
-    if (btnSave) {
-      btnSave.addEventListener('click', async () => {
-        const ok = await syncDraftToCloud(false);
-        if (ok) {
-          showToast('Tu avance quedó guardado. Podés cerrar y continuar luego desde tu celular o PC con este mismo enlace.');
-        }
-      });
-    }
+    delete state.missingWarnBlocks[blockKey];
+    await saveDraft(true);
 
-    const btnSubmit = document.getElementById('btn-submit-final');
-    if (btnSubmit) {
-      btnSubmit.addEventListener('click', () => openSubmitModal());
-    }
-  }
-
-  async function syncDraftToCloud(silent) {
-    if (state.saving) return false;
-    state.saving = true;
-    updateFooterOnly();
-    try {
-      const res = await window.AppAPI.patientSaveDraft(
-        state.token, state.respuestas, state.comentarios, state.metadatos
-      );
-      state.dirty = false;
-      state.lastSaved = res.guardado_en || new Date().toISOString();
-      state.saving = false;
-      updateFooterOnly();
-      if (!silent) return true;
-      return true;
-    } catch (err) {
-      state.saving = false;
-      updateFooterOnly();
-      if (!silent) showToast('No se pudo sincronizar ahora (tu avance sigue guardado en este dispositivo).');
-      return false;
+    const nextFb = state.flatBlocks[idx + 1];
+    if (nextFb) {
+      state.activeBlockKey = nextFb.key;
+      renderForm();
+      setTimeout(() => {
+        const nextCard = document.querySelector(`[data-block-card="${nextFb.key}"]`);
+        if (nextCard) nextCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    } else {
+      state.activeBlockKey = '';
+      renderForm();
+      showToast('Bloque guardado. Cuando estés listo/a, tocá "Enviar cuestionario" abajo.');
     }
   }
 
   function openSubmitModal() {
-    const prog = computeProgress();
+    const prog = computeTotalProgress();
     const missing = prog.total - prog.answered;
     const modal = document.createElement('div');
     modal.className = 'modal-backdrop';
     modal.innerHTML = `
       <div class="modal-card">
-        <h3 class="card-title">Confirmar envío de respuestas</h3>
-        <p class="card-desc">
-          ${missing > 0
-            ? `Te faltan responder <strong>${missing}</strong> de ${prog.total} preguntas. Podés volver para completarlas o enviar igualmente el cuestionario indicando el motivo si alguna no aplicaba.`
-            : `Completaste las ${prog.total} preguntas asignadas. Una vez enviado, el cuestionario quedará bloqueado y tus respuestas llegarán únicamente al profesional.`}
-        </p>
+        <h3 class="card-title">Confirmar envío definitivo</h3>
         ${missing > 0 ? `
-          <div class="field" style="margin-top:12px;">
-            <label>Motivo de las preguntas sin responder (opcional)</label>
-            <input type="text" class="input" id="omit-reason" placeholder="Ej.: no recordaba esa etapa, prefiero conversarlo en consulta...">
-          </div>` : ''}
+          <div class="alert-banner alert-warn" style="margin-top:10px;">
+            Quedaron <strong>${missing} pregunta(s) sin responder</strong> de ${prog.total}. Si fue por descuido, podés volver a revisarlas; si preferís enviar así, tus respuestas registradas quedarán guardadas sin completar las faltantes.
+          </div>
+        ` : `
+          <p class="card-desc" style="margin-top:8px;">Respondiste todas las preguntas (${prog.answered}/${prog.total}). Una vez enviado, el cuestionario quedará cerrado en solo lectura para que lo revise el profesional.</p>
+        `}
         <div class="modal-actions">
-          <button type="button" class="btn" id="m-cancel">Volver a revisar</button>
-          <button type="button" class="btn btn-primary" id="m-confirm">Confirmar y enviar</button>
+          <button type="button" class="btn" id="sub-cancel">Volver a revisar</button>
+          <button type="button" class="btn btn-accent" id="sub-confirm">${missing > 0 ? 'Enviar de todos modos' : 'Enviar cuestionario'}</button>
         </div>
       </div>
     `;
     document.body.appendChild(modal);
-
-    modal.querySelector('#m-cancel').addEventListener('click', () => modal.remove());
-    modal.querySelector('#m-confirm').addEventListener('click', async () => {
-      const btn = modal.querySelector('#m-confirm');
-      btn.disabled = true;
-      btn.textContent = 'Enviando...';
-      const reasonEl = modal.querySelector('#omit-reason');
-      if (reasonEl && reasonEl.value.trim()) {
-        state.metadatos.motivo_omision = reasonEl.value.trim();
-      }
-      state.metadatos.completadas = prog.answered;
-      state.metadatos.total_items = prog.total;
+    modal.querySelector('#sub-cancel').addEventListener('click', () => modal.remove());
+    modal.querySelector('#sub-confirm').addEventListener('click', async (ev) => {
+      ev.target.disabled = true;
+      ev.target.textContent = 'Enviando...';
       try {
-        const res = await window.AppAPI.patientSubmit(
-          state.token, state.respuestas, state.comentarios, state.metadatos
-        );
+        const res = await window.AppAPI.patientSubmit(state.token, state.draft);
         modal.remove();
-        renderSubmittedScreen(res.guardado_en, state.assignment.rol);
+        renderLockedScreen(res.guardado_en, state.assignment.rol);
       } catch (err) {
-        btn.disabled = false;
-        btn.textContent = 'Confirmar y enviar';
         showToast('No se pudo enviar: ' + err.message);
+        ev.target.disabled = false;
+        ev.target.textContent = 'Reintentar envío';
       }
     });
   }
 
-  function renderSubmittedScreen(fechaIso, rol) {
-    const app = document.getElementById('app');
-    const fechaTxt = fechaIso ? window.Scoring.formatDateAR(fechaIso) : '';
-    app.innerHTML = `
-      <header class="topbar">
-        <div class="topbar-inner">
-          <div><h1 class="brand-title">${esc(window.APP_CONFIG.APP_HEADER_TITLE)}</h1></div>
-        </div>
-      </header>
-      <main class="container">
-        <div class="card" style="text-align:center;padding:34px 22px;">
-          <span class="badge badge-ok" style="margin-bottom:10px;">Respuestas enviadas</span>
-          <h2 class="card-title" style="font-size:1.25rem;">Muchas gracias por tu tiempo</h2>
-          <p class="card-desc" style="max-width:520px;margin:10px auto 0;">
-            ${rol === 'Allegado'
-              ? 'Tus respuestas fueron registradas correctamente y quedarán disponibles exclusivamente para el profesional durante la evaluación.'
-              : 'Tus respuestas fueron registradas correctamente. El profesional revisará el cuestionario completo y lo conversarán juntos en la consulta.'}
-          </p>
-          ${fechaTxt ? `<p class="small muted" style="margin-top:14px;">Fecha de registro: ${esc(fechaTxt)}</p>` : ''}
-          <p class="small muted" style="margin-top:6px;">Ya podés cerrar esta ventana.</p>
-        </div>
-      </main>
-    `;
+  function bindFormEvents() {
+    // Acordeón manual al tocar el encabezado de cualquier bloque
+    document.querySelectorAll('[data-toggle-block]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-toggle-block');
+        state.activeBlockKey = (state.activeBlockKey === key) ? '' : key;
+        renderForm();
+        if (state.activeBlockKey) {
+          const card = document.querySelector(`[data-block-card="${key}"]`);
+          if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      });
+    });
+
+    // Selección de respuesta (actualización rápida del DOM sin re-render completo)
+    document.querySelectorAll('[data-ans-scale]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sid = btn.getAttribute('data-ans-scale');
+        const iid = btn.getAttribute('data-ans-item');
+        const rawVal = btn.getAttribute('data-ans-val');
+        const bKey = btn.getAttribute('data-ans-block');
+        const val = (rawVal === 'Sí' || rawVal === 'No' || rawVal === 'NO') ? rawVal : Number(rawVal);
+
+        ensureScaleResp(sid)[iid] = val;
+        if (state.missingWarnBlocks[bKey]) {
+          state.missingWarnBlocks[bKey] = state.missingWarnBlocks[bKey].filter(x => x !== iid);
+        }
+
+        // Actualizar botones de este ítem
+        const qCard = btn.closest('.q-item');
+        qCard.classList.add('answered');
+        qCard.classList.remove('missing-gentle');
+        qCard.querySelectorAll('.opt-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+
+        // Fomentar comentario suavemente en puntajes altos
+        const sc = state.scales.find(s => s.scale_id === sid);
+        const commEl = qCard.querySelector('.item-comment-input');
+        if (sc && commEl) {
+          const high = isHighScore(sc, val);
+          commEl.classList.toggle('encourage-high', high);
+          commEl.placeholder = high
+            ? '¿Podés anotar un ejemplo breve de tu día a día? (opcional)'
+            : 'Comentario o ejemplo breve (opcional)';
+        }
+
+        // Actualizar contador del encabezado del bloque
+        const fb = state.flatBlocks.find(x => x.key === bKey);
+        if (fb) {
+          const prog = countBlockProgress(sid, fb.block);
+          const blockCard = document.querySelector(`[data-block-card="${bKey}"]`);
+          if (blockCard) {
+            const meta = blockCard.querySelector('.block-meta');
+            if (meta) meta.textContent = `${prog.answered} de ${prog.total} respondidas`;
+            if (prog.missingIds.length === 0) {
+              blockCard.classList.add('is-complete');
+              const banner = blockCard.querySelector('.block-missing-banner');
+              if (banner) banner.remove();
+            }
+          }
+          updateStickyLegend(fb.scale);
+        }
+
+        saveDraft(false);
+        updateFooterUI();
+      });
+    });
+
+    // Comentarios siempre visibles
+    document.querySelectorAll('[data-comm-key]').forEach(ta => {
+      ta.addEventListener('input', () => {
+        state.draft.comentarios[ta.getAttribute('data-comm-key')] = ta.value;
+        saveDraft(false);
+      });
+    });
+
+    const genComm = document.getElementById('pt-general-comment');
+    if (genComm) genComm.addEventListener('input', () => { state.draft.comentarios._general = genComm.value; saveDraft(false); });
+
+    // Campos extra: checkboxes (ámbitos), age_input (edad de inicio) y select
+    document.querySelectorAll('[data-extra-cb]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const sid = cb.getAttribute('data-extra-cb'), fid = cb.getAttribute('data-field');
+        const r = ensureScaleResp(sid);
+        const cur = Array.isArray(r[fid]) ? r[fid] : (r[fid] ? [r[fid]] : []);
+        r[fid] = cb.checked ? Array.from(new Set([...cur, cb.value])) : cur.filter(x => x !== cb.value);
+        saveDraft(false);
+      });
+    });
+
+    document.querySelectorAll('[data-extra-age]').forEach(inp => {
+      inp.addEventListener('input', () => {
+        ensureScaleResp(inp.getAttribute('data-extra-age'))[inp.getAttribute('data-field')] = inp.value;
+        saveDraft(false);
+      });
+    });
+
+    document.querySelectorAll('[data-extra-age-unk]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const sid = cb.getAttribute('data-extra-age-unk'), fid = cb.getAttribute('data-field');
+        const numInp = document.querySelector(`[data-extra-age="${sid}"][data-field="${fid}"]`);
+        if (cb.checked) {
+          ensureScaleResp(sid)[fid] = 'No sé';
+          if (numInp) { numInp.value = ''; numInp.disabled = true; }
+        } else {
+          ensureScaleResp(sid)[fid] = '';
+          if (numInp) numInp.disabled = false;
+        }
+        saveDraft(false);
+      });
+    });
+
+    document.querySelectorAll('[data-extra-sel]').forEach(sel => {
+      sel.addEventListener('change', () => {
+        ensureScaleResp(sel.getAttribute('data-extra-sel'))[sel.getAttribute('data-field')] = sel.value;
+        saveDraft(false);
+      });
+    });
+
+    // Botones de bloque: Guardar y continuar / Continuar sin responderlas
+    document.querySelectorAll('[data-next-block]').forEach(btn => {
+      btn.addEventListener('click', () => advanceFromBlock(btn.getAttribute('data-next-block'), false));
+    });
+    document.querySelectorAll('[data-skip-block]').forEach(btn => {
+      btn.addEventListener('click', () => advanceFromBlock(btn.getAttribute('data-skip-block'), true));
+    });
+
+    document.getElementById('pt-btn-save').addEventListener('click', () => saveDraft(true));
+    document.getElementById('pt-btn-submit').addEventListener('click', openSubmitModal);
+  }
+
+  async function init(token) {
+    state.token = token;
+    try {
+      const res = await window.AppAPI.patientLoad(token);
+      if (res.locked) {
+        renderLockedScreen(res.enviado_en, res.rol);
+        return;
+      }
+      state.assignment = res.assignment;
+      state.scales = res.scales || [];
+      state.draft = res.draft || { respuestas: {}, comentarios: {}, metadatos: {} };
+      if (!state.draft.respuestas) state.draft.respuestas = {};
+      if (!state.draft.comentarios) state.draft.comentarios = {};
+      if (!state.draft.metadatos) state.draft.metadatos = {};
+      buildFlatBlocks();
+      renderForm();
+    } catch (err) {
+      renderErrorScreen(err.message || 'No se pudo cargar el cuestionario.');
+    }
   }
 
   return { init };
