@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Manual de Escalas (25 instrumentos) y Ventanas de Ayuda (?) (v1.3.0)
+ * Escalas Clínicas — Manual de Escalas (40 instrumentos) y Ventanas de Ayuda (?) (v1.4.0)
  * - Puntos de corte presentados con cada rango en una línea independiente.
  * - Licencia mostrada únicamente como texto simple al desplegar la ficha (sin etiquetas de color ni filtro).
  * - Apertura exclusiva tipo acordeón: abrir una escala cierra automáticamente las demás.
@@ -256,7 +256,7 @@ window.ManualUI = (function () {
       referencia: 'Spitzer, R. L., et al. (2006). Archives of Internal Medicine, 166(10), 1092–1097.'
     },
     {
-      key: 'isi', grupo: 'Sueño', titulo: 'ISI — Índice de Gravedad del Insomnio',
+      key: 'isi', grupo: 'Sueño y cronotipo', titulo: 'ISI — Índice de Gravedad del Insomnio',
       modalidad: 'Autorreporte (7 ítems · últimos 14 días)', autor: 'Bastien, Vallières & Morin (2001)',
       licencia: 'Requiere permiso / registro (Mapi Research Trust / ePROVIDE) para redistribución en software.',
       estructura: '7 ítems 0–4 (rango 0–28).',
@@ -280,7 +280,7 @@ window.ManualUI = (function () {
       referencia: 'Zanarini, M. C., Vujanovic, A. A., Parachini, E. A., Boulanger, J. L., Frankenburg, F. R., & Hennen, J. (2003). A screening measure for BPD: The McLean Screening Instrument for Borderline Personality Disorder (MSI-BPD). Journal of Personality Disorders, 17(6), 568–573.'
     },
     {
-      key: 'pcl5', grupo: 'Tamizajes diferenciales', titulo: 'PCL-5 — Lista de Verificación de TEPT para el DSM-5',
+      key: 'pcl5', grupo: 'Trauma y regulación emocional', titulo: 'PCL-5 — Lista de Verificación de TEPT para el DSM-5',
       modalidad: 'Autorreporte (20 ítems · último mes)', autor: 'Weathers, Litz, Keane, Palmieri, Marx & Schnurr (2013)',
       licencia: 'Uso libre — dominio público (National Center for PTSD, Departamento de Asuntos de Veteranos de EE. UU.).',
       estructura: '20 ítems 0–4 (rango 0–80) agrupados en los 4 clusters DSM-5: B Intrusión (1–5), C Evitación (6–7), D Cogniciones/Ánimo (8–14) y E Hiperactivación (15–20).',
@@ -300,6 +300,171 @@ window.ManualUI = (function () {
       limitaciones: 'Susceptible a subreporte; complementar con anamnesis y marcadores clínicos si corresponde.',
       omisiones: 'Suma los ítems respondidos e informa el subíndice AUDIT-C.',
       referencia: 'Babor, T. F., Higgins-Biddle, J. C., Saunders, J. B., & Monteiro, M. G. (2001). AUDIT: The Alcohol Use Disorders Identification Test (2nd ed.). World Health Organization.'
+    }
+    ,{
+      key: 'gsq', grupo: 'Espectro autista (TEA / CEA)', titulo: 'GSQ — Cuestionario Sensorial de Glasgow',
+      modalidad: 'Autorreporte (42 ítems · 7 modalidades sensoriales)', autor: 'Robertson & Simmons (2013)',
+      licencia: 'Uso clínico y académico libre con atribución a los autores (verificar si se comercializa).',
+      estructura: '42 ítems 0–4 (rango 0–168) en 7 modalidades (visual, auditiva, gustativa, olfativa, táctil, vestibular y propioceptiva), diferenciando Hipersensibilidad (0–84) e Hiposensibilidad (0–84).',
+      cortes: ['<55: Perfil sensorial dentro de rango esperado', '55–79: Sensibilidad sensorial elevada', '≥80: Sensibilidad sensorial atípica marcada (frecuente en adultos TEA/CEA)'],
+      fortalezas: 'Desglosa hiper e hiporreactividad por modalidad sensorial, muy útil para adaptaciones ambientales.',
+      limitaciones: 'No es diagnóstica de TEA aisladamente (puede elevarse en migraña, ansiedad o TDAH).',
+      omisiones: 'Suma las respuestas válidas y muestra perfil por modalidad.',
+      referencia: 'Robertson, A. E., & Simmons, D. R. (2013). Journal of Autism and Developmental Disorders, 43(4), 775–784.'
+    },
+    {
+      key: 'ocir', grupo: 'TOC', titulo: 'OCI-R — Inventario Obsesivo-Compulsivo Revisado',
+      modalidad: 'Autorreporte (18 ítems · último mes)', autor: 'Foa, Huppert, Leiberg et al. (2002)',
+      licencia: 'Uso clínico e investigación académica libre con atribución.',
+      estructura: '18 ítems 0–4 (rango 0–72) en 6 subescalas de 3 ítems: Lavado, Obsesión, Acumulación, Orden/Simetría, Comprobación y Neutralización.',
+      cortes: ['0–14: Negativo', '15–20: Síntomas obsesivo-compulsivos subsindrómicos', '≥21/72: Tamizaje positivo para TOC (corte clínico estándar)'],
+      fortalezas: 'Breve, discrimina perfiles de síntomas obsesivo-compulsivos frente a rigidez TEA o rumiación ansiosa.',
+      limitaciones: 'No mide tiempo ocupado ni grado de insight (complementar con Y-BOCS en consulta).',
+      omisiones: 'Suma los ítems respondidos e informa subescalas.',
+      referencia: 'Foa, E. B., et al. (2002). Psychological Assessment, 14(4), 485–496.'
+    },
+    {
+      key: 'ybocs', grupo: 'TOC', titulo: 'Y-BOCS — Escala de Obsesiones y Compulsiones de Yale-Brown',
+      modalidad: 'Heteroadministrada en consulta (10 ítems · última semana)', autor: 'Goodman et al. (1989)',
+      licencia: 'Uso clínico libre (consultar licencia si se distribuye en software comercial).',
+      estructura: '10 ítems 0–4 (rango 0–40): 5 ítems de Obsesiones (0–20) y 5 de Compulsiones (0–20) evaluando tiempo, interferencia, malestar, resistencia y control.',
+      cortes: ['0–7: TOC subclínico / remisión', '8–15: TOC leve', '16–23: TOC moderado', '24–31: TOC grave', '32–40: TOC extremo'],
+      fortalezas: 'Estándar de oro internacional para cuantificar gravedad y respuesta farmacológica/psicoterapéutica en TOC.',
+      limitaciones: 'Evalúa gravedad y no el diagnóstico diferencial per se.',
+      omisiones: 'Completar los 10 ítems durante la entrevista.',
+      referencia: 'Goodman, W. K., et al. (1989). Archives of General Psychiatry, 46(11), 1006–1011.'
+    },
+    {
+      key: 'spin', grupo: 'Ansiedad', titulo: 'SPIN — Inventario de Fobia Social',
+      modalidad: 'Autorreporte (17 ítems · última semana)', autor: 'Connor, Davidson, Churchill et al. (2000)',
+      licencia: 'Copyright Jonathan Davidson (uso clínico habitual; verificar licencia para plataformas comerciales).',
+      estructura: '17 ítems 0–4 (rango 0–68) que cubren Miedo (6 ítems), Evitación (7 ítems) y Síntomas físicos (4 ítems).',
+      cortes: ['0–18: Sin ansiedad social significativa', '19–20: Corte de tamizaje positivo', '21–30: Ansiedad social leve', '31–40: Ansiedad social moderada', '41–50: Ansiedad social grave', '≥51: Ansiedad social muy grave'],
+      fortalezas: 'Clave para diferenciar fobia social de falsos positivos en RAADS-14 o AQ-50.',
+      limitaciones: 'Puede superponerse con incomodidad social secundaria a experiencias negativas en TEA o TDAH.',
+      omisiones: 'Suma los ítems respondidos.',
+      referencia: 'Connor, K. M., et al. (2000). British Journal of Psychiatry, 176(4), 379–386.'
+    },
+    {
+      key: 'pdss_sr', grupo: 'Ansiedad', titulo: 'PDSS-SR — Escala de Gravedad del Trastorno de Pánico',
+      modalidad: 'Autorreporte (7 ítems · última semana)', autor: 'Houck, Spiegel, Shear & Rucci (2002)',
+      licencia: 'Uso clínico e investigación académica con atribución.',
+      estructura: '7 ítems 0–4 (rango 0–28) que evalúan frecuencia, angustia, ansiedad anticipatoria, evitación agorafóbica, evitación interoceptiva e interferencia laboral y social.',
+      cortes: ['0–1: Sin síntomas de pánico', '2–5: Síntomas leves / limítrofes', '6–9: Trastorno de pánico moderado (≥6 corte clínico)', '10–15: Trastorno de pánico marcado', '≥16: Trastorno de pánico grave'],
+      fortalezas: 'Sensible al cambio terapéutico semanal en crisis de pánico y agorafobia.',
+      limitaciones: 'No evalúa causas médicas (tiroides, arritmias, estimulantes).',
+      omisiones: 'Suma ítems respondidos.',
+      referencia: 'Houck, P. R., et al. (2002). Depression and Anxiety, 15(4), 183–185.'
+    },
+    {
+      key: 'rmeq', grupo: 'Sueño y cronotipo', titulo: 'rMEQ — Cuestionario Reducido de Matutinidad-Vespertinidad',
+      modalidad: 'Autorreporte (5 ítems · preferencia circadiana)', autor: 'Adan & Almirall (1991)',
+      licencia: 'Uso libre en práctica clínica e investigación académica.',
+      estructura: '5 ítems ponderados (rango 4–25) que ubican el cronotipo biológico independientemente de horarios laborales.',
+      cortes: ['4–7: Definitivamente vespertino (alto riesgo de trastorno de fase retrasada)', '8–11: Moderadamente vespertino', '12–17: Tipo intermedio', '18–21: Moderadamente matutino', '22–25: Definitivamente matutino'],
+      fortalezas: 'Ultrabreve; el retraso de fase es muy prevalente en TDAH y trastorno bipolar y suele confundirse con insomnio primario.',
+      limitaciones: 'Evalúa preferencia circadiana y no arquitectura del sueño.',
+      omisiones: 'Requiere las 5 respuestas para clasificar con exactitud.',
+      referencia: 'Adan, A., & Almirall, H. (1991). Personality and Individual Differences, 12(3), 241–253.'
+    },
+    {
+      key: 'ess', grupo: 'Sueño y cronotipo', titulo: 'Epworth (ESS) — Escala de Somnolencia Diurna',
+      modalidad: 'Autorreporte (8 ítems · vida actual)', autor: 'Murray W. Johns (1991)',
+      licencia: 'Uso clínico individual libre (licencia Mapi Research Trust para distribución comercial).',
+      estructura: '8 situaciones cotidianas puntuadas de 0 a 3 según probabilidad de quedarse dormido/a (rango 0–24).',
+      cortes: ['0–10: Somnolencia diurna normal', '11–12: Somnolencia diurna leve', '13–15: Somnolencia diurna moderada', '≥16: Somnolencia diurna grave (investigar apnea del sueño, hipersomnia o sedación farmacológica)'],
+      fortalezas: 'Detecta hipersomnia diurna y sedación secundaria a psicofármacos que pueden simular inatención o fatiga depresiva.',
+      limitaciones: 'No mide fatiga sin tendencia al sueño ni insomnio de conciliación.',
+      omisiones: 'Suma los ítems respondidos.',
+      referencia: 'Johns, M. W. (1991). Sleep, 14(6), 540–545.'
+    },
+    {
+      key: 'itq', grupo: 'Trauma y regulación emocional', titulo: 'ITQ — Cuestionario Internacional de Trauma (CIE-11)',
+      modalidad: 'Autorreporte (18 ítems · último mes)', autor: 'Cloitre, Shevlin, Brewin et al. (2018)',
+      licencia: 'Dominio público — uso libre en clínica e investigación (International Trauma Consortium).',
+      estructura: '9 ítems de TEPT (3 clusters + 3 deterioro) y 9 ítems de Alteraciones de la Autoorganización / DSO (desregulación afectiva, autoconcepto negativo, dificultades vinculares + 3 deterioro).',
+      cortes: ['Criterio positivo de cluster: al menos un ítem ≥2', 'TEPT (CIE-11): cumple los 3 clusters de TEPT + deterioro funcional (ítem ≥2)', 'TEPT Complejo (CIE-11): cumple criterios de TEPT + los 3 clusters de DSO + deterioro funcional'],
+      fortalezas: 'Operacionaliza directamente TEPT complejo de la CIE-11, clave en el diagnóstico diferencial con TLP y TDAH.',
+      limitaciones: 'Requiere verificar historia de exposición traumática en entrevista.',
+      omisiones: 'Aplica el algoritmo CIE-11 sobre ítems respondidos.',
+      referencia: 'Cloitre, M., et al. (2018). Acta Psychiatrica Scandinavica, 138(6), 536–546.'
+    },
+    {
+      key: 'ders_sf', grupo: 'Trauma y regulación emocional', titulo: 'DERS-SF — Dificultades en la Regulación Emocional (Forma Breve)',
+      modalidad: 'Autorreporte (18 ítems · escala 1–5)', autor: 'Kaufman, Xia, Fosco et al. (2016)',
+      licencia: 'Uso libre en clínica e investigación académica con atribución.',
+      estructura: '18 ítems (ítems 1, 4 y 6 invertidos; rango 18–90) en 6 subescalas de 3 ítems: Conciencia, Claridad, No aceptación, Metas, Impulsos y Estrategias.',
+      cortes: ['<45: Regulación emocional dentro de rango esperado', '45–54: Desregulación emocional moderada', '≥55: Desregulación emocional marcada (transdiagnóstica en TDAH, TB, TLP y trauma)'],
+      fortalezas: 'Mide en detalle qué eslabón de la regulación emocional está comprometido y permite seguimiento longitudinal.',
+      limitaciones: 'Es una medida dimensional transdiagnóstica, no específica de un único trastorno.',
+      omisiones: 'Calcula total y medias por dimensión sobre ítems respondidos.',
+      referencia: 'Kaufman, E. A., et al. (2016). Journal of Psychopathology and Behavioral Assessment, 38(3), 443–455.'
+    },
+    {
+      key: 'dast10', grupo: 'Tamizajes diferenciales', titulo: 'DAST-10 — Tamizaje de Consumo de Sustancias (No Alcohol)',
+      modalidad: 'Autorreporte (10 ítems Sí/No · últimos 12 meses)', autor: 'Harvey A. Skinner (1982)',
+      licencia: 'Uso clínico e investigación académica libre con atribución.',
+      estructura: '10 preguntas dicotómicas sobre uso de drogas no prescriptas en los últimos 12 meses (ítem 3 invertido: «No» suma 1 punto; rango 0–10).',
+      cortes: ['0: Sin problemas reportados', '1–2: Nivel bajo (monitoreo / consejo breve)', '3–5: Nivel moderado (profundizar evaluación)', '6–8: Nivel sustancial', '9–10: Nivel grave'],
+      fortalezas: 'Bandera roja rápida complementaria al AUDIT antes de iniciar estimulantes o estabilizadores.',
+      limitaciones: 'No especifica tipo ni patrón de sustancia; indagar siempre en entrevista.',
+      omisiones: 'Cuenta ítems positivos considerando la inversión del ítem 3.',
+      referencia: 'Skinner, H. A. (1982). Addictive Behaviors, 7(4), 363–371.'
+    },
+    {
+      key: 'bes', grupo: 'Tamizajes diferenciales', titulo: 'BES — Escala de Atracones Alimentarios (Binge Eating Scale)',
+      modalidad: 'Autorreporte (16 bloques ponderados)', autor: 'Gormally, Black, Daston & Rardin (1982)',
+      licencia: 'Uso clínico e investigación académica libre con atribución.',
+      estructura: '16 grupos de afirmaciones ponderadas (0 a 3 puntos; rango 0–46) que evalúan conductas de atracón y cogniciones asociadas.',
+      cortes: ['0–17: Sin conductas de atracón significativas', '18–26: Atracones moderados', '≥27: Atracones graves (alta probabilidad de trastorno por atracón)'],
+      fortalezas: 'Muy útil en TDAH adulto y trastornos del ánimo donde la impulsividad alimentaria orienta la elección farmacológica.',
+      limitaciones: 'No evalúa conductas compensatorias (purga) ni restricción extrema.',
+      omisiones: 'Suma los bloques respondidos.',
+      referencia: 'Gormally, J., Black, S., Daston, S., & Rardin, D. (1982). Addictive Behaviors, 7(1), 47–55.'
+    },
+    {
+      key: 'salsex', grupo: 'Seguimiento psicofarmacológico', titulo: 'PRSexDQ-SALSEX — Disfunción Sexual por Psicofármacos',
+      modalidad: 'Autorreporte (7 ítems · tratamiento actual)', autor: 'Montejo, García, Espada et al. (2000)',
+      licencia: 'Uso clínico e investigación académica libre (validada originalmente en español).',
+      estructura: '2 ítems de tamizaje/reporte espontáneo + 5 ítems puntuados 0–3 (deseo, retraso orgásmico, anorgasmia, excitación y tolerabilidad/adherencia; rango 0–15).',
+      cortes: ['0: Sin disfunción sexual reportada', '1–5: Disfunción sexual leve', '6–10: Disfunción sexual moderada', '11–15: Disfunción sexual grave', 'Ítem 7 ≥2: Mala o regular tolerabilidad (riesgo de abandono del tratamiento)'],
+      fortalezas: 'Validada en español para psicofármacos y capta explícitamente el riesgo de suspensión por efectos sexuales.',
+      limitaciones: 'No diferencia automáticamente disfunción basal depresiva de efecto adverso farmacológico.',
+      omisiones: 'Puntúa ítems 3 a 7.',
+      referencia: 'Montejo, A. L., et al. (2000). Journal of Sex & Marital Therapy, 26(3), 217–228.'
+    },
+    {
+      key: 'fibser', grupo: 'Seguimiento psicofarmacológico', titulo: 'FIBSER — Carga Global de Efectos Adversos',
+      modalidad: 'Autorreporte (3 ítems · última semana)', autor: 'Wisniewski, Rush, Balasubramani et al. / STAR*D (2006)',
+      licencia: 'Dominio público — uso libre (estudio STAR*D / NIMH).',
+      estructura: '3 ítems de 0 a 6 que miden Frecuencia, Intensidad e Interferencia/Carga de efectos adversos de la medicación.',
+      cortes: ['Interferencia (Ítem 3) 0–2: Efectos adversos aceptables / bien tolerados', 'Interferencia 3–4: Carga moderada a marcada (considerar ajuste de dosis o manejo de RAM)', 'Interferencia 5–6: Carga grave / intolerable (modificar esquema farmacológico)'],
+      fortalezas: 'Se completa en menos de 30 segundos y cuantifica tolerabilidad longitudinalmente en cada control.',
+      limitaciones: 'No identifica qué efecto adverso específico ocurre (indagar en consulta o comentarios).',
+      omisiones: 'Evalúa cada uno de los 3 ejes por separado.',
+      referencia: 'Wisniewski, S. R., et al. (2006). Journal of Psychiatric Practice, 12(2), 71–79.'
+    },
+    {
+      key: 'who5', grupo: 'Seguimiento psicofarmacológico', titulo: 'WHO-5 — Índice de Bienestar de la OMS',
+      modalidad: 'Autorreporte (5 ítems · últimas 2 semanas)', autor: 'Organización Mundial de la Salud (OMS · 1998)',
+      licencia: 'Uso libre — dominio público con atribución a la OMS.',
+      estructura: '5 afirmaciones positivas puntuadas 0–5 (bruto 0–25) multiplicadas por 4 para obtener porcentaje de bienestar (0–100%).',
+      cortes: ['>50%: Bienestar subjetivo adecuado', '29–50%: Bienestar reducido (tamizaje positivo para evaluar estado de ánimo)', '≤28%: Bienestar muy bajo (alta probabilidad de depresión clínica)', 'Cambio ≥10 puntos porcentuales: variación clínicamente relevante en el seguimiento'],
+      fortalezas: 'Evalúa recuperación positiva y calidad de vida, complementando escalas centradas solo en síntomas.',
+      limitaciones: 'Inespecífica respecto de la causa del malestar.',
+      omisiones: 'Calcula porcentaje sobre ítems respondidos.',
+      referencia: 'Topp, C. W., Østergaard, S. D., Søndergaard, S., & Bech, P. (2015). Psychotherapy and Psychosomatics, 84(3), 167–176.'
+    },
+    {
+      key: 'fast', grupo: 'Trastorno bipolar', titulo: 'FAST — Prueba Breve de Evaluación del Funcionamiento',
+      modalidad: 'Heteroadministrada en consulta (24 ítems · últimos 15 días)', autor: 'Rosa, Sánchez-Moreno, Martínez-Arán et al. (2007)',
+      licencia: 'Uso clínico e investigación académica libre (Hospital Clínic de Barcelona / Vieta et al.).',
+      estructura: '24 ítems puntuados 0–3 (rango 0–72) en 6 dominios: Autonomía, Laboral, Cognitivo, Finanzas, Relaciones interpersonales y Ocio.',
+      cortes: ['0–11: Sin deterioro funcional significativo', '12–20: Deterioro funcional leve', '21–40: Deterioro funcional moderado', '>40: Deterioro funcional grave'],
+      fortalezas: 'Instrumento de referencia para evaluar recuperación funcional real en trastorno bipolar y depresión.',
+      limitaciones: 'Requiere entrevista clínica breve (5–10 min).',
+      omisiones: 'Suma los 6 dominios evaluados.',
+      referencia: 'Rosa, A. R., et al. (2007). Clinical Practice and Epidemiology in Mental Health, 3, 5.'
     }
   ];
 
@@ -342,7 +507,7 @@ window.ManualUI = (function () {
   }
 
   function renderPage() {
-    const groups = ['TDAH y Desconexión Cognitiva', 'Espectro autista (TEA / CEA)', 'Trastorno bipolar', 'Depresión', 'Ansiedad', 'Sueño', 'Tamizajes diferenciales'];
+    const groups = ['TDAH y Desconexión Cognitiva', 'Espectro autista (TEA / CEA)', 'Trastorno bipolar', 'Depresión', 'Ansiedad', 'TOC', 'Sueño y cronotipo', 'Trauma y regulación emocional', 'Tamizajes diferenciales', 'Seguimiento psicofarmacológico'];
     return `
       <main class="container-wide">
         <div class="card">

@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Pestaña Configuración (v1.3.0)
+ * Escalas Clínicas — Pestaña Configuración (v1.4.0)
  */
 window.SettingsUI = (function () {
   'use strict';
@@ -18,7 +18,7 @@ window.SettingsUI = (function () {
       'paciente_id','fecha_nacimiento','baremo_bdefs','rol','vinculo','etapa_conocimiento','fecha_envio',
       'asrs_parta','asrs_total','wurs25','baars_inf_inat_c3','baars_inf_hi_c3','baars_act_inat_c3','baars_act_hi_c3','baars_act_sct_c3',
       'bdefs_total','bfis_media','aci_core10','gad7','phq9','phq9_item9','isi','mdq_si','mdq_res','hcl32_si','bsds_sum',
-      'raads14','aq50','raads_r','cat_q','msi_bpd','pcl5','audit','audit_c'
+      'raads14','aq50','raads_r','cat_q','gsq','ocir','spin','pdss_sr','itq_ptsd','itq_dso','ders_sf','msi_bpd','pcl5','audit','audit_c','dast10','rmeq','ess','bes','salsex','fibser_burden','who5_pct'
     ];
     const lines = [headers.join(';')], pacMap = {};
     (state.data.pacientes || []).forEach(p => { pacMap[p.paciente_id] = p; });
@@ -33,7 +33,7 @@ window.SettingsUI = (function () {
         sc.gad7 ? sc.gad7.sum : '', sc.phq9 ? sc.phq9.sum : '', sc.phq9 ? sc.phq9.item9 : '', sc.isi ? sc.isi.sum : '',
         sc.mdq ? sc.mdq.yesCount : '', sc.mdq ? sc.mdq.resultado : '', sc.hcl32 ? sc.hcl32.yesCount : '', sc.bsds ? sc.bsds.sum : '',
         sc.raads14 ? sc.raads14.sum : '', sc.aq50 ? sc.aq50.sum : '', sc.raads_r ? sc.raads_r.sum : '', sc.cat_q ? sc.cat_q.sum : '',
-        sc.msi_bpd ? sc.msi_bpd.yesCount : '', sc.pcl5 ? sc.pcl5.sum : '', sc.audit ? sc.audit.sum : '', sc.audit ? sc.audit.auditC : ''
+        sc.gsq ? sc.gsq.sum : '', sc.ocir ? sc.ocir.sum : '', sc.spin ? sc.spin.sum : '', sc.pdss_sr ? sc.pdss_sr.sum : '', sc.itq ? sc.itq.ptsdSym : '', sc.itq ? sc.itq.dsoSym : '', sc.ders_sf ? sc.ders_sf.sum : '', sc.msi_bpd ? sc.msi_bpd.yesCount : '', sc.pcl5 ? sc.pcl5.sum : '', sc.audit ? sc.audit.sum : '', sc.audit ? sc.audit.auditC : '', sc.dast10 ? sc.dast10.sum : '', sc.rmeq ? sc.rmeq.sum : '', sc.ess ? sc.ess.sum : '', sc.bes ? sc.bes.sum : '', sc.salsex ? sc.salsex.sum : '', sc.fibser ? sc.fibser.burden : '', sc.who5 ? sc.who5.pct : ''
       ];
       lines.push(row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';'));
     });

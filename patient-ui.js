@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Vista Paciente y Enlace Multi-Allegado (v1.3.0)
+ * Escalas Clínicas — Vista Paciente y Enlace Multi-Allegado (v1.4.0)
  * - Enlace compartido para allegados: pantalla breve de vínculo + etapa de conocimiento
  *   (filtra automáticamente Infancia vs. Actualidad) y genera sub_token independiente.
  * - Recuerdo en el dispositivo para retomar borrador o iniciar como otra persona.
@@ -22,6 +22,14 @@ window.PatientUI = (function () {
     likert_0_4: [
       { v: 0, l: 'Nunca' }, { v: 1, l: 'Rara vez' }, { v: 2, l: 'A veces' },
       { v: 3, l: 'A menudo' }, { v: 4, l: 'Muy a menudo' }
+    ],
+    likert_1_5: [
+      { v: 1, l: 'Casi nunca' }, { v: 2, l: 'A veces' }, { v: 3, l: 'La mitad' },
+      { v: 4, l: 'Mayoría' }, { v: 5, l: 'Casi siempre' }
+    ],
+    likert_0_5: [
+      { v: 0, l: 'Nunca' }, { v: 1, l: 'De vez en cuando' }, { v: 2, l: '< mitad' },
+      { v: 3, l: '> mitad' }, { v: 4, l: 'Mayor parte' }, { v: 5, l: 'Todo el tiempo' }
     ],
     isi_0_4: [
       { v: 0, l: '0 · Ninguno' }, { v: 1, l: '1 · Leve' }, { v: 2, l: '2 · Moderado' },
@@ -89,7 +97,8 @@ window.PatientUI = (function () {
 
   function getScaleOptions(sc) {
     if (Array.isArray(sc.option_labels) && sc.option_labels.length) {
-      return sc.option_labels.map((l, idx) => ({ v: idx, l }));
+      const startVal = (sc.scale_type && sc.scale_type.indexOf('likert_1_') === 0) ? 1 : 0;
+      return sc.option_labels.map((l, idx) => ({ v: idx + startVal, l }));
     }
     if (sc.scale_id === 'aci_cds') return [{ v: 0, l: 'Nunca' }, { v: 1, l: 'A veces' }, { v: 2, l: 'A menudo' }, { v: 3, l: 'Muy a menudo' }];
     if (sc.scale_id === 'phq9' || sc.scale_id === 'gad7') return [{ v: 0, l: 'Nunca' }, { v: 1, l: 'Varios días' }, { v: 2, l: 'Más de la mitad' }, { v: 3, l: 'Casi todos los días' }];
@@ -106,6 +115,7 @@ window.PatientUI = (function () {
     if (sc.scale_type === 'likert_0_4' || sc.scale_type === 'isi_0_4' || sc.scale_type === 'custom_options') return n >= 3;
     if (sc.scale_type === 'raads_0_3') return n >= 2;
     if (sc.scale_type === 'likert_1_7') return n >= 6;
+    if (sc.scale_type === 'likert_1_5') return n >= 4;
     return false;
   }
 
@@ -373,7 +383,7 @@ window.PatientUI = (function () {
     state.scales.forEach((sc, si) => {
       const isBsds = sc.scale_type === 'bsds_narrative';
       const opts = isBsds ? [] : getScaleOptions(sc);
-      const optClass = sc.scale_type === 'bfis_0_9_no' ? 'opt-bfis' : (sc.scale_type === 'yes_no' ? 'opt-2' : (sc.scale_type === 'likert_1_7' ? 'opt-7' : (sc.scale_type === 'custom_options' ? 'opt-custom' : ((sc.scale_type === 'isi_0_4' || sc.scale_type === 'likert_0_4') ? 'opt-5' : ''))));
+      const optClass = sc.scale_type === 'bfis_0_9_no' ? 'opt-bfis' : (sc.scale_type === 'yes_no' ? 'opt-2' : (sc.scale_type === 'likert_1_7' ? 'opt-7' : (sc.scale_type === 'likert_0_5' ? 'opt-6' : (sc.scale_type === 'custom_options' ? 'opt-custom' : ((sc.scale_type === 'isi_0_4' || sc.scale_type === 'likert_0_4' || sc.scale_type === 'likert_1_5') ? 'opt-5' : '')))));
       const scaleBlocks = state.flatBlocks.filter(fb => fb.scaleIdx === si);
 
       scalesHtml += `<section class="scale-section" data-scale-section="${esc(sc.scale_id)}">

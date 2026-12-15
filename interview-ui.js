@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Motor Unificado de Escalas Heteroadministradas en Consulta (v1.2.0)
+ * Escalas Clínicas — Motor Unificado de Escalas Heteroadministradas en Consulta (v1.4.0)
  * Soporta: DIVA-5, C-SSRS, MADRS, YMRS y Bipolarity Index (BI).
  */
 window.InterviewUI = (function () {
@@ -10,7 +10,7 @@ window.InterviewUI = (function () {
   function defaultDataFor(instId) {
     if (instId === 'diva5') return { criterios: {}, criterio_b: { desde_siempre: '', edad_inicio: '' }, disfuncion: {}, disfuncion_adulto_ge2: '', disfuncion_infancia_ge2: '', particularidades: '', criterio_e_descartado: '', criterio_e_otro: '', hetero: { padres_apoyo: 'no_procede', padres_quien: '', pareja_apoyo: 'no_procede', pareja_quien: '', informes_apoyo: 'no_procede', explicacion: '' }, diagnostico_code: '', remision_parcial: false, gravedad: '' };
     if (instId === 'cssrs') return { q1: '', q2: '', q3: '', q4: '', q5: '', q6_vida: '', q6_3m: '', notas: '' };
-    if (instId === 'madrs' || instId === 'ymrs') return { items: {}, notas: '' };
+    if (instId === 'madrs' || instId === 'ymrs' || instId === 'ybocs' || instId === 'fast') return { items: {}, notas: '' };
     if (instId === 'bipolarity_index') return { episodio: null, inicio: null, curso: null, respuesta: null, familia: null, notas: '' };
     return { notas: '' };
   }
@@ -35,7 +35,7 @@ window.InterviewUI = (function () {
     const inst = ctx.def.instrumento_id, r = window.AppScoring.scoreInterview(inst, ctx.entrevista.datos, ctx.def);
     if (inst === 'diva5') return `<span class="badge ${r.adulto_a >= 5 ? 'badge-alert' : 'badge-primary'}">Adultez A: ${r.adulto_a}/9</span><span class="badge ${r.adulto_hi >= 5 ? 'badge-alert' : 'badge-primary'}">H/I: ${r.adulto_hi}/9</span><span class="badge ${r.infancia_a >= 3 ? 'badge-warn' : ''}">Inf. A: ${r.infancia_a}/9</span><span class="badge ${r.infancia_hi >= 3 ? 'badge-warn' : ''}">Inf. H/I: ${r.infancia_hi}/9</span>`;
     if (inst === 'cssrs') return `<span class="level-pill level-${r.level}">${esc(r.label)}</span>`;
-    if (inst === 'madrs' || inst === 'ymrs') return `<span class="badge badge-primary">Total: ${r.total}/${r.max}</span><span class="level-pill level-${r.level}">${esc(r.label)}</span>`;
+    if (inst === 'madrs' || inst === 'ymrs' || inst === 'ybocs' || inst === 'fast') return `<span class="badge badge-primary">Total: ${r.total}/${r.max}</span><span class="level-pill level-${r.level}">${esc(r.label)}</span>`;
     if (inst === 'bipolarity_index') return `<span class="badge badge-primary">Total: ${r.total}/100</span><span class="level-pill level-${r.level}">${esc(r.label)}</span>`;
     return '';
   }

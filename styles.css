@@ -1753,3 +1753,193 @@ html:has(body.theme-dark) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+
+/* ============================================================================
+   v1.4.0 — PALETA ERGONÓMICA DE MENOR CONTRASTE (CLARO PAPEL MATE + OSCURO PIZARRA)
+   + CHIPS DE GRÁFICOS + ESTADOS DE ASIGNACIÓN + REPORTES PDF
+   ============================================================================ */
+:root {
+  --bg: #EFECE6;
+  --surface: #F8F7F4;
+  --surface-alt: #ECEAE4;
+  --border: #DCD8CE;
+  --border-strong: #C2BCB0;
+  --text: #2C3645;
+  --text-muted: #5C6778;
+  --text-subtle: #788394;
+
+  --primary: #345274;
+  --primary-hover: #294360;
+  --primary-soft: #E5ECF3;
+  --accent: #2D6E68;
+  --accent-soft: #E3F0EE;
+
+  --ok-bg: #E5EFE8;
+  --ok-text: #2B5B3E;
+  --warn-bg: #F5ECD9;
+  --warn-text: #7D5320;
+  --alert-bg: #F3E2E2;
+  --alert-text: #8C3B3B;
+
+  --p0-bg: #E2EAF2; --p0-fg: #2B4766; --p0-soft: #ECF1F6; --p0-border: #4A6D91;
+  --p1-bg: #DFEEEC; --p1-fg: #255752; --p1-soft: #EAF3F2; --p1-border: #3D7D76;
+  --p2-bg: #EAE4F3; --p2-fg: #4F3A75; --p2-soft: #F1EDF7; --p2-border: #765FA1;
+  --p3-bg: #F3E6DE; --p3-fg: #7D4427; --p3-soft: #F7EFEA; --p3-border: #B36A45;
+  --p4-bg: #E1EDF3; --p4-fg: #27556E; --p4-soft: #EBF3F7; --p4-border: #467C99;
+  --p5-bg: #F2E4EC; --p5-fg: #783859; --p5-soft: #F7EEF3; --p5-border: #A65B82;
+  --p6-bg: #E7EFE0; --p6-fg: #445B2A; --p6-soft: #EFF4EA; --p6-border: #688247;
+
+  --sev-warn-bg: #F6EBD4;
+  --sev-warn-fg: #7A501B;
+  --sev-warn-bd: #CCA052;
+  --sev-alert-bg: #F2DFDF;
+  --sev-alert-fg: #873636;
+  --sev-alert-bd: #C47171;
+
+  --ch-p0: #4A6D91;
+  --ch-p1: #3D7D76;
+  --ch-p2: #765FA1;
+  --ch-p3: #B36A45;
+  --ch-p4: #467C99;
+  --ch-p5: #A65B82;
+  --ch-p6: #688247;
+  --ch-ok: #467A5E;
+  --ch-warn: #B07C35;
+  --ch-alert: #A94B4B;
+  --ch-muted: #7B8696;
+}
+
+html.theme-dark,
+html:has(body.theme-dark) {
+  background: #161A20;
+}
+body.theme-dark {
+  --bg: #161A20;
+  --surface: #1E242D;
+  --surface-alt: #252C37;
+  --border: #2F3846;
+  --border-strong: #414E61;
+  --text: #CFD6E0;
+  --text-muted: #93A0B2;
+  --text-subtle: #748194;
+
+  --primary: #7FA0C4;
+  --primary-hover: #94B2D2;
+  --primary-soft: #223042;
+  --accent: #63A39C;
+  --accent-soft: #1D3331;
+
+  --ok-bg: #1C2E26;
+  --ok-text: #86C2A3;
+  --warn-bg: #31281B;
+  --warn-text: #D9B472;
+  --alert-bg: #352124;
+  --alert-text: #D68F8F;
+
+  --p0-bg: #243345; --p0-fg: #AEC6DF; --p0-soft: #1F2A38; --p0-border: #7697BA;
+  --p1-bg: #1E3432; --p1-fg: #99C9C3; --p1-soft: #1C2B2A; --p1-border: #629E97;
+  --p2-bg: #2C253B; --p2-fg: #C0B0DF; --p2-soft: #252032; --p2-border: #937EC0;
+  --p3-bg: #38271F; --p3-fg: #DBB097; --p3-soft: #2D221C; --p3-border: #BF8262;
+  --p4-bg: #1E313D; --p4-fg: #9BC4DB; --p4-soft: #1B2933; --p4-border: #679BB8;
+  --p5-bg: #36232E; --p5-fg: #D6A5BF; --p5-soft: #2C1E26; --p5-border: #B8769A;
+  --p6-bg: #26311F; --p6-fg: #B3C997; --p6-soft: #212A1C; --p6-border: #85A362;
+
+  --sev-warn-bg: #362B1A;
+  --sev-warn-fg: #DFBE7E;
+  --sev-warn-bd: #8C6C35;
+  --sev-alert-bg: #3B2226;
+  --sev-alert-fg: #DC9898;
+  --sev-alert-bd: #965252;
+
+  --ch-p0: #7A9EC4;
+  --ch-p1: #67A69F;
+  --ch-p2: #9A86C4;
+  --ch-p3: #C48766;
+  --ch-p4: #6EA1BD;
+  --ch-p5: #BF7FA1;
+  --ch-p6: #8BA86A;
+  --ch-ok: #71A88A;
+  --ch-warn: #CCA058;
+  --ch-alert: #C47171;
+  --ch-muted: #828FA1;
+}
+body.theme-dark .btn-primary,
+body.theme-dark .btn-accent { color: #131820; }
+
+.level-pill.level-alerta { background: var(--alert-text); color: var(--surface); }
+body.theme-dark .level-pill.level-alerta { background: #9E4F4F; color: #F4EFEF; }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: #F7F9FB; }
+.btn-accent  { background: var(--accent);  border-color: var(--accent);  color: #F7F9FB; }
+
+/* Chips interactivos para mostrar/ocultar participantes en gráficos */
+.chart-filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.chart-filter-label { font-size: 0.74rem; font-weight: 700; color: var(--text-muted); margin-right: 2px; }
+.chart-toggle-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--border-strong); background: var(--surface);
+  color: var(--text); font-size: 0.76rem; font-weight: 700; cursor: pointer;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+.chart-toggle-chip:hover { border-color: var(--primary); }
+.chart-toggle-chip .chip-dot { width: 9px; height: 9px; border-radius: 999px; flex-shrink: 0; }
+.chart-toggle-chip.off { opacity: 0.42; background: transparent; text-decoration: line-through; }
+
+/* Estados de escalas asignadas (Sin empezar / En proceso / Finalizada) */
+.asig-filter-bar {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  margin-bottom: 12px;
+}
+.asig-filter-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 11px; border-radius: 999px;
+  border: 1px solid var(--border-strong); background: var(--surface);
+  color: var(--text-muted); font-size: 0.78rem; font-weight: 700; cursor: pointer;
+}
+.asig-filter-btn.active {
+  background: var(--primary-soft); color: var(--primary); border-color: var(--primary);
+}
+.scale-status-list {
+  display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px;
+}
+.scale-status-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600;
+  border: 1px solid var(--border); background: var(--surface-alt); color: var(--text-muted);
+}
+.scale-status-chip .st-dot { width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0; }
+.scale-status-chip.st-done { background: var(--ok-bg); color: var(--ok-text); border-color: transparent; }
+.scale-status-chip.st-done .st-dot { background: var(--ok-text); }
+.scale-status-chip.st-prog { background: var(--warn-bg); color: var(--warn-text); border-color: transparent; }
+.scale-status-chip.st-prog .st-dot { background: var(--warn-text); }
+.scale-status-chip.st-todo .st-dot { background: var(--text-subtle); }
+
+.opt-row.opt-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+@media (max-width: 720px) { .opt-row.opt-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Impresión PDF — Historia Clínica + Paciente (2 capas) */
+.print-section-box { border: 1px solid #D5DCE4; border-radius: 8px; padding: 11px 14px; margin-bottom: 12px; break-inside: avoid; }
+.print-narrative { font-size: 9.6pt; line-height: 1.5; color: #1F2937; white-space: pre-wrap; margin: 0; }
+.print-table { width: 100%; border-collapse: collapse; font-size: 8.6pt; margin-top: 6px; }
+.print-table th, .print-table td { border: 1px solid #D5DCE4; padding: 5px 8px; text-align: left; vertical-align: top; }
+.print-table th { background: #F1F4F8; font-weight: 700; color: #1E3A5F; }
+.print-alert-box { border: 1.5px solid #B91C1C; background: #FEF2F2; color: #7F1D1D; border-radius: 6px; padding: 9px 12px; margin-bottom: 12px; font-size: 9.2pt; break-inside: avoid; }
+.print-charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.print-chart-box { border: 1px solid #DCE2EA; border-radius: 8px; padding: 8px 10px; background: #FFFFFF; break-inside: avoid; }
+.print-chart-box.full-span { grid-column: 1 / -1; }
+.print-chart-title { font-size: 8.8pt; font-weight: 700; color: #1E3A5F; margin: 0 0 4px; }
+.print-page-break { page-break-before: always; break-before: page; }
+.print-sig-row { display: flex; justify-content: flex-end; margin-top: 22px; break-inside: avoid; }
+.print-sig-box { text-align: center; min-width: 220px; border-top: 1px solid #64748B; padding-top: 6px; font-size: 9pt; color: #334155; }
+@media print {
+  :root, body, body.theme-dark {
+    --bg: #FFFFFF !important; --surface: #FFFFFF !important; --surface-alt: #F6F7F9 !important;
+    --text: #1F2937 !important; --text-muted: #4B5563 !important; --border: #D5DCE4 !important;
+    --ch-p0: #345274 !important; --ch-p1: #2D6E68 !important; --ch-p2: #66508F !important;
+    --ch-p3: #A35B36 !important; --ch-p4: #366C8A !important; --ch-p5: #944A71 !important;
+    --ch-p6: #567038 !important; --ch-ok: #3B7053 !important; --ch-warn: #A6732C !important;
+    --ch-alert: #9E3F3F !important; --ch-muted: #6B7280 !important;
+    background: #FFFFFF !important; color: #1F2937 !important;
+  }
+}

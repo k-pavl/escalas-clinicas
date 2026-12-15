@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.3.0)
+ * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.4.0)
  */
 window.AppAPI = (function () {
   'use strict';
@@ -143,7 +143,20 @@ window.AppAPI = (function () {
       { scale_id: 'cat_q', version: '1.3', titulo: 'CAT-Q — Rasgos de Camuflaje Autista', titulo_corto: 'CAT-Q', grupo: 'Espectro autista (TEA / CEA)', rol_destinatario: 'Paciente', orden: 63, scale_type: 'likert_1_7', legend_text: '1 = Totalmente en desacuerdo · 7 = Totalmente de acuerdo', instrucciones: 'Interacciones sociales...', blocks: synth('CAT-Q', 25, 5), extra_fields: [] },
       { scale_id: 'msi_bpd', version: '1.3', titulo: 'MSI-BPD — Tamizaje McLean para TLP', titulo_corto: 'MSI-BPD', grupo: 'Tamizajes diferenciales', rol_destinatario: 'Paciente', orden: 70, scale_type: 'yes_no', legend_text: 'Sí o No', instrucciones: 'Respondé Sí o No...', blocks: synth('MSI-BPD', 10, 5), extra_fields: [] },
       { scale_id: 'pcl5', version: '1.3', titulo: 'PCL-5 — Lista de Verificación de TEPT (DSM-5)', titulo_corto: 'PCL-5', grupo: 'Tamizajes diferenciales', rol_destinatario: 'Paciente', orden: 71, scale_type: 'likert_0_4', option_labels: ['Nada', 'Un poco', 'Moderadamente', 'Bastante', 'Extremadamente'], legend_text: '0 = Nada · 4 = Extremadamente', instrucciones: 'Durante el último mes...', blocks: synth('PCL-5', 20, 5), extra_fields: [] },
-      { scale_id: 'audit', version: '1.3', titulo: 'AUDIT — Consumo de Alcohol (OMS)', titulo_corto: 'AUDIT', grupo: 'Tamizajes diferenciales', rol_destinatario: 'Paciente', orden: 72, scale_type: 'likert_0_4', legend_text: '0 a 4 según frecuencia / cantidad', instrucciones: 'Durante el último año...', blocks: synth('AUDIT', 10, 5), extra_fields: [] }
+      { scale_id: 'audit', version: '1.4', titulo: 'AUDIT — Consumo de Alcohol (OMS)', titulo_corto: 'AUDIT', grupo: 'Tamizajes diferenciales', rol_destinatario: 'Paciente', orden: 72, scale_type: 'likert_0_4', legend_text: '0 a 4 según frecuencia / cantidad', instrucciones: 'Durante el último año...', blocks: synth('AUDIT', 10, 5), extra_fields: [] },
+      { scale_id: 'gsq', version: '1.4', titulo: 'GSQ — Cuestionario Sensorial de Glasgow', titulo_corto: 'GSQ', grupo: 'Espectro autista (TEA / CEA)', rol_destinatario: 'Paciente', orden: 64, scale_type: 'likert_0_4', legend_text: '0 = Nunca · 4 = Siempre', instrucciones: 'Perfil sensorial...', blocks: synth('GSQ', 42, 6), extra_fields: [] },
+      { scale_id: 'ocir', version: '1.4', titulo: 'OCI-R — Inventario Obsesivo-Compulsivo Revisado', titulo_corto: 'OCI-R', grupo: 'TOC', rol_destinatario: 'Paciente', orden: 55, scale_type: 'likert_0_4', legend_text: '0 = Nada · 4 = Extremadamente', instrucciones: 'Último mes...', blocks: synth('OCI-R', 18, 9), extra_fields: [] },
+      { scale_id: 'spin', version: '1.4', titulo: 'SPIN — Inventario de Fobia Social', titulo_corto: 'SPIN', grupo: 'Ansiedad', rol_destinatario: 'Paciente', orden: 46, scale_type: 'likert_0_4', legend_text: '0 = Nada · 4 = Extremadamente', instrucciones: 'Última semana...', blocks: synth('SPIN', 17, 9), extra_fields: [] },
+      { scale_id: 'pdss_sr', version: '1.4', titulo: 'PDSS-SR — Gravedad del Trastorno de Pánico', titulo_corto: 'PDSS-SR', grupo: 'Ansiedad', rol_destinatario: 'Paciente', orden: 47, scale_type: 'likert_0_4', legend_text: '0 a 4', instrucciones: 'Última semana...', blocks: synth('PDSS-SR', 7, 7), extra_fields: [] },
+      { scale_id: 'itq', version: '1.4', titulo: 'ITQ — Cuestionario Internacional de Trauma (CIE-11)', titulo_corto: 'ITQ', grupo: 'Trauma y regulación emocional', rol_destinatario: 'Paciente', orden: 73, scale_type: 'likert_0_4', legend_text: '0 = Nada · 4 = Extremadamente', instrucciones: 'Último mes...', blocks: synth('ITQ', 18, 9), extra_fields: [] },
+      { scale_id: 'ders_sf', version: '1.4', titulo: 'DERS-SF — Dificultades en la Regulación Emocional', titulo_corto: 'DERS-SF', grupo: 'Trauma y regulación emocional', rol_destinatario: 'Paciente', orden: 74, scale_type: 'likert_1_5', legend_text: '1 = Casi nunca · 5 = Casi siempre', instrucciones: 'Vida cotidiana...', blocks: synth('DERS-SF', 18, 9), extra_fields: [] },
+      { scale_id: 'dast10', version: '1.4', titulo: 'DAST-10 — Consumo de Sustancias (No Alcohol)', titulo_corto: 'DAST-10', grupo: 'Tamizajes diferenciales', rol_destinatario: 'Paciente', orden: 75, scale_type: 'yes_no', legend_text: 'Sí o No', instrucciones: 'Últimos 12 meses...', blocks: synth('DAST-10', 10, 5), extra_fields: [] },
+      { scale_id: 'rmeq', version: '1.4', titulo: 'rMEQ — Cronotipo', titulo_corto: 'rMEQ', grupo: 'Sueño y cronotipo', rol_destinatario: 'Paciente', orden: 49, scale_type: 'likert_1_5', legend_text: 'Ritmo biológico', instrucciones: 'Cronotipo...', blocks: synth('rMEQ', 5, 5), extra_fields: [] },
+      { scale_id: 'ess', version: '1.4', titulo: 'Epworth (ESS) — Somnolencia Diurna', titulo_corto: 'Epworth (ESS)', grupo: 'Sueño y cronotipo', rol_destinatario: 'Paciente', orden: 50, scale_type: 'likert_0_3', legend_text: '0 = Nunca · 3 = Alta probabilidad', instrucciones: 'Situaciones cotidianas...', blocks: synth('ESS', 8, 8), extra_fields: [] },
+      { scale_id: 'bes', version: '1.4', titulo: 'BES — Escala de Atracones Alimentarios', titulo_corto: 'BES', grupo: 'Tamizajes diferenciales', rol_destinatario: 'Paciente', orden: 76, scale_type: 'likert_0_3', legend_text: '0 a 3', instrucciones: 'Relación con la comida...', blocks: synth('BES', 16, 8), extra_fields: [] },
+      { scale_id: 'salsex', version: '1.4', titulo: 'PRSexDQ-SALSEX — Disfunción Sexual por Psicofármacos', titulo_corto: 'SALSEX', grupo: 'Seguimiento psicofarmacológico', rol_destinatario: 'Paciente', orden: 80, scale_type: 'likert_0_3', legend_text: '0 a 3', instrucciones: 'Medicación actual...', blocks: synth('SALSEX', 7, 7), extra_fields: [] },
+      { scale_id: 'fibser', version: '1.4', titulo: 'FIBSER — Efectos Adversos de la Medicación', titulo_corto: 'FIBSER', grupo: 'Seguimiento psicofarmacológico', rol_destinatario: 'Paciente', orden: 81, scale_type: 'likert_0_5', legend_text: '0 a 6', instrucciones: 'Última semana...', blocks: synth('FIBSER', 3, 3), extra_fields: [] },
+      { scale_id: 'who5', version: '1.4', titulo: 'WHO-5 — Índice de Bienestar (OMS)', titulo_corto: 'WHO-5', grupo: 'Seguimiento psicofarmacológico', rol_destinatario: 'Paciente', orden: 82, scale_type: 'likert_0_5', legend_text: '0 a 5', instrucciones: 'Últimas 2 semanas...', blocks: synth('WHO-5', 5, 5), extra_fields: [] }
     ];
     return defs.map(d => ({ ...d, activo_por_defecto: false, definicion: d }));
   }
@@ -162,7 +175,7 @@ window.AppAPI = (function () {
   function makeDemoResp(count, pattern) { const o = {}; for (let i = 1; i <= count; i++) o['i' + i] = pattern[(i - 1) % pattern.length]; return o; }
 
   async function getDemoStore() {
-    const saved = await idbGet('kv', 'demo_store_v130');
+    const saved = await idbGet('kv', 'demo_store_v140');
     if (saved && saved.data) return saved.data;
     const init = {
       pacientes: [{ paciente_id: 'P-2026-001', anio_nacimiento: 1991, fecha_nacimiento: '1991-04-18', sexo: 'Masculino', baremo_bdefs: 'Masculino', identidad_genero: 'Varón', notas_clinicas: 'Demo v1.2.0 con enlace multi-allegado (Pareja + Madre) y nuevas escalas.', activo: 'TRUE', creado_en: '2026-05-10T14:00:00Z' }],
@@ -200,10 +213,10 @@ window.AppAPI = (function () {
       evaluaciones_clinicas: [{ eval_id: 'cgi_demo_1', paciente_id: 'P-2026-001', fecha: '2026-05-15', cgi_s: 4, cgi_i: '', notas: 'Inicio de seguimiento.', creado_en: '2026-05-15T15:00:00Z' }],
       entrevistas_clinicas: [], vault: null
     };
-    await idbPut('kv', { key: 'demo_store_v130', data: init });
+    await idbPut('kv', { key: 'demo_store_v140', data: init });
     return init;
   }
-  async function saveDemoStore(store) { await idbPut('kv', { key: 'demo_store_v130', data: store }); }
+  async function saveDemoStore(store) { await idbPut('kv', { key: 'demo_store_v140', data: store }); }
 
   function mergeDrafts(s, l) {
     const ss = s || { respuestas: {}, comentarios: {}, metadatos: {} }, ll = l || { respuestas: {}, comentarios: {}, metadatos: {} };
