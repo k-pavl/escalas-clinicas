@@ -4,68 +4,50 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
-  <title>Escalas Clínicas</title>
-  <link rel="stylesheet" href="styles.css?v=1.1.0">
+  <meta name="theme-color" content="#1E3A5F">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Escalas Clínicas">
+  <title>Escalas Clínicas — Consultorio</title>
+  <link rel="manifest" href="manifest.json?v=1.2.0">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=1.2.0">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1.2.0">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=1.2.0">
+  <link rel="stylesheet" href="styles.css?v=1.2.0">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
-  <div id="app" class="app-shell">
+  <div id="app">
     <div class="boot-screen">
       <div class="spinner" aria-hidden="true"></div>
-      <p>Cargando aplicación...</p>
+      <p>Cargando evaluación clínica...</p>
     </div>
   </div>
 
-  <!-- Contenedor exclusivo para impresión / Guardar como PDF (Paciente o Historia Clínica) -->
-  <section id="print-report" class="print-only" aria-hidden="true"></section>
-
-  <!-- Notificaciones breves -->
+  <div id="print-report" class="print-only" aria-hidden="true"></div>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <!-- 12 módulos planos en orden de dependencia (sin frameworks ni compilación) -->
-  <script src="config.js?v=1.1.0"></script>
-  <script src="scoring.js?v=1.1.0"></script>
-  <script src="charts.js?v=1.1.0"></script>
-  <script src="api.js?v=1.1.0"></script>
-  <script src="manual-ui.js?v=1.1.0"></script>
-  <script src="settings-ui.js?v=1.1.0"></script>
-  <script src="reports.js?v=1.1.0"></script>
-  <script src="interview-ui.js?v=1.1.0"></script>
-  <script src="patient-ui.js?v=1.1.0"></script>
-  <script src="clinician-ui.js?v=1.1.0"></script>
+  <script src="config.js?v=1.2.0"></script>
+  <script src="scoring.js?v=1.2.0"></script>
+  <script src="charts.js?v=1.2.0"></script>
+  <script src="api.js?v=1.2.0"></script>
+  <script src="manual-ui.js?v=1.2.0"></script>
+  <script src="settings-ui.js?v=1.2.0"></script>
+  <script src="reports.js?v=1.2.0"></script>
+  <script src="interview-ui.js?v=1.2.0"></script>
+  <script src="patient-ui.js?v=1.2.0"></script>
+  <script src="clinician-ui.js?v=1.2.0"></script>
   <script>
-    (function boot() {
-      function showBootError(msg) {
-        var app = document.getElementById('app');
-        if (!app) return;
-        app.innerHTML =
-          '<main class="container"><div class="card">' +
-          '<h2 class="card-title">No se pudo iniciar la aplicación</h2>' +
-          '<p class="card-desc">' + String(msg || 'Error inesperado al cargar los módulos.').replace(/</g, '&lt;') + '</p>' +
-          '<p class="small muted" style="margin-top:10px;">Probá recargar la página (Ctrl+F5 / Cmd+Shift+R). Verificá que los 12 archivos de <code>frontend/</code> estén en la raíz del repositorio.</p>' +
-          '</div></main>';
-      }
-
-      try {
-        if (!window.APP_CONFIG) throw new Error('No se cargó config.js.');
-        document.title = window.APP_CONFIG.APP_SHORT_NAME || 'Escalas Clínicas';
-        var params = new URLSearchParams(window.location.search);
-        var token = params.get('t');
-        var promise;
-        if (token) {
-          if (!window.PatientUI) throw new Error('No se cargó patient-ui.js.');
-          promise = window.PatientUI.init(token.trim());
-        } else {
-          if (!window.ClinicianUI) throw new Error('No se cargó clinician-ui.js.');
-          promise = window.ClinicianUI.init();
-        }
-        if (promise && typeof promise.catch === 'function') {
-          promise.catch(function (err) {
-            showBootError(err && err.message ? err.message : String(err));
-          });
-        }
-      } catch (err) {
-        showBootError(err && err.message ? err.message : String(err));
+    (function bootstrap() {
+      const params = new URLSearchParams(window.location.search);
+      const token = (params.get('t') || params.get('token') || '').trim();
+      const subToken = (params.get('s') || params.get('sub') || '').trim();
+      if (token) {
+        document.body.classList.add('mode-patient');
+        window.PatientUI.init(token, subToken);
+      } else {
+        document.body.classList.add('mode-clinician');
+        window.ClinicianUI.init();
       }
     })();
   </script>
