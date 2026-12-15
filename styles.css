@@ -1618,3 +1618,138 @@ body.theme-dark .rubric-btn.selected { color: #05080C; }
   .opt-row:not(.opt-bfis):not(.opt-2) { grid-template-columns: repeat(2, 1fr); }
   .opt-btn { min-height: 46px; padding: 8px 6px; }
 }
+
+
+/* ============================================================================
+   v1.3.0 — TEMA OSCURO COMPLETO, LÁPIZ EN CABECERA, BDEFS DUAL, RESPUESTAS ANCHAS
+   ============================================================================ */
+html {
+  min-height: 100%;
+}
+body {
+  min-height: 100vh;
+}
+html.theme-dark,
+html:has(body.theme-dark) {
+  background: #000000;
+}
+
+/* Botón discreto de lápiz al final de las etiquetas del paciente */
+.btn-icon-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  vertical-align: middle;
+}
+.btn-icon-edit:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--border-strong);
+}
+.btn-icon-edit svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* BDEFS-LF: visualización dual (Radar + Columnas verticales) */
+.dual-chart-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 14px;
+  align-items: center;
+}
+.dual-chart-box {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-alt);
+  padding: 10px 12px;
+}
+.dual-chart-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin: 0 0 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+/* Puntos de corte en líneas separadas (Manual y modales ?) */
+.cutoff-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cutoff-line {
+  padding-left: 10px;
+  border-left: 2px solid var(--border-strong);
+  line-height: 1.4;
+}
+
+/* Respuestas y comentarios v1.3.0: pregunta ancha + puntajes a la derecha + comentarios abajo */
+.resp-table-unified .resp-col-q {
+  width: auto;
+  min-width: 280px;
+  line-height: 1.42;
+}
+.resp-table-unified .resp-col-score {
+  width: 78px;
+  min-width: 68px;
+  text-align: center !important;
+  white-space: nowrap;
+}
+.resp-q-main {
+  font-size: 0.9rem;
+  line-height: 1.42;
+  color: var(--text);
+}
+.resp-q-comments {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* Opciones Likert 1–7 (CAT-Q) y opciones personalizadas apiladas (AUDIT) */
+.opt-row.opt-7 {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+.opt-row.opt-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.opt-row.opt-custom .opt-btn {
+  flex-direction: row;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 10px;
+  padding: 9px 12px;
+  min-height: 42px;
+}
+.opt-row.opt-custom .opt-val {
+  min-width: 22px;
+  text-align: center;
+}
+.opt-row.opt-custom .opt-lbl {
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+@media (max-width: 820px) {
+  .dual-chart-grid {
+    grid-template-columns: 1fr;
+  }
+  .opt-row.opt-7 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

@@ -1,21 +1,36 @@
 /**
- * Escalas Clínicas — Panel Profesional Núcleo (v1.2.0)
- * - Sesión persistente de 30 días + Google One Tap automático.
- * - Rediseño móvil real: barra inferior fija, flujo Lista → Ficha con ← Pacientes, tarjetas en vez de tablas.
- * - 4 pestañas limpias: Resultados y gráficos · Respuestas y comentarios · Evolución longitudinal · Escalas asignadas.
- * - Resultados: acordeones por cuadro clínico, tarjetas uniformes, todos los allegados por vínculo + gráfico horizontal comparativo.
- * - Respuestas: colapsadas por defecto, filas unificadas Paciente + todos los allegados, comentarios en caja compartida con color por vínculo y semáforo amarillo/rojo.
- * - Enlace único multi-allegado sin cargar vínculo previo + selector de 5 evaluaciones en consulta.
+ * Escalas Clínicas — Panel Profesional Núcleo (v1.3.0)
+ * - Autoselección de cuenta Google (login_hint + button_auto_select) + sesión 30 días.
+ * - Botón discreto de lápiz para editar paciente al final de las etiquetas filiatorias.
+ * - Nomenclatura psiquiátrica estándar en acordeones y tarjetas.
+ * - Gráficos independientes en BAARS-IV Infancia (cortes 3 y 6) y Actual (corte 5).
+ * - BDEFS-LF con visualización dual (Radar + Columnas verticales) para comparación clínica.
+ * - Módulos TEA/CEA (RAADS-14, AQ-50, RAADS-R, CAT-Q) y Tamizajes diferenciales (MSI-BPD, PCL-5, AUDIT).
+ * - Respuestas y comentarios: pregunta ancha + columnas compactas para Paciente y todos los allegados
+ *   (incluyendo escalas respondidas solo por allegados) + comentarios apilados debajo de cada pregunta.
  */
 window.ClinicianUI = (function () {
   'use strict';
 
-  const DISORDER_ORDER = ['TDAH y Desconexión Cognitiva', 'Trastorno bipolar', 'Depresión', 'Ansiedad', 'Sueño'];
+  const DISORDER_ORDER = [
+    'TDAH y Desconexión Cognitiva',
+    'Espectro autista (TEA / CEA)',
+    'Trastorno bipolar',
+    'Depresión',
+    'Ansiedad',
+    'Sueño',
+    'Tamizajes diferenciales'
+  ];
   const MONTHS_ES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
   const MONTHS_FULL_ES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
   const LEVEL_RANK = { esperable: 1, subumbral: 2, significativo: 3, alerta: 4 };
-  const LEVEL_NAMES = { esperable: 'Esperable', subumbral: 'Precaución / Subumbral', significativo: 'Significativo', alerta: 'Alerta prioritaria' };
+  const LEVEL_NAMES = {
+    esperable: 'Negativo / Sin hallazgos clínicos',
+    subumbral: 'Subsindrómico / Leve',
+    significativo: 'Clínicamente significativo',
+    alerta: 'Alerta de riesgo suicida'
+  };
 
   const state = {
     authenticated: false,
@@ -51,14 +66,8 @@ window.ClinicianUI = (function () {
   function helpBtn(key) { return `<button type="button" class="help-btn" data-help-key="${esc(key)}" title="Ver puntos de corte y ficha técnica" aria-label="Ver puntos de corte">?</button>`; }
   function levelPill(level, label) { return `<span class="level-pill level-${level || 'esperable'}">${esc(label || '')}</span>`; }
 
-  function pStyleTag(idx) {
-    const k = idx % 7;
-    return `background:var(--p${k}-bg);color:var(--p${k}-fg);`;
-  }
-  function pStyleBorder(idx) {
-    const k = idx % 7;
-    return `border-left-color:var(--p${k}-border);background:var(--p${k}-soft);`;
-  }
+  function pStyleTag(idx) { const k = idx % 7; return `background:var(--p${k}-bg);color:var(--p${k}-fg);`; }
+  function pStyleBorder(idx) { const k = idx % 7; return `border-left-color:var(--p${k}-border);background:var(--p${k}-soft);`; }
 
   function getPatientSafetyAlerts(pid) {
     const S = window.AppScoring, alerts = [];
@@ -67,6 +76,7 @@ window.ClinicianUI = (function () {
       const sc = S.scoreSubmission(s);
       if (sc.phq9 && sc.phq9.alertSafety) alerts.push(`PHQ-9 (${S.formatDateAR(s.fecha_envio)}): Ítem 9 = ${sc.phq9.item9}/3 (ideación de muerte o autolesión).`);
       if (sc.bsds && sc.bsds.item6Flag) alerts.push(`BSDS (${S.formatDateAR(s.fecha_envio)}): marcó la frase 6 (desesperanza o ideas de suicidio en fases bajas).`);
+      if (sc.msi_bpd && sc.msi_bpd.alertSafety) alerts.push(`MSI-BPD (${S.formatDateAR(s.fecha_envio)}): Ítem 2 positivo (autolesiones deliberadas o intento de suicidio).`);
     });
     const ents = (state.data && state.data.entrevistas_clinicas || []).filter(e => e.paciente_id === pid);
     ents.forEach(e => {
@@ -84,7 +94,7 @@ window.ClinicianUI = (function () {
   }
 
   // ===========================================================================
-  // AUTENTICACIÓN AUTOMÁTICA (30 DÍAS + GOOGLE ONE TAP)
+  // AUTENTICACIÓN AUTOMÁTICA (30 DÍAS + login_hint + button_auto_select)
   // ===========================================================================
   function renderAuthScreen(errMsg) {
     document.body.classList.remove('mobile-detail-open');
@@ -98,7 +108,7 @@ window.ClinicianUI = (function () {
           <img src="icon-192.png" alt="Escalas Clínicas" style="width:64px;height:64px;border-radius:16px;margin:0 auto 12px;display:block;">
           <h2 class="card-title">Ingresá con tu cuenta de Google</h2>
           <p class="card-desc" style="margin-bottom:18px;">
-            Una vez iniciada la sesión, este dispositivo recordará tu acceso automáticamente durante 30 días.
+            Una vez iniciada la sesión, este dispositivo recordará tu acceso y tu cuenta automáticamente durante 30 días.
           </p>
           ${errMsg ? `<div class="alert-banner alert-danger" style="text-align:left;">${esc(errMsg)}</div>` : ''}
           <div id="gsi-button-slot" style="display:flex;justify-content:center;margin:16px 0;"></div>
@@ -108,15 +118,24 @@ window.ClinicianUI = (function () {
 
     const initGsi = () => {
       if (!window.google || !window.google.accounts || !window.google.accounts.id) { setTimeout(initGsi, 250); return; }
-      window.google.accounts.id.initialize({
+      let savedHint = '';
+      try { savedHint = localStorage.getItem('ec_last_email') || ''; } catch (e) {}
+      const initOpts = {
         client_id: cfg.GOOGLE_CLIENT_ID,
         auto_select: true,
+        button_auto_select: true,
         itp_support: true,
         callback: async (response) => {
+          try {
+            const payload = JSON.parse(atob(response.credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+            if (payload && payload.email) localStorage.setItem('ec_last_email', payload.email);
+          } catch (e) {}
           window.AppAPI.setIdToken(response.credential);
           await loadBootstrap();
         }
-      });
+      };
+      if (savedHint) initOpts.login_hint = savedHint;
+      window.google.accounts.id.initialize(initOpts);
       const slot = document.getElementById('gsi-button-slot');
       if (slot) window.google.accounts.id.renderButton(slot, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular' });
       try { window.google.accounts.id.prompt(); } catch (e) {}
@@ -231,7 +250,7 @@ window.ClinicianUI = (function () {
   }
 
   // ===========================================================================
-  // SECCIÓN PACIENTES (Master-Detail en móvil + 4 pestañas limpias)
+  // SECCIÓN PACIENTES
   // ===========================================================================
   function renderPatientsWorkspace() {
     const q = state.searchQuery.trim().toLowerCase();
@@ -266,7 +285,7 @@ window.ClinicianUI = (function () {
                       <span>${pacSubs} toma(s)</span>
                       ${infSubs ? `<span>· ${infSubs} allegado(s)</span>` : ''}
                       ${entCount ? `<span>· ${entCount} consulta</span>` : ''}
-                      ${alerts.length ? '<span class="badge badge-alert" style="padding:1px 6px;">Alerta</span>' : ''}
+                      ${alerts.length ? '<span class="badge badge-alert" style="padding:1px 6px;">Riesgo</span>' : ''}
                     </span>
                   </button>`;
               }).join('')}
@@ -300,6 +319,8 @@ window.ClinicianUI = (function () {
     if (state.activeTab === 'longitudinal') tabContent = renderTabLongitudinal(p, allSubs, cgis, ents);
     if (state.activeTab === 'asignaciones') tabContent = renderTabAsignaciones(p, asigs, allSubs);
 
+    const pencilSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>';
+
     return `
       <button type="button" class="btn btn-sm mobile-back-btn" id="btn-mobile-back">← Pacientes</button>
       <div class="card" style="margin-bottom:14px;">
@@ -311,13 +332,13 @@ window.ClinicianUI = (function () {
               ${age !== null ? `<span class="badge">${age} años</span>` : ''}
               <span class="badge">Baremo: ${esc(baremo)}</span>
               ${p.identidad_genero ? `<span class="badge">${esc(p.identidad_genero)}</span>` : ''}
+              <button type="button" class="btn-icon-edit" id="btn-edit-patient" title="Editar ficha del paciente" aria-label="Editar ficha del paciente">${pencilSvg}</button>
             </div>
             ${p.notas_clinicas ? `<p class="card-desc">${esc(p.notas_clinicas)}</p>` : ''}
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" class="btn btn-sm btn-primary" id="btn-assign-scales">+ Asignar escalas</button>
             <button type="button" class="btn btn-sm btn-accent" id="btn-eval-consult">+ Evaluar en consulta</button>
-            <button type="button" class="btn btn-sm" id="btn-edit-patient">Editar</button>
           </div>
         </div>
       </div>
@@ -333,7 +354,7 @@ window.ClinicianUI = (function () {
   }
 
   // ===========================================================================
-  // PLANTILLA ÚNICA DE TARJETA DE RESULTADO (.scale-result-card)
+  // PLANTILLA ÚNICA DE TARJETA DE RESULTADO
   // ===========================================================================
   function renderUniformScaleCard(opts) {
     return `
@@ -375,7 +396,7 @@ window.ClinicianUI = (function () {
       return renderUniformScaleCard({ title: `DIVA-5 · ${S.formatDateAR(ev.fecha)}`, subtitle: `Entrevista heteroadministrada (${ev.estado})`, level: r.level, levelLabel: r.diagnostico_label, helpKey: 'diva5', metricsHtml: m, footerHtml: `<span>DSM-5 adulto: ≥5/9 · Infancia: ≥3</span>${actions}` });
     }
     if (inst === 'cssrs') {
-      const m = metricCol(0, 'Evaluación en consulta', `Riesgo ${r.riesgo}`, [
+      const m = metricCol(0, 'Evaluación en consulta', r.riesgo, [
         `Ideación último mes: Q1=${r.q1?'Sí':'No'} · Q2=${r.q2?'Sí':'No'} · Q3=${r.q3?'Sí':'No'} · Q4=${r.q4?'Sí':'No'} · Q5=${r.q5?'Sí':'No'}`,
         `Conducta suicida: Vida=${r.q6v?'Sí':'No'}${r.q6v ? ` · Últimos 3 m=${r.q6_3m?'Sí':'No'}` : ''}`,
         ev.datos && ev.datos.notas ? `<em>${esc(ev.datos.notas)}</em>` : ''
@@ -394,7 +415,7 @@ window.ClinicianUI = (function () {
         `Ítems evaluados: ${r.answered}/11`,
         ev.datos && ev.datos.notas ? `<em>${esc(ev.datos.notas)}</em>` : ''
       ]);
-      return renderUniformScaleCard({ title: `YMRS · ${S.formatDateAR(ev.fecha)}`, subtitle: 'Escala de Manía de Young', level: r.level, levelLabel: r.label, helpKey: 'ymrs', metricsHtml: m, footerHtml: `<span>0–12 remisión · 13–19 mínimos · 20–25 leve · 26–37 mod. · ≥38 grave</span>${actions}` });
+      return renderUniformScaleCard({ title: `YMRS · ${S.formatDateAR(ev.fecha)}`, subtitle: 'Escala de Manía de Young', level: r.level, levelLabel: r.label, helpKey: 'ymrs', metricsHtml: m, footerHtml: `<span>0–12 remisión · 13–19 subsindrómico · 20–25 leve · 26–37 mod. · ≥38 grave</span>${actions}` });
     }
     if (inst === 'bipolarity_index') {
       const dm = r.domains || {};
@@ -416,7 +437,7 @@ window.ClinicianUI = (function () {
   }
 
   // ===========================================================================
-  // PESTAÑA 1: RESULTADOS Y GRÁFICOS (Acordeones por cuadro + tarjetas uniformes)
+  // PESTAÑA 1: RESULTADOS Y GRÁFICOS
   // ===========================================================================
   function renderTabResumen(p, pacSubs, infSubs, ents) {
     const S = window.AppScoring, C = window.AppCharts;
@@ -433,17 +454,14 @@ window.ClinicianUI = (function () {
 
     const safetyAlerts = getPatientSafetyAlerts(p.paciente_id);
 
-    // -------------------------------------------------------------------------
-    // CUADRO 1: TDAH Y DESCONEXIÓN COGNITIVA
-    // -------------------------------------------------------------------------
+    // --- 1. TDAH y Desconexión Cognitiva ---
     const tdahCards = [], tdahLevels = [];
-    // A. Comparativa horizontal integrada Paciente vs. Todos los Allegados
     if (infList.length) {
       const comp = S.buildMultiInformantComparison(selPac, infSubs);
       if (comp.rows.length) {
         tdahCards.push(renderUniformScaleCard({
           title: `Comparativa horizontal — Paciente vs. Allegados (${infList.map(x => x.label).join(', ')})`,
-          subtitle: 'Todas las dimensiones en común con etiquetas completas sin recorte',
+          subtitle: 'Dimensiones compartidas con etiquetas completas',
           level: 'esperable', levelLabel: `${infList.length} allegado(s)`, helpKey: 'contraste_allegado',
           chartHtml: C.svgHorizontalComparison(comp.rows, comp.participants),
           footerHtml: `<span>Cada color identifica al participante en resultados, gráficos y comentarios.</span>`
@@ -451,7 +469,6 @@ window.ClinicianUI = (function () {
       }
     }
 
-    // B. ASRS v1.1
     if (pSc.asrs_v11) {
       const a = pSc.asrs_v11; tdahLevels.push(a.level);
       const m = metricCol(0, 'Paciente', `${a.partAShaded} / 6`, [
@@ -465,7 +482,7 @@ window.ClinicianUI = (function () {
       tdahCards.push(renderUniformScaleCard({ title: 'ASRS v1.1 — Tamizaje TDAH Adultos (OMS)', subtitle: 'Últimos 6 meses · 18 ítems', level: a.level, levelLabel: a.levelLabel, helpKey: 'asrs_v11', metricsHtml: m, chartHtml: chart, footerHtml: `<span>${esc(a.cutoffText)}</span>` }));
     }
 
-    // C. BAARS-IV Actual (+ Allegados)
+    // BAARS-IV Actual — gráfico propio (Opción A, corte en 5)
     const baInf = infList.filter(x => x.sc.baars_actual_allegado);
     if (pSc.baars_actual || baInf.length) {
       const cols = [], lvls = [];
@@ -485,21 +502,21 @@ window.ClinicianUI = (function () {
         ]));
       });
       const wl = worstLevel(lvls); tdahLevels.push(wl);
-      const bi = pSc.baars_infancia, ba = pSc.baars_actual;
-      const chart = (bi || ba) ? C.svgVerticalBars([
-        { label: 'Inatención\n(≥3)', v1: bi ? bi.inat.count3 : 0, v2: ba ? ba.inat.count3 : 0 },
-        { label: 'Hiperact./Imp.\n(≥3)', v1: bi ? bi.hi.count3 : 0, v2: ba ? ba.hi.count3 : 0 },
-        { label: 'SCT / CDS\n(actual)', v1: 0, v2: ba ? ba.sct.count3 : 0 }
-      ], { maxVal: 9, seriesLabels: ['Infancia (Pac.)', 'Actualidad (Pac.)'], colors: ['#64748B', '#1E3A5F'], cutoffs: [{ value: 5, label: 'Corte adulto (5)', color: '#B45309' }] }) : '';
+      const refBa = pSc.baars_actual || baInf[0].sc.baars_actual_allegado;
+      const chartAct = C.svgVerticalBars([
+        { label: 'Inatención\n(≥3)', v1: refBa.inat.count3, valLabel1: `${refBa.inat.count3}/9`, color: refBa.inat.count3 >= 5 ? '#B91C1C' : '#1E3A5F' },
+        { label: 'Hiperact./Imp.\n(≥3)', v1: refBa.hi.count3, valLabel1: `${refBa.hi.count3}/9`, color: refBa.hi.count3 >= 5 ? '#B91C1C' : '#1E3A5F' },
+        { label: 'SCT / CDS\n(≥3)', v1: refBa.sct.count3, valLabel1: `${refBa.sct.count3}/9`, color: refBa.sct.count3 >= 5 ? '#B45309' : '#0F766E' }
+      ], { maxVal: 9, height: 210, cutoffs: [{ value: 5, label: 'Corte adulto DSM-5-TR (≥5)', color: '#B91C1C' }] });
       tdahCards.push(renderUniformScaleCard({
         title: 'BAARS-IV Actual + SCT (últimos 6 meses)', subtitle: 'Síntomas frecuentes en ítems puntuados en 3 o 4',
-        level: wl, levelLabel: pSc.baars_actual ? pSc.baars_actual.levelLabel : LEVEL_NAMES[wl], helpKey: 'baars_actual',
-        metricsHtml: cols.join(''), chartHtml: chart,
-        footerHtml: `<span>Corte DSM-5-TR adulto: ≥5/9 síntomas</span>${ba && ba.ambitos ? `<span>Ámbitos: ${esc(ba.ambitos)}</span>` : ''}`
+        level: wl, levelLabel: pSc.baars_actual ? pSc.baars_actual.levelLabel : refBa.levelLabel, helpKey: 'baars_actual',
+        metricsHtml: cols.join(''), chartHtml: chartAct,
+        footerHtml: `<span>Corte DSM-5-TR adulto: ≥5/9 síntomas</span>${refBa.ambitos ? `<span>Ámbitos: ${esc(refBa.ambitos)}</span>` : ''}`
       }));
     }
 
-    // D. BAARS-IV Infancia (+ Allegados)
+    // BAARS-IV Infancia — gráfico propio (Opción A, cortes en 3 y 6)
     const biInf = infList.filter(x => x.sc.baars_infancia_allegado);
     if (pSc.baars_infancia || biInf.length) {
       const cols = [], lvls = [];
@@ -512,10 +529,25 @@ window.ClinicianUI = (function () {
         cols.push(metricCol(x.idx, x.label, `A: ${bi.inat.count3}/9 · H/I: ${bi.hi.count3}/9`, [`Bruto Inat: ${bi.inat.sum}/36 · Bruto H/I: ${bi.hi.sum}/36`, bi.ambitos ? `Ámbitos: ${esc(bi.ambitos)}` : '']));
       });
       const wl = worstLevel(lvls); tdahLevels.push(wl);
-      tdahCards.push(renderUniformScaleCard({ title: 'BAARS-IV Infancia (5 a 12 años)', subtitle: 'Evaluación retrospectiva de inicio en el neurodesarrollo', level: wl, levelLabel: pSc.baars_infancia ? pSc.baars_infancia.levelLabel : LEVEL_NAMES[wl], helpKey: 'baars_infancia', metricsHtml: cols.join(''), footerHtml: `<span>≥3 síntomas antes de los 12 años (Criterio B) · ≥6 umbral infantil</span>` }));
+      const refBi = pSc.baars_infancia || biInf[0].sc.baars_infancia_allegado;
+      const chartInf = C.svgVerticalBars([
+        { label: 'Inatención\ninfancia (≥3)', v1: refBi.inat.count3, valLabel1: `${refBi.inat.count3}/9`, color: refBi.inat.count3 >= 6 ? '#B91C1C' : (refBi.inat.count3 >= 3 ? '#B45309' : '#64748B') },
+        { label: 'Hiperact./Imp.\ninfancia (≥3)', v1: refBi.hi.count3, valLabel1: `${refBi.hi.count3}/9`, color: refBi.hi.count3 >= 6 ? '#B91C1C' : (refBi.hi.count3 >= 3 ? '#B45309' : '#64748B') }
+      ], {
+        maxVal: 9, height: 210,
+        cutoffs: [
+          { value: 3, label: 'Criterio B (<12 a: ≥3)', color: '#B45309' },
+          { value: 6, label: 'Umbral infantil (≥6)', color: '#B91C1C' }
+        ]
+      });
+      tdahCards.push(renderUniformScaleCard({
+        title: 'BAARS-IV Infancia (5 a 12 años)', subtitle: 'Evaluación retrospectiva de inicio en el neurodesarrollo',
+        level: wl, levelLabel: pSc.baars_infancia ? pSc.baars_infancia.levelLabel : refBi.levelLabel, helpKey: 'baars_infancia',
+        metricsHtml: cols.join(''), chartHtml: chartInf,
+        footerHtml: `<span>Criterio B: ≥3 síntomas (&lt;12 a) · Umbral infantil completo: ≥6/9</span>`
+      }));
     }
 
-    // E. WURS-25
     if (pSc.wurs25) {
       const w = pSc.wurs25; tdahLevels.push(w.level);
       const m = metricCol(0, 'Paciente', `${w.sum} / 100`, [`Ítems respondidos: ${w.answered}/25${w.proratedSum ? ` · Prorrateado: ${w.proratedSum}` : ''}`]);
@@ -523,7 +555,7 @@ window.ClinicianUI = (function () {
       tdahCards.push(renderUniformScaleCard({ title: 'WURS-25 — Escala Retrospectiva de Wender Utah', subtitle: 'Síntomas y regulación afectiva en la infancia', level: w.level, levelLabel: w.levelLabel, helpKey: 'wurs25', metricsHtml: m, chartHtml: chart, footerHtml: `<span>${esc(w.cutoffText)}</span>` }));
     }
 
-    // F. BDEFS-LF (+ Allegados)
+    // BDEFS-LF — VISUALIZACIÓN DUAL (Radar + Columnas verticales)
     const bdInf = infList.filter(x => x.sc.bdefs_lf_allegado);
     if (pSc.bdefs_lf || bdInf.length) {
       const cols = [], lvls = [];
@@ -537,15 +569,34 @@ window.ClinicianUI = (function () {
       });
       const wl = worstLevel(lvls); tdahLevels.push(wl);
       const primaryBd = pSc.bdefs_lf || bdInf[0].sc.bdefs_lf_allegado;
+      const bdefsColsSvg = C.svgVerticalBars(
+        primaryBd.dimensions.map(d => ({
+          label: d.label.replace(' y Prob.', '\ny Prob.').replace(' Emocional', '\nEmoc.').replace(' del ', '\n'),
+          v1: d.mean !== null ? Number(d.mean.toFixed(2)) : 0,
+          valLabel1: S.formatNum(d.mean, 2),
+          color: d.mean >= 2.5 ? '#B91C1C' : (d.mean >= 2.0 ? '#B45309' : '#0F766E')
+        })),
+        {
+          maxVal: 4, height: 230,
+          cutoffs: [
+            { value: 2.0, label: 'Mod. (2,0)', color: '#B45309' },
+            { value: 2.5, label: 'Marc. (2,5)', color: '#B91C1C' }
+          ]
+        }
+      );
+      const dualCharts = `
+        <div class="dual-chart-grid">
+          <div class="dual-chart-box"><p class="dual-chart-title">Vista A — Gráfico radar (perfil global)</p>${C.svgRadar(primaryBd.dimensions)}</div>
+          <div class="dual-chart-box"><p class="dual-chart-title">Vista B — Columnas por dimensión (media 1–4)</p>${bdefsColsSvg}</div>
+        </div>`;
       tdahCards.push(renderUniformScaleCard({
-        title: 'BDEFS-LF — Funciones Ejecutivas en la Vida Cotidiana', subtitle: '89 ítems · 5 dimensiones',
+        title: 'BDEFS-LF — Funciones Ejecutivas en la Vida Cotidiana', subtitle: '89 ítems · 5 dimensiones (ambas vistas activas para evaluación comparativa)',
         level: wl, levelLabel: primaryBd.levelLabel, helpKey: 'bdefs_lf',
-        metricsHtml: cols.join(''), chartHtml: C.svgRadar(primaryBd.dimensions),
+        metricsHtml: cols.join(''), chartHtml: dualCharts,
         footerHtml: `<span>${esc(primaryBd.cutoffText)}</span>`
       }));
     }
 
-    // G. BFIS-LF (+ Allegados)
     const bfInf = infList.filter(x => x.sc.bfis_lf_allegado);
     if (pSc.bfis_lf || bfInf.length) {
       const cols = [], lvls = [];
@@ -560,60 +611,74 @@ window.ClinicianUI = (function () {
       const wl = worstLevel(lvls); tdahLevels.push(wl);
       const primaryBf = pSc.bfis_lf || bfInf[0].sc.bfis_lf_allegado;
       tdahCards.push(renderUniformScaleCard({
-        title: 'BFIS-LF — Deterioro Funcional (15 áreas)', subtitle: 'Escala 0–9 con líneas de corte en 5 (moderado) y 7 (severo)',
+        title: 'BFIS-LF — Deterioro Funcional (15 áreas)', subtitle: 'Escala 0–9 con líneas de corte en 5 (moderado) y 7 (grave)',
         level: wl, levelLabel: primaryBf.levelLabel, helpKey: 'bfis_lf',
         metricsHtml: cols.join(''), chartHtml: C.svgHorizontalBars(primaryBf.domains.map(d => ({ label: d.name, value: d.value, isNo: d.isNo })), 9),
         footerHtml: `<span>${esc(primaryBf.cutoffText)}</span>`
       }));
     }
 
-    // H. ACI (CDS)
     if (pSc.aci_cds) {
       const aci = pSc.aci_cds; tdahLevels.push(aci.level);
-      const m = metricCol(0, 'Paciente', `${aci.core10.sum} / 30`, [
-        `Núcleo discriminante 10 ítems · Media ${S.formatNum(aci.core10.mean, 2)}/3`,
-        `Total 16 ítems: ${aci.total.sum}/48`
-      ]);
-      const chart = C.svgHorizontalBars([
-        { label: 'Núcleo CDS (10 ítems)', value: aci.core10.sum, valLabel: `${aci.core10.sum}/30`, color: aci.core10.sum >= 20 ? '#B91C1C' : (aci.core10.sum >= 15 ? '#B45309' : '#0F766E') }
-      ], 30, { cutoffs: [{ value: 15, label: 'Mod. (15)', color: '#B45309' }, { value: 20, label: 'Elev. (20)', color: '#B91C1C' }] });
+      const m = metricCol(0, 'Paciente', `${aci.core10.sum} / 30`, [`Núcleo discriminante 10 ítems · Media ${S.formatNum(aci.core10.mean, 2)}/3`, `Total 16 ítems: ${aci.total.sum}/48`]);
+      const chart = C.svgHorizontalBars([{ label: 'Núcleo CDS (10 ítems)', value: aci.core10.sum, valLabel: `${aci.core10.sum}/30`, color: aci.core10.sum >= 20 ? '#B91C1C' : (aci.core10.sum >= 15 ? '#B45309' : '#0F766E') }], 30, { cutoffs: [{ value: 15, label: 'Mod. (15)', color: '#B45309' }, { value: 20, label: 'Marc. (20)', color: '#B91C1C' }] });
       tdahCards.push(renderUniformScaleCard({ title: 'ACI — Inventario de Concentración del Adulto (CDS)', subtitle: 'Cognitive Disengagement Syndrome', level: aci.level, levelLabel: aci.levelLabel, helpKey: 'aci_cds', metricsHtml: m, chartHtml: chart, footerHtml: `<span>${esc(aci.cutoffText)}</span>` }));
     }
 
-    // I. DIVA-5 en consulta
     ents.filter(e => e.instrumento_id === 'diva5').forEach(ev => {
       tdahLevels.push(S.scoreInterview('diva5', ev.datos).level);
       tdahCards.push(renderInterviewUniformCard(ev));
     });
 
-    // -------------------------------------------------------------------------
-    // CUADRO 2: TRASTORNO BIPOLAR
-    // -------------------------------------------------------------------------
+    // --- 2. Espectro autista (TEA / CEA) ---
+    const teaCards = [], teaLevels = [];
+    if (pSc.raads14) {
+      const r = pSc.raads14; teaLevels.push(r.level);
+      const m = metricCol(0, 'Paciente', `${r.sum} / 42`, r.subscales.map(s => `${s.label}: <strong>${s.sum}/${s.max}</strong>`));
+      const chart = C.svgHorizontalBars([
+        { label: 'Total RAADS-14', value: r.sum, valLabel: `${r.sum}/42`, color: r.sum >= 14 ? '#B91C1C' : (r.sum >= 10 ? '#B45309' : '#0F766E') },
+        ...r.subscales.map(s => ({ label: s.label, value: Math.round((s.sum / s.max) * 42), valLabel: `${s.sum}/${s.max}`, color: '#1E3A5F' }))
+      ], 42, { cutoffs: [{ value: 14, label: 'Corte TEA (14)', color: '#B91C1C' }] });
+      teaCards.push(renderUniformScaleCard({ title: 'RAADS-14 Screen — Tamizaje de Autismo en Adultos', subtitle: '14 ítems · 3 subescalas', level: r.level, levelLabel: r.levelLabel, helpKey: 'raads14', metricsHtml: m, chartHtml: chart, footerHtml: `<span>${esc(r.cutoffText)}</span>` }));
+    }
+    if (pSc.aq50) {
+      const a = pSc.aq50; teaLevels.push(a.level);
+      const m = metricCol(0, 'Paciente', `${a.sum} / 50`, [`Respondidos: ${a.answered}/50`, a.subscales.map(s => `${s.label}: ${s.sum}/10`).join(' · ')]);
+      const chart = C.svgVerticalBars(a.subscales.map(s => ({ label: s.label.replace(' ', '\n'), v1: s.sum, valLabel1: `${s.sum}/10`, color: s.sum >= 6 ? '#B91C1C' : '#1E3A5F' })), { maxVal: 10, height: 215, cutoffs: [{ value: 6, label: 'Ref. dominio (6)', color: '#B45309' }] });
+      teaCards.push(renderUniformScaleCard({ title: 'AQ-50 — Cociente del Espectro Autista', subtitle: '50 ítems · 5 dominios (0–10 c/u)', level: a.level, levelLabel: a.levelLabel, helpKey: 'aq50', metricsHtml: m, chartHtml: chart, footerHtml: `<span>${esc(a.cutoffText)}</span>` }));
+    }
+    if (pSc.raads_r) {
+      const r = pSc.raads_r; teaLevels.push(r.level);
+      const m = metricCol(0, 'Paciente', `${r.sum} / 240`, r.subscales.map(s => `${s.label}: <strong>${s.sum}/${s.max}</strong> (corte ≥${s.cut})`));
+      const chart = C.svgHorizontalBars(r.subscales.map(s => ({ label: s.label, value: s.pct, valLabel: `${s.sum}/${s.max}`, color: s.sum >= s.cut ? '#B91C1C' : '#0F766E' })), 100, { cutoffs: [{ value: 30, label: 'Ref. ~30%', color: '#B45309' }] });
+      teaCards.push(renderUniformScaleCard({ title: 'RAADS-R — Escala Diagnóstica de Autismo Revisada', subtitle: '80 ítems · 4 dominios (porcentaje sobre máximo del dominio)', level: r.level, levelLabel: r.levelLabel, helpKey: 'raads_r', metricsHtml: m, chartHtml: chart, footerHtml: `<span>${esc(r.cutoffText)}</span>` }));
+    }
+    if (pSc.cat_q) {
+      const c = pSc.cat_q; teaLevels.push(c.level);
+      const m = metricCol(0, 'Paciente', `${c.sum} / 175`, c.subscales.map(s => `${s.label}: <strong>${s.sum}/${s.max}</strong>`));
+      const chart = C.svgHorizontalBars([
+        { label: 'Total CAT-Q', value: c.sum, valLabel: `${c.sum}/175`, color: c.sum >= 125 ? '#B91C1C' : (c.sum >= 100 ? '#B45309' : '#0F766E') }
+      ], 175, { cutoffs: [{ value: 100, label: 'Elevado (100)', color: '#B45309' }, { value: 125, label: 'Muy elev. (125)', color: '#B91C1C' }] });
+      teaCards.push(renderUniformScaleCard({ title: 'CAT-Q — Rasgos de Camuflaje Autista', subtitle: '25 ítems · Compensación, Enmascaramiento y Asimilación', level: c.level, levelLabel: c.levelLabel, helpKey: 'cat_q', metricsHtml: m, chartHtml: chart, footerHtml: `<span>${esc(c.cutoffText)}</span>` }));
+    }
+
+    // --- 3. Trastorno bipolar ---
     const bipCards = [], bipLevels = [];
     if (pSc.mdq) {
       const mdq = pSc.mdq; bipLevels.push(mdq.level);
-      const m = metricCol(0, 'Paciente', `${mdq.yesCount} / 13 Sí`, [
-        `Concurrencia (P2): <strong>${esc(mdq.p2 || '—')}</strong> · Impacto (P3): <strong>${esc(mdq.p3 || '—')}</strong>`,
-        `Act. Positiva: ${mdq.actPos}/5 · Act. Negativa/Irritable: ${mdq.actNeg}/5 · Flia (P4): ${esc(mdq.p4 || '—')}`
-      ]);
+      const m = metricCol(0, 'Paciente', `${mdq.yesCount} / 13 Sí`, [`Concurrencia (P2): <strong>${esc(mdq.p2 || '—')}</strong> · Impacto (P3): <strong>${esc(mdq.p3 || '—')}</strong>`, `Act. Positiva: ${mdq.actPos}/5 · Act. Negativa/Irritable: ${mdq.actNeg}/5 · Flia (P4): ${esc(mdq.p4 || '—')}`]);
       const chart = C.svgHorizontalBars([{ label: 'Síntomas MDQ (P1)', value: mdq.yesCount, valLabel: `${mdq.yesCount}/13`, color: mdq.positiveFull ? '#B91C1C' : (mdq.yesCount >= 7 ? '#B45309' : '#0F766E') }], 13, { cutoffs: [{ value: 7, label: 'Corte (7)', color: '#B45309' }] });
       bipCards.push(renderUniformScaleCard({ title: 'MDQ — Cuestionario de Trastornos del Ánimo', subtitle: 'Tamizaje bipolar clásico', level: mdq.level, levelLabel: mdq.resultado, helpKey: 'mdq', metricsHtml: m, chartHtml: chart, footerHtml: `<span>${esc(mdq.cutoffText)}</span>` }));
     }
     if (pSc.hcl32) {
       const h = pSc.hcl32; bipLevels.push(h.level);
-      const m = metricCol(0, 'Paciente', `${h.yesCount} / 32 Sí`, [
-        `Factor 1 (Activo/Eufórico): <strong>${h.f1Activo}/${h.f1Max}</strong> · Factor 2 (Irritable/Riesgo): <strong>${h.f2Irritable}/${h.f2Max}</strong>`,
-        h.duracion ? `Duración habitual: ${esc(h.duracion)}${h.impacto_global ? ' · Impacto: ' + esc(h.impacto_global) : ''}` : ''
-      ]);
+      const m = metricCol(0, 'Paciente', `${h.yesCount} / 32 Sí`, [`Factor 1 (Activo/Eufórico): <strong>${h.f1Activo}/${h.f1Max}</strong> · Factor 2 (Irritable/Riesgo): <strong>${h.f2Irritable}/${h.f2Max}</strong>`, h.duracion ? `Duración habitual: ${esc(h.duracion)}${h.impacto_global ? ' · Impacto: ' + esc(h.impacto_global) : ''}` : '']);
       const chart = C.svgHorizontalBars([{ label: 'Total HCL-32 (Sí)', value: h.yesCount, valLabel: `${h.yesCount}/32`, color: h.yesCount >= 14 ? '#B91C1C' : (h.yesCount >= 11 ? '#B45309' : '#0F766E') }], 32, { cutoffs: [{ value: 14, label: 'Corte (14)', color: '#B91C1C' }] });
       bipCards.push(renderUniformScaleCard({ title: 'HCL-32 — Lista de Comprobación de Hipomanía', subtitle: 'Alta sensibilidad para hipomanía pasada / TB-II', level: h.level, levelLabel: h.levelLabel, helpKey: 'hcl32', metricsHtml: m, chartHtml: chart, footerHtml: `<span>${esc(h.cutoffText)}</span>` }));
     }
     if (pSc.bsds) {
       const b = pSc.bsds; bipLevels.push(b.level);
-      const m = metricCol(0, 'Paciente', `${b.sum} / 25`, [
-        `Frases marcadas: ${b.checked}/19 + Ajuste global: +${b.adjPts}`,
-        b.item6Flag ? `<strong style="color:var(--alert-text);">Marcó frase 6 (desesperanza / suicidio en fases bajas).</strong>` : ''
-      ]);
+      const m = metricCol(0, 'Paciente', `${b.sum} / 25`, [`Frases marcadas: ${b.checked}/19 + Ajuste global: +${b.adjPts}`, b.item6Flag ? `<strong style="color:var(--alert-text);">Marcó frase 6 (desesperanza / suicidio en fases bajas).</strong>` : '']);
       const chart = C.svgHorizontalBars([{ label: 'Puntaje BSDS', value: b.sum, valLabel: `${b.sum}/25`, color: b.sum >= 20 ? '#B91C1C' : (b.sum >= 13 ? '#B45309' : '#0F766E') }], 25, { cutoffs: [{ value: 13, label: 'Pos. (13)', color: '#B45309' }, { value: 20, label: 'Alta (20)', color: '#B91C1C' }] });
       bipCards.push(renderUniformScaleCard({ title: 'BSDS — Escala Diagnóstica del Espectro Bipolar', subtitle: 'Validación argentina · Patrón bifásico', level: b.level, levelLabel: b.levelLabel, helpKey: 'bsds', metricsHtml: m, chartHtml: chart, footerHtml: `<span>${esc(b.cutoffText)}</span>` }));
     }
@@ -622,16 +687,11 @@ window.ClinicianUI = (function () {
       bipCards.push(renderInterviewUniformCard(ev));
     });
 
-    // -------------------------------------------------------------------------
-    // CUADRO 3: DEPRESIÓN Y RIESGO
-    // -------------------------------------------------------------------------
+    // --- 4. Depresión y riesgo ---
     const depCards = [], depLevels = [];
     if (pSc.phq9) {
       const ph = pSc.phq9; depLevels.push(ph.level);
-      const m = metricCol(0, 'Paciente', `${ph.sum} / 27`, [
-        `Ítem 9 (riesgo): <strong>${ph.item9}/3</strong> · Impacto: ${esc(ph.impacto || '—')}`,
-        ph.missingTotal ? `${ph.missingTotal} ítem(s) sin dato` : ''
-      ]);
+      const m = metricCol(0, 'Paciente', `${ph.sum} / 27`, [`Ítem 9 (riesgo): <strong>${ph.item9}/3</strong> · Impacto: ${esc(ph.impacto || '—')}`, ph.missingTotal ? `${ph.missingTotal} ítem(s) sin dato` : '']);
       const chart = C.svgHorizontalBars([{ label: 'Puntaje PHQ-9', value: ph.sum, valLabel: `${ph.sum}/27`, color: ph.sum >= 10 || ph.alertSafety ? '#B91C1C' : (ph.sum >= 5 ? '#B45309' : '#0F766E') }], 27, { cutoffs: [{ value: 10, label: 'Corte (10)', color: '#B45309' }, { value: 15, label: 'Mod-G (15)', color: '#B91C1C' }] });
       depCards.push(renderUniformScaleCard({ title: 'PHQ-9 — Cuestionario de Salud del Paciente', subtitle: 'Últimas 2 semanas', level: ph.level, levelLabel: ph.levelLabel, helpKey: 'phq9', metricsHtml: m, chartHtml: chart, footerHtml: `<span>${esc(ph.cutoffText)}</span>` }));
     }
@@ -640,20 +700,16 @@ window.ClinicianUI = (function () {
       depCards.push(renderInterviewUniformCard(ev));
     });
 
-    // -------------------------------------------------------------------------
-    // CUADRO 4: ANSIEDAD
-    // -------------------------------------------------------------------------
+    // --- 5. Ansiedad ---
     const anxCards = [], anxLevels = [];
     if (pSc.gad7) {
       const g = pSc.gad7; anxLevels.push(g.level);
       const m = metricCol(0, 'Paciente', `${g.sum} / 21`, [`Severidad: <strong>${esc(g.band)}</strong>`]);
-      const chart = C.svgHorizontalBars([{ label: 'Puntaje GAD-7', value: g.sum, valLabel: `${g.sum}/21`, color: g.sum >= 10 ? '#B91C1C' : (g.sum >= 5 ? '#B45309' : '#0F766E') }], 21, { cutoffs: [{ value: 10, label: 'Corte (10)', color: '#B45309' }, { value: 15, label: 'Sev. (15)', color: '#B91C1C' }] });
+      const chart = C.svgHorizontalBars([{ label: 'Puntaje GAD-7', value: g.sum, valLabel: `${g.sum}/21`, color: g.sum >= 10 ? '#B91C1C' : (g.sum >= 5 ? '#B45309' : '#0F766E') }], 21, { cutoffs: [{ value: 10, label: 'Corte (10)', color: '#B45309' }, { value: 15, label: 'Grave (15)', color: '#B91C1C' }] });
       anxCards.push(renderUniformScaleCard({ title: 'GAD-7 — Ansiedad Generalizada', subtitle: 'Últimas 2 semanas', level: g.level, levelLabel: g.band, helpKey: 'gad7', metricsHtml: m, chartHtml: chart, footerHtml: `<span>${esc(g.cutoffText)}</span>` }));
     }
 
-    // -------------------------------------------------------------------------
-    // CUADRO 5: SUEÑO
-    // -------------------------------------------------------------------------
+    // --- 6. Sueño ---
     const sueCards = [], sueLevels = [];
     if (pSc.isi) {
       const is = pSc.isi; sueLevels.push(is.level);
@@ -662,18 +718,47 @@ window.ClinicianUI = (function () {
       sueCards.push(renderUniformScaleCard({ title: 'ISI — Índice de Gravedad del Insomnio', subtitle: 'Últimas 2 semanas', level: is.level, levelLabel: is.band, helpKey: 'isi', metricsHtml: m, chartHtml: chart, footerHtml: `<span>${esc(is.cutoffText)}</span>` }));
     }
 
+    // --- 7. Tamizajes diferenciales (MSI-BPD, PCL-5, AUDIT) ---
+    const tamCards = [], tamLevels = [];
+    if (pSc.msi_bpd) {
+      const mb = pSc.msi_bpd; tamLevels.push(mb.level);
+      const m = metricCol(0, 'Paciente', `${mb.yesCount} / 10 Sí`, [mb.item2Flag ? `<strong style="color:var(--alert-text);">Ítem 2 positivo: autolesiones o intento suicida.</strong>` : 'Ítem 2 (autolesiones/suicidio): No']);
+      const chart = C.svgHorizontalBars([{ label: 'Puntaje MSI-BPD', value: mb.yesCount, valLabel: `${mb.yesCount}/10`, color: mb.yesCount >= 7 || mb.alertSafety ? '#B91C1C' : (mb.yesCount >= 5 ? '#B45309' : '#0F766E') }], 10, { cutoffs: [{ value: 7, label: 'Corte TLP (7)', color: '#B91C1C' }] });
+      tamCards.push(renderUniformScaleCard({ title: 'MSI-BPD — Tamizaje McLean para TLP', subtitle: '10 ítems Sí/No · Criterios DSM-5', level: mb.level, levelLabel: mb.levelLabel, helpKey: 'msi_bpd', metricsHtml: m, chartHtml: chart, footerHtml: `<span>${esc(mb.cutoffText)}</span>` }));
+    }
+    if (pSc.pcl5) {
+      const pc = pSc.pcl5; tamLevels.push(pc.level);
+      const m = metricCol(0, 'Paciente', `${pc.sum} / 80`, [
+        `Regla clusters DSM-5: <strong>${pc.meetsClusters ? 'Cumple (B, C, D y E)' : 'No cumple todos los clusters'}</strong>`,
+        pc.clusters.map(c => `${c.key}: ${c.count}/${c.req} req. (${c.sum}/${c.max})`).join(' · ')
+      ]);
+      const chart = C.svgHorizontalBars([
+        { label: 'Total PCL-5', value: pc.sum, valLabel: `${pc.sum}/80`, color: pc.sum >= 33 ? '#B91C1C' : (pc.sum >= 20 ? '#B45309' : '#0F766E') },
+        ...pc.clusters.map(c => ({ label: c.label, value: Math.round((c.sum / c.max) * 80), valLabel: `${c.sum}/${c.max}`, color: c.count >= c.req ? '#1E3A5F' : '#64748B' }))
+      ], 80, { cutoffs: [{ value: 33, label: 'Corte TEPT (33)', color: '#B91C1C' }] });
+      tamCards.push(renderUniformScaleCard({ title: 'PCL-5 — Lista de Verificación de TEPT (DSM-5)', subtitle: 'Último mes · 20 ítems en 4 clusters', level: pc.level, levelLabel: pc.levelLabel, helpKey: 'pcl5', metricsHtml: m, chartHtml: chart, footerHtml: `<span>${esc(pc.cutoffText)}</span>` }));
+    }
+    if (pSc.audit) {
+      const au = pSc.audit; tamLevels.push(au.level);
+      const m = metricCol(0, 'Paciente', `${au.sum} / 40`, [`Subíndice breve AUDIT-C (ítems 1–3): <strong>${au.auditC}/12</strong>`]);
+      const chart = C.svgHorizontalBars([{ label: 'Puntaje AUDIT', value: au.sum, valLabel: `${au.sum}/40`, color: au.sum >= 16 ? '#B91C1C' : (au.sum >= 8 ? '#B45309' : '#0F766E') }], 40, { cutoffs: [{ value: 8, label: 'Riesgo (8)', color: '#B45309' }, { value: 16, label: 'Perj. (16)', color: '#B91C1C' }, { value: 20, label: 'Dep. (20)', color: '#991B1B' }] });
+      tamCards.push(renderUniformScaleCard({ title: 'AUDIT — Consumo de Alcohol (OMS)', subtitle: 'Último año · 10 ítems', level: au.level, levelLabel: au.levelLabel, helpKey: 'audit', metricsHtml: m, chartHtml: chart, footerHtml: `<span>${esc(au.cutoffText)}</span>` }));
+    }
+
     const sections = [
       { id: 'tdah', title: 'TDAH y Desconexión Cognitiva', cards: tdahCards, level: worstLevel(tdahLevels), meta: `${tdahCards.length} bloque(s)${infList.length ? ' · incluye ' + infList.length + ' allegado(s)' : ''}` },
+      { id: 'tea',  title: 'Espectro autista (TEA / CEA)', cards: teaCards, level: worstLevel(teaLevels), meta: `${teaCards.length} instrumento(s)` },
       { id: 'bip',  title: 'Trastorno bipolar', cards: bipCards, level: worstLevel(bipLevels), meta: `${bipCards.length} instrumento(s)` },
       { id: 'dep',  title: 'Depresión y riesgo', cards: depCards, level: worstLevel(depLevels), meta: `${depCards.length} instrumento(s)` },
       { id: 'anx',  title: 'Ansiedad', cards: anxCards, level: worstLevel(anxLevels), meta: `${anxCards.length} instrumento(s)` },
-      { id: 'sue',  title: 'Sueño', cards: sueCards, level: worstLevel(sueLevels), meta: `${sueCards.length} instrumento(s)` }
+      { id: 'sue',  title: 'Sueño', cards: sueCards, level: worstLevel(sueLevels), meta: `${sueCards.length} instrumento(s)` },
+      { id: 'tam',  title: 'Tamizajes diferenciales', cards: tamCards, level: worstLevel(tamLevels), meta: `${tamCards.length} instrumento(s)` }
     ].filter(s => s.cards.length > 0);
 
     return `
       ${safetyAlerts.length ? `
         <div class="alert-banner alert-danger">
-          <strong>ALERTA PRIORITARIA DE SEGURIDAD:</strong>
+          <strong>ALERTA DE RIESGO SUICIDA / AUTOLESIVO:</strong>
           <ul style="margin:6px 0 0;padding-left:18px;">${safetyAlerts.map(a => `<li>${esc(a)}</li>`).join('')}</ul>
         </div>
       ` : ''}
@@ -716,13 +801,103 @@ window.ClinicianUI = (function () {
   }
 
   // ===========================================================================
-  // PESTAÑA 2: RESPUESTAS Y COMENTARIOS (Colapsadas por defecto + filas unificadas + semáforo)
+  // PESTAÑA 2: RESPUESTAS Y COMENTARIOS (v1.3.0)
+  // - Pregunta ancha a la izquierda + columnas compactas de puntaje (Paciente + Allegados)
+  // - Comentarios apilados debajo de cada pregunta diferenciando el autor por vínculo y color
+  // - Incluye TODAS las escalas del paciente y TODAS las escalas respondidas por allegados
   // ===========================================================================
   function renderScoreChip(scaleId, itemId, val) {
     if (val === undefined || val === null || val === '') return `<span class="score-chip sev-empty">—</span>`;
     const sev = window.AppScoring.getItemSeverity(scaleId, itemId, val);
     const disp = scaleId === 'bsds' ? (Number(val) === 1 ? 'Sí' : 'No') : String(val);
     return `<span class="score-chip ${sev ? 'sev-' + sev : ''}">${esc(disp)}</span>`;
+  }
+
+  function renderUnifiedResponseCard(title, participants, refCat) {
+    const S = window.AppScoring;
+    const items = [];
+    if (refCat && refCat.definicion && refCat.definicion.blocks) {
+      refCat.definicion.blocks.forEach(b => b.items.forEach(it => items.push(it)));
+    } else if (participants.length) {
+      Object.keys(participants[0].resp).filter(k => k.indexOf('i') === 0).forEach((k, i) => items.push({ id: k, num: i + 1, text: k }));
+    }
+
+    let warnCnt = 0, alertCnt = 0, commCnt = 0;
+    const rowsData = items.map(it => {
+      const scores = participants.map(pt => {
+        const v = pt.resp[it.id], sev = S.getItemSeverity(pt.sid, it.id, v);
+        if (sev === 'warn') warnCnt++;
+        if (sev === 'alert') alertCnt++;
+        return { pt, v, sev };
+      });
+      const comms = participants.map(pt => ({ pt, text: String(pt.comm[pt.sid + '.' + it.id] || '').trim() })).filter(c => c.text);
+      commCnt += comms.length;
+      return { it, scores, comms };
+    });
+
+    const extras = (refCat && refCat.definicion && refCat.definicion.extra_fields) || [];
+
+    return `
+      <details class="manual-card" style="margin-bottom:10px;">
+        <summary>
+          <div style="min-width:0;">
+            <div>${esc(title)}</div>
+            <div class="small muted" style="font-weight:400;margin-top:3px;">
+              ${participants.map(pt => `<span class="p-tag-inline" style="${pStyleTag(pt.idx)}">${esc(pt.label)}</span>`).join(' ')}
+            </div>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+            ${alertCnt ? `<span class="score-chip sev-alert" style="font-size:0.72rem;min-width:auto;padding:2px 7px;">${alertCnt} rojo</span>` : ''}
+            ${warnCnt  ? `<span class="score-chip sev-warn" style="font-size:0.72rem;min-width:auto;padding:2px 7px;">${warnCnt} amar.</span>` : ''}
+            ${commCnt  ? `<span class="badge badge-primary">${commCnt} coment.</span>` : ''}
+          </div>
+        </summary>
+        <div style="padding:10px 12px 14px;border-top:1px solid var(--border);">
+          <div class="table-wrap desktop-table-only">
+            <table class="resp-table-unified">
+              <thead>
+                <tr>
+                  <th class="resp-col-q">Pregunta y comentarios</th>
+                  ${participants.map(pt => `<th class="resp-col-score"><span class="p-tag-inline" style="${pStyleTag(pt.idx)};margin:0;">${esc(pt.label)}</span></th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsData.map(rd => `
+                  <tr>
+                    <td class="resp-col-q">
+                      <div class="resp-q-main"><strong>${esc(rd.it.num)}.</strong> ${esc(rd.it.text)}</div>
+                      ${rd.comms.length ? `
+                        <div class="resp-q-comments">
+                          ${rd.comms.map(c => `<div class="resp-comment-item" style="${pStyleBorder(c.pt.idx)}"><span class="p-tag-inline" style="${pStyleTag(c.pt.idx)}">${esc(c.pt.label)}</span>${esc(c.text)}</div>`).join('')}
+                        </div>
+                      ` : ''}
+                    </td>
+                    ${rd.scores.map(sc => `<td class="resp-col-score">${renderScoreChip(sc.pt.sid, rd.it.id, sc.v)}</td>`).join('')}
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="mobile-card-list">
+            ${rowsData.map(rd => `
+              <div class="m-row-card">
+                <div class="resp-q-main"><strong>${esc(rd.it.num)}.</strong> ${esc(rd.it.text)}</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                  ${rd.scores.map(sc => `<span style="display:inline-flex;align-items:center;gap:4px;"><span class="p-tag-inline" style="${pStyleTag(sc.pt.idx)};margin:0;">${esc(sc.pt.label)}</span>${renderScoreChip(sc.pt.sid, rd.it.id, sc.v)}</span>`).join('')}
+                </div>
+                ${rd.comms.length ? `<div class="resp-q-comments">${rd.comms.map(c => `<div class="resp-comment-item" style="${pStyleBorder(c.pt.idx)}"><span class="p-tag-inline" style="${pStyleTag(c.pt.idx)}">${esc(c.pt.label)}</span>${esc(c.text)}</div>`).join('')}</div>` : ''}
+              </div>
+            `).join('')}
+          </div>
+
+          ${extras.length ? `
+            <div class="card-subtle" style="margin-top:10px;margin-bottom:0;">
+              ${participants.map(pt => `<div class="small" style="margin-bottom:4px;"><span class="p-tag-inline" style="${pStyleTag(pt.idx)}">${esc(pt.label)}</span> ${extras.map(ef => `<strong>${esc(ef.id)}:</strong> ${esc(S.formatAmbitos(pt.resp[ef.id]) || '—')}`).join(' · ')}</div>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+      </details>`;
   }
 
   function renderTabRespuestas(p, pacSubs, infSubs) {
@@ -747,148 +922,45 @@ window.ClinicianUI = (function () {
     ];
 
     const blocksHtml = [];
+    const consumedPacIds = new Set();
+    const consumedInfIds = new Set();
 
-    // 1. Escalas con contraste en línea Paciente + TODOS los Allegados
+    // 1. Escalas con contraste Paciente + todos los allegados (Allegado 1, 2, 3...)
     pairedDefs.forEach(pd => {
+      consumedPacIds.add(pd.pacId);
+      consumedInfIds.add(pd.infId);
       const hasPac = !!(selPac && selPac.respuestas && selPac.respuestas[pd.pacId]);
       const matchingInf = infList.filter(x => x.sub.respuestas && x.sub.respuestas[pd.infId]);
       if (!hasPac && !matchingInf.length) return;
-
       const participants = [];
       if (hasPac) participants.push({ idx: 0, label: 'Paciente', sid: pd.pacId, resp: selPac.respuestas[pd.pacId], comm: selPac.comentarios || {} });
       matchingInf.forEach(x => participants.push({ idx: x.idx, label: x.label, sid: pd.infId, resp: x.sub.respuestas[pd.infId], comm: x.sub.comentarios || {} }));
-
-      const refCat = catMap[pd.pacId] || catMap[pd.infId];
-      const items = [];
-      if (refCat && refCat.definicion && refCat.definicion.blocks) {
-        refCat.definicion.blocks.forEach(b => b.items.forEach(it => items.push(it)));
-      } else {
-        Object.keys(participants[0].resp).filter(k => k.indexOf('i') === 0).forEach((k, i) => items.push({ id: k, num: i + 1, text: k }));
-      }
-
-      let warnCnt = 0, alertCnt = 0, commCnt = 0;
-      const rowsData = items.map(it => {
-        const scores = participants.map(pt => {
-          const v = pt.resp[it.id], sev = S.getItemSeverity(pt.sid, it.id, v);
-          if (sev === 'warn') warnCnt++;
-          if (sev === 'alert') alertCnt++;
-          return { pt, v, sev };
-        });
-        const comms = participants.map(pt => ({ pt, text: String(pt.comm[pt.sid + '.' + it.id] || '').trim() })).filter(c => c.text);
-        commCnt += comms.length;
-        return { it, scores, comms };
-      });
-
-      const extras = (refCat && refCat.definicion && refCat.definicion.extra_fields) || [];
-
-      blocksHtml.push(`
-        <details class="manual-card" style="margin-bottom:10px;">
-          <summary>
-            <div style="min-width:0;">
-              <div>${esc(pd.title)}</div>
-              <div class="small muted" style="font-weight:400;margin-top:2px;">Participantes: ${participants.map(pt => `<span class="p-tag-inline" style="${pStyleTag(pt.idx)}">${esc(pt.label)}</span>`).join(' ')}</div>
-            </div>
-            <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
-              ${alertCnt ? `<span class="score-chip sev-alert" style="font-size:0.72rem;min-width:auto;padding:2px 7px;">${alertCnt} rojo</span>` : ''}
-              ${warnCnt  ? `<span class="score-chip sev-warn" style="font-size:0.72rem;min-width:auto;padding:2px 7px;">${warnCnt} amar.</span>` : ''}
-              ${commCnt  ? `<span class="badge badge-primary">${commCnt} coment.</span>` : ''}
-            </div>
-          </summary>
-          <div style="padding:10px 12px 14px;border-top:1px solid var(--border);">
-            <div class="table-wrap desktop-table-only">
-              <table class="resp-table-unified">
-                <thead>
-                  <tr>
-                    <th class="resp-col-q">Pregunta</th>
-                    ${participants.map(pt => `<th class="resp-col-score"><span class="p-tag-inline" style="${pStyleTag(pt.idx)};margin:0;">${esc(pt.label)}</span></th>`).join('')}
-                    <th class="resp-col-comments">Comentarios</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${rowsData.map(rd => `
-                    <tr>
-                      <td class="resp-col-q"><strong>${esc(rd.it.num)}.</strong> ${esc(rd.it.text)}</td>
-                      ${rd.scores.map(sc => `<td class="resp-col-score">${renderScoreChip(sc.pt.sid, rd.it.id, sc.v)}</td>`).join('')}
-                      <td class="resp-col-comments">
-                        ${rd.comms.length ? `<div class="resp-comment-stack">${rd.comms.map(c => `<div class="resp-comment-item" style="${pStyleBorder(c.pt.idx)}"><span class="p-tag-inline" style="${pStyleTag(c.pt.idx)}">${esc(c.pt.label)}</span>${esc(c.text)}</div>`).join('')}</div>` : '<span class="muted small">—</span>'}
-                      </td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-
-            <div class="mobile-card-list">
-              ${rowsData.map(rd => `
-                <div class="m-row-card">
-                  <div class="small"><strong>${esc(rd.it.num)}.</strong> ${esc(rd.it.text)}</div>
-                  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                    ${rd.scores.map(sc => `<span style="display:inline-flex;align-items:center;gap:4px;"><span class="p-tag-inline" style="${pStyleTag(sc.pt.idx)};margin:0;">${esc(sc.pt.label)}</span>${renderScoreChip(sc.pt.sid, rd.it.id, sc.v)}</span>`).join('')}
-                  </div>
-                  ${rd.comms.length ? `<div class="resp-comment-stack">${rd.comms.map(c => `<div class="resp-comment-item" style="${pStyleBorder(c.pt.idx)}"><span class="p-tag-inline" style="${pStyleTag(c.pt.idx)}">${esc(c.pt.label)}</span>${esc(c.text)}</div>`).join('')}</div>` : ''}
-                </div>
-              `).join('')}
-            </div>
-
-            ${extras.length ? `
-              <div class="card-subtle" style="margin-top:10px;margin-bottom:0;">
-                ${participants.map(pt => `<div class="small" style="margin-bottom:4px;"><span class="p-tag-inline" style="${pStyleTag(pt.idx)}">${esc(pt.label)}</span> ${extras.map(ef => `<strong>${esc(ef.id)}:</strong> ${esc(S.formatAmbitos(pt.resp[ef.id]) || '—')}`).join(' · ')}</div>`).join('')}
-              </div>
-            ` : ''}
-          </div>
-        </details>`);
+      blocksHtml.push(renderUnifiedResponseCard(pd.title, participants, catMap[pd.pacId] || catMap[pd.infId]));
     });
 
-    // 2. Resto de escalas individuales del paciente (ASRS, WURS-25, ACI, GAD-7, PHQ-9, ISI, MDQ, HCL-32, BSDS)
-    const pairedIds = ['baars_infancia', 'baars_actual', 'bdefs_lf', 'bfis_lf'];
+    // 2. Cualquier otra escala respondida por Paciente y/o Allegados (cubre 100% del catálogo actual y futuro)
+    const remainingIds = [];
     if (selPac && selPac.respuestas) {
-      Object.keys(selPac.respuestas).filter(sid => pairedIds.indexOf(sid) === -1).forEach(sid => {
-        const c = catMap[sid], def = c && c.definicion, rObj = selPac.respuestas[sid] || {}, comm = selPac.comentarios || {};
-        const items = [];
-        if (def && def.blocks) def.blocks.forEach(b => b.items.forEach(it => items.push(it)));
-        else Object.keys(rObj).filter(k => k.indexOf('i') === 0).forEach((k, i) => items.push({ id: k, num: i + 1, text: k }));
-
-        let warnCnt = 0, alertCnt = 0, commCnt = 0;
-        items.forEach(it => {
-          const sev = S.getItemSeverity(sid, it.id, rObj[it.id]);
-          if (sev === 'warn') warnCnt++; if (sev === 'alert') alertCnt++;
-          if (String(comm[sid + '.' + it.id] || '').trim()) commCnt++;
-        });
-        const extras = (def && def.extra_fields) || [];
-
-        blocksHtml.push(`
-          <details class="manual-card" style="margin-bottom:10px;">
-            <summary>
-              <div style="min-width:0;"><div>${esc(c ? c.titulo : sid)}</div><div class="small muted" style="font-weight:400;">${items.length} ítems · Paciente</div></div>
-              <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
-                ${alertCnt ? `<span class="score-chip sev-alert" style="font-size:0.72rem;min-width:auto;padding:2px 7px;">${alertCnt} rojo</span>` : ''}
-                ${warnCnt  ? `<span class="score-chip sev-warn" style="font-size:0.72rem;min-width:auto;padding:2px 7px;">${warnCnt} amar.</span>` : ''}
-                ${commCnt  ? `<span class="badge badge-primary">${commCnt} coment.</span>` : ''}
-              </div>
-            </summary>
-            <div style="padding:10px 12px 14px;border-top:1px solid var(--border);">
-              <div class="table-wrap desktop-table-only">
-                <table class="resp-table-unified">
-                  <thead><tr><th class="resp-col-q">Pregunta</th><th class="resp-col-score"><span class="p-tag-inline" style="${pStyleTag(0)};margin:0;">Paciente</span></th><th class="resp-col-comments">Comentario</th></tr></thead>
-                  <tbody>
-                    ${items.map(it => {
-                      const cm = String(comm[sid + '.' + it.id] || '').trim();
-                      return `<tr><td class="resp-col-q"><strong>${esc(it.num)}.</strong> ${esc(it.text)}</td><td class="resp-col-score">${renderScoreChip(sid, it.id, rObj[it.id])}</td><td class="resp-col-comments">${cm ? `<div class="resp-comment-item" style="${pStyleBorder(0)}">${esc(cm)}</div>` : '<span class="muted small">—</span>'}</td></tr>`;
-                    }).join('')}
-                  </tbody>
-                </table>
-              </div>
-              <div class="mobile-card-list">
-                ${items.map(it => {
-                  const cm = String(comm[sid + '.' + it.id] || '').trim();
-                  return `<div class="m-row-card"><div style="display:flex;justify-content:space-between;gap:8px;"><span class="small"><strong>${esc(it.num)}.</strong> ${esc(it.text)}</span>${renderScoreChip(sid, it.id, rObj[it.id])}</div>${cm ? `<div class="resp-comment-item" style="${pStyleBorder(0)}">${esc(cm)}</div>` : ''}</div>`;
-                }).join('')}
-              </div>
-              ${extras.length ? `<div class="card-subtle" style="margin-top:10px;margin-bottom:0;">${extras.map(ef => `<div class="small"><strong>${esc(ef.label)}</strong> ${renderScoreChip(sid, ef.id, rObj[ef.id])}</div>`).join('')}</div>` : ''}
-            </div>
-          </details>`);
-      });
+      Object.keys(selPac.respuestas).forEach(sid => { if (!consumedPacIds.has(sid) && remainingIds.indexOf(sid) === -1) remainingIds.push(sid); });
     }
+    infList.forEach(x => {
+      Object.keys((x.sub && x.sub.respuestas) || {}).forEach(sid => { if (!consumedInfIds.has(sid) && remainingIds.indexOf(sid) === -1) remainingIds.push(sid); });
+    });
+
+    remainingIds.forEach(sid => {
+      const participants = [];
+      if (selPac && selPac.respuestas && selPac.respuestas[sid]) {
+        participants.push({ idx: 0, label: 'Paciente', sid, resp: selPac.respuestas[sid], comm: selPac.comentarios || {} });
+      }
+      infList.forEach(x => {
+        if (x.sub.respuestas && x.sub.respuestas[sid]) {
+          participants.push({ idx: x.idx, label: x.label, sid, resp: x.sub.respuestas[sid], comm: x.sub.comentarios || {} });
+        }
+      });
+      if (!participants.length) return;
+      const c = catMap[sid];
+      blocksHtml.push(renderUnifiedResponseCard(c ? c.titulo : sid, participants, c));
+    });
 
     const genComms = [];
     if (selPac && selPac.comentarios && selPac.comentarios._general) genComms.push({ idx: 0, label: 'Paciente', text: selPac.comentarios._general });
@@ -907,7 +979,7 @@ window.ClinicianUI = (function () {
       ` : ''}
 
       <div class="card-subtle" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;">
-        <span class="small muted">Todas las escalas arrancan colapsadas. Tocá cualquiera para revisar ítem por ítem.</span>
+        <span class="small muted">Escalas colapsadas por defecto. Los comentarios aparecen debajo de cada pregunta identificados por vínculo.</span>
         <div style="display:flex;gap:6px;align-items:center;">
           <span class="score-chip sev-warn" style="font-size:0.72rem;min-width:auto;padding:2px 8px;">Amarillo: precaución</span>
           <span class="score-chip sev-alert" style="font-size:0.72rem;min-width:auto;padding:2px 8px;">Rojo: mayor gravedad</span>
@@ -936,6 +1008,9 @@ window.ClinicianUI = (function () {
       { k: 'gad7',           l: 'GAD-7 — Ansiedad', max: 21, unit: '/21', cut: { value: 10, label: 'Corte (10)' } },
       { k: 'isi',            l: 'ISI — Insomnio', max: 28, unit: '/28', cut: { value: 15, label: 'Clín. (15)' } },
       { k: 'phq9',           l: 'PHQ-9 — Depresión', max: 27, unit: '/27', cut: { value: 10, label: 'Corte (10)' } },
+      { k: 'pcl5',           l: 'PCL-5 — TEPT (DSM-5)', max: 80, unit: '/80', cut: { value: 33, label: 'Corte (33)' } },
+      { k: 'audit',          l: 'AUDIT — Consumo de alcohol', max: 40, unit: '/40', cut: { value: 8, label: 'Riesgo (8)' } },
+      { k: 'msi_bpd',        l: 'MSI-BPD — Tamizaje TLP', max: 10, unit: '/10', cut: { value: 7, label: 'Corte (7)' } },
       { k: 'madrs',          l: 'MADRS — Depresión (consulta)', max: 60, unit: '/60', cut: { value: 20, label: 'Mod. (20)' } },
       { k: 'ymrs',           l: 'YMRS — Manía (consulta)', max: 60, unit: '/60', cut: { value: 13, label: 'Hipo. (13)' } },
       { k: 'cgi_s',          l: 'CGI-S — Gravedad Clínica Global', max: 7, unit: '', cut: null }
@@ -975,7 +1050,7 @@ window.ClinicianUI = (function () {
   }
 
   // ===========================================================================
-  // PESTAÑA 4: ESCALAS ASIGNADAS (Enlace único multi-allegado + tarjetas móvil)
+  // PESTAÑA 4: ESCALAS ASIGNADAS
   // ===========================================================================
   function renderTabAsignaciones(p, asigs, allSubs) {
     const S = window.AppScoring, catMap = {};
@@ -995,21 +1070,18 @@ window.ClinicianUI = (function () {
         return `
           ${!a.cerrada ? `<button type="button" class="btn btn-sm btn-primary" data-copy-inv="${esc(link)}" data-inv-rol="Allegado">Copiar invitación</button>` : ''}
           <button type="button" class="btn btn-sm" data-toggle-closed="${esc(a.token)}" data-next-closed="${a.cerrada ? '0' : '1'}">${a.cerrada ? 'Reabrir enlace' : 'Cerrar enlace'}</button>
-          <button type="button" class="btn btn-sm btn-danger" data-del-asig="${esc(a.token)}">Eliminar</button>
-        `;
+          <button type="button" class="btn btn-sm btn-danger" data-del-asig="${esc(a.token)}">Eliminar</button>`;
       }
       return `
         ${a.estado !== 'Enviado' ? `<button type="button" class="btn btn-sm btn-primary" data-copy-inv="${esc(link)}" data-inv-rol="Paciente">Copiar invitación</button>` : ''}
         ${a.estado === 'Enviado' ? `<button type="button" class="btn btn-sm" data-view-sub="${esc(a.token)}">Ver resultados</button>` : ''}
         ${a.estado === 'Enviado' ? `<button type="button" class="btn btn-sm" data-reopen-asig="${esc(a.token)}">Reabrir</button>` : ''}
-        <button type="button" class="btn btn-sm btn-danger" data-del-asig="${esc(a.token)}">Eliminar</button>
-      `;
+        <button type="button" class="btn btn-sm btn-danger" data-del-asig="${esc(a.token)}">Eliminar</button>`;
     };
 
-    const statusBadge = (a) => {
-      if (a.rol === 'Allegado') return a.cerrada ? '<span class="badge">Cerrada</span>' : `<span class="badge badge-ok">${esc(a.estado || 'Activa')}</span>`;
-      return `<span class="badge ${a.estado === 'Enviado' ? 'badge-ok' : 'badge-warn'}">${esc(a.estado)}</span>`;
-    };
+    const statusBadge = (a) => a.rol === 'Allegado'
+      ? (a.cerrada ? '<span class="badge">Cerrada</span>' : `<span class="badge badge-ok">${esc(a.estado || 'Activa')}</span>`)
+      : `<span class="badge ${a.estado === 'Enviado' ? 'badge-ok' : 'badge-warn'}">${esc(a.estado)}</span>`;
 
     return `
       <div class="card desktop-table-only">
@@ -1019,13 +1091,7 @@ window.ClinicianUI = (function () {
             <tbody>
               ${asigs.map(a => {
                 const names = (a.escalas || []).map(sid => (catMap[sid] && catMap[sid].titulo_corto) || sid).join(', ');
-                return `<tr>
-                  <td>${S.formatDateAR(a.creado_en)}</td>
-                  <td><strong>${a.rol === 'Allegado' ? 'Allegados (enlace compartido)' : 'Paciente'}</strong></td>
-                  <td>${esc(names)}${a.notas_asignacion ? `<div class="small muted">${esc(a.notas_asignacion)}</div>` : ''}${renderRowExtras(a)}</td>
-                  <td>${statusBadge(a)}</td>
-                  <td><div style="display:flex;gap:6px;flex-wrap:wrap;">${renderActions(a)}</div></td>
-                </tr>`;
+                return `<tr><td>${S.formatDateAR(a.creado_en)}</td><td><strong>${a.rol === 'Allegado' ? 'Allegados (enlace compartido)' : 'Paciente'}</strong></td><td>${esc(names)}${a.notas_asignacion ? `<div class="small muted">${esc(a.notas_asignacion)}</div>` : ''}${renderRowExtras(a)}</td><td>${statusBadge(a)}</td><td><div style="display:flex;gap:6px;flex-wrap:wrap;">${renderActions(a)}</div></td></tr>`;
               }).join('')}
             </tbody>
           </table>
@@ -1035,22 +1101,13 @@ window.ClinicianUI = (function () {
       <div class="mobile-card-list">
         ${asigs.map(a => {
           const names = (a.escalas || []).map(sid => (catMap[sid] && catMap[sid].titulo_corto) || sid).join(', ');
-          return `<div class="m-row-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-              <strong>${a.rol === 'Allegado' ? 'Allegados (compartido)' : 'Paciente'} · ${S.formatDateAR(a.creado_en)}</strong>
-              ${statusBadge(a)}
-            </div>
-            <div class="small">${esc(names)}</div>
-            ${a.notas_asignacion ? `<div class="small muted">${esc(a.notas_asignacion)}</div>` : ''}
-            ${renderRowExtras(a)}
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${renderActions(a)}</div>
-          </div>`;
+          return `<div class="m-row-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><strong>${a.rol === 'Allegado' ? 'Allegados (compartido)' : 'Paciente'} · ${S.formatDateAR(a.creado_en)}</strong>${statusBadge(a)}</div><div class="small">${esc(names)}</div>${a.notas_asignacion ? `<div class="small muted">${esc(a.notas_asignacion)}</div>` : ''}${renderRowExtras(a)}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${renderActions(a)}</div></div>`;
         }).join('')}
       </div>`;
   }
 
   // ===========================================================================
-  // CALENDARIO DOB (DÉCADAS -> AÑOS -> MESES -> DÍAS)
+  // CALENDARIO DOB + MODALES
   // ===========================================================================
   function attachDobCalendar(wrapEl, hiddenIsoEl, displayInpEl, agePreviewEl) {
     let view = 'years', curYear = 1990, curMonth = 0, selectedIso = hiddenIsoEl.value || '';
@@ -1105,9 +1162,6 @@ window.ClinicianUI = (function () {
     toggleBtn.addEventListener('click', () => { if (pop.classList.contains('hidden')) { view = selectedIso ? 'days' : 'decades'; pop.classList.remove('hidden'); renderCal(); } else pop.classList.add('hidden'); });
   }
 
-  // ===========================================================================
-  // MODALES: PACIENTE, ASIGNAR ESCALAS, COPIAR INVITACIÓN Y EVALUAR EN CONSULTA
-  // ===========================================================================
   function openPatientModal(existing) {
     const curYear = new Date().getFullYear(), nextNum = String((state.data.pacientes || []).length + 1).padStart(3, '0');
     const pid = existing ? existing.paciente_id : `${window.APP_CONFIG.PATIENT_CODE_PREFIX || 'P'}-${curYear}-${nextNum}`;

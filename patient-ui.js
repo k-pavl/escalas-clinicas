@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Vista Paciente y Enlace Multi-Allegado (v1.2.0)
+ * Escalas Clínicas — Vista Paciente y Enlace Multi-Allegado (v1.3.0)
  * - Enlace compartido para allegados: pantalla breve de vínculo + etapa de conocimiento
  *   (filtra automáticamente Infancia vs. Actualidad) y genera sub_token independiente.
  * - Recuerdo en el dispositivo para retomar borrador o iniciar como otra persona.
@@ -28,6 +28,18 @@ window.PatientUI = (function () {
       { v: 3, l: '3 · Grave' }, { v: 4, l: '4 · Muy grave' }
     ],
     yes_no: [{ v: 'Sí', l: 'Sí' }, { v: 'No', l: 'No' }],
+    raads_0_3: [
+      { v: 0, l: 'Nunca fue cierto' }, { v: 1, l: 'Solo <16 años' },
+      { v: 2, l: 'Solo ahora' }, { v: 3, l: 'Ahora y de joven' }
+    ],
+    aq_4: [
+      { v: 1, l: 'Totalmente de acuerdo' }, { v: 2, l: 'Parcialmente de acuerdo' },
+      { v: 3, l: 'Parcialmente en desacuerdo' }, { v: 4, l: 'Totalmente en desacuerdo' }
+    ],
+    likert_1_7: [
+      { v: 1, l: 'Totalm. desac.' }, { v: 2, l: 'Desac.' }, { v: 3, l: 'Algo desac.' },
+      { v: 4, l: 'Neutro' }, { v: 5, l: 'Algo ac.' }, { v: 6, l: 'De acuerdo' }, { v: 7, l: 'Totalm. ac.' }
+    ],
     bfis_0_9_no: [
       { v: 0, l: '0' }, { v: 1, l: '1' }, { v: 2, l: '2' }, { v: 3, l: '3' },
       { v: 4, l: '4' }, { v: 5, l: '5' }, { v: 6, l: '6' }, { v: 7, l: '7' },
@@ -91,7 +103,9 @@ window.PatientUI = (function () {
     if (sc.scale_type === 'likert_1_4') return n >= 3;
     if (sc.scale_type === 'bfis_0_9_no') return n >= 5;
     if (sc.scale_type === 'likert_0_3') return n >= 2;
-    if (sc.scale_type === 'likert_0_4' || sc.scale_type === 'isi_0_4') return n >= 3;
+    if (sc.scale_type === 'likert_0_4' || sc.scale_type === 'isi_0_4' || sc.scale_type === 'custom_options') return n >= 3;
+    if (sc.scale_type === 'raads_0_3') return n >= 2;
+    if (sc.scale_type === 'likert_1_7') return n >= 6;
     return false;
   }
 
@@ -359,7 +373,7 @@ window.PatientUI = (function () {
     state.scales.forEach((sc, si) => {
       const isBsds = sc.scale_type === 'bsds_narrative';
       const opts = isBsds ? [] : getScaleOptions(sc);
-      const optClass = sc.scale_type === 'bfis_0_9_no' ? 'opt-bfis' : (sc.scale_type === 'yes_no' ? 'opt-2' : ((sc.scale_type === 'isi_0_4' || sc.scale_type === 'likert_0_4') ? 'opt-5' : ''));
+      const optClass = sc.scale_type === 'bfis_0_9_no' ? 'opt-bfis' : (sc.scale_type === 'yes_no' ? 'opt-2' : (sc.scale_type === 'likert_1_7' ? 'opt-7' : (sc.scale_type === 'custom_options' ? 'opt-custom' : ((sc.scale_type === 'isi_0_4' || sc.scale_type === 'likert_0_4') ? 'opt-5' : ''))));
       const scaleBlocks = state.flatBlocks.filter(fb => fb.scaleIdx === si);
 
       scalesHtml += `<section class="scale-section" data-scale-section="${esc(sc.scale_id)}">
@@ -407,8 +421,8 @@ window.PatientUI = (function () {
                 return `
                   <div class="q-item ${isAns ? 'answered' : ''} ${isMissingWarn ? 'missing-gentle' : ''}" data-q-item="${esc(sc.scale_id)}__${esc(it.id)}">
                     <div class="q-top"><span class="q-num">${esc(it.num)}</span><p class="q-text">${esc(it.text)}</p></div>
-                    <div class="opt-row ${optClass}">
-                      ${opts.map(o => `
+                    <div class="opt-row ${Array.isArray(it.options) ? 'opt-custom' : optClass}">
+                      ${(Array.isArray(it.options) ? it.options : opts).map(o => `
                         <button type="button" class="opt-btn ${String(curVal) === String(o.v) ? 'selected' : ''}"
                           data-ans-scale="${esc(sc.scale_id)}" data-ans-item="${esc(it.id)}" data-ans-val="${esc(o.v)}" data-ans-block="${esc(fb.key)}">
                           <span class="opt-val">${esc(o.v)}</span>

@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.2.0)
+ * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.3.0)
  */
 window.AppAPI = (function () {
   'use strict';
@@ -136,7 +136,14 @@ window.AppAPI = (function () {
       { scale_id: 'bfis_lf_allegado', version: '1.2', titulo: 'BFIS-LF — Allegado', titulo_corto: 'BFIS-LF (All.)', grupo: 'TDAH y Desconexión Cognitiva', rol_destinatario: 'Allegado', orden: 48, etapa_requerida: 'actual', scale_type: 'bfis_0_9_no', legend_text: '0 = Sin dificultad · 5 = Moderada · 9 = Severa · NO = No corresponde', instrucciones: 'Últimos 6 meses...', blocks: synth('BFIS (All.)', 15, 5), extra_fields: [] },
       { scale_id: 'mdq', version: '1.2', titulo: 'MDQ — Cuestionario de Trastornos del Ánimo', titulo_corto: 'MDQ', grupo: 'Trastorno bipolar', rol_destinatario: 'Paciente', orden: 50, scale_type: 'yes_no', legend_text: 'Sí o No', instrucciones: '¿Alguna vez hubo un período...?', blocks: synth('MDQ', 13, 7), extra_fields: [{ id: 'p2', label: 'Concurrencia:', type: 'select', options: ['Sí', 'No'] }, { id: 'p3', label: 'Impacto:', type: 'select', options: ['Ningún problema', 'Problema menor', 'Problema moderado', 'Problema serio'] }] },
       { scale_id: 'hcl32', version: '1.2', titulo: 'HCL-32 — Lista de Hipomanía', titulo_corto: 'HCL-32', grupo: 'Trastorno bipolar', rol_destinatario: 'Paciente', orden: 51, scale_type: 'yes_no', legend_text: 'Sí o No en períodos de ánimo alto', instrucciones: 'En períodos de ánimo elevado...', blocks: synth('HCL-32', 32, 8), extra_fields: [{ id: 'duracion', label: 'Duración:', type: 'select', options: ['1 día', '2 a 3 días', '4 a 7 días', 'Más de 1 semana'] }] },
-      { scale_id: 'bsds', version: '1.2', titulo: 'BSDS — Escala Diagnóstica del Espectro Bipolar', titulo_corto: 'BSDS', grupo: 'Trastorno bipolar', rol_destinatario: 'Paciente', orden: 52, scale_type: 'bsds_narrative', legend_text: 'Marcá las afirmaciones que describen tu experiencia', instrucciones: 'Tildá cada frase que se aplique a vos y elegí el ajuste final.', blocks: synth('BSDS', 19, 10), extra_fields: [{ id: 'ajuste_global', label: 'Ajuste global:', type: 'select', options: ['Me describe muy bien o casi a la perfección (+6)', 'Me describe bastante bien (+4)', 'Me describe en cierta medida (+2)', 'No me describe en absoluto (+0)'] }] }
+      { scale_id: 'bsds', version: '1.3', titulo: 'BSDS — Escala Diagnóstica del Espectro Bipolar', titulo_corto: 'BSDS', grupo: 'Trastorno bipolar', rol_destinatario: 'Paciente', orden: 52, scale_type: 'bsds_narrative', legend_text: 'Marcá las afirmaciones que describen tu experiencia', instrucciones: 'Tildá cada frase que se aplique a vos y elegí el ajuste final.', blocks: synth('BSDS', 19, 10), extra_fields: [{ id: 'ajuste_global', label: 'Ajuste global:', type: 'select', options: ['Me describe muy bien o casi a la perfección (+6)', 'Me describe bastante bien (+4)', 'Me describe en cierta medida (+2)', 'No me describe en absoluto (+0)'] }] },
+      { scale_id: 'raads14', version: '1.3', titulo: 'RAADS-14 Screen — Tamizaje de Autismo en Adultos', titulo_corto: 'RAADS-14', grupo: 'Espectro autista (TEA / CEA)', rol_destinatario: 'Paciente', orden: 60, scale_type: 'raads_0_3', legend_text: '0 = Nunca · 1 = Solo <16 · 2 = Solo ahora · 3 = Ahora y de joven', instrucciones: 'A lo largo de tu vida...', blocks: synth('RAADS-14', 14, 7), extra_fields: [] },
+      { scale_id: 'aq50', version: '1.3', titulo: 'AQ-50 — Cociente del Espectro Autista', titulo_corto: 'AQ-50', grupo: 'Espectro autista (TEA / CEA)', rol_destinatario: 'Paciente', orden: 61, scale_type: 'aq_4', legend_text: '1 = Totalmente de acuerdo · 4 = Totalmente en desacuerdo', instrucciones: 'Indicá tu grado de acuerdo...', blocks: synth('AQ-50', 50, 10), extra_fields: [] },
+      { scale_id: 'raads_r', version: '1.3', titulo: 'RAADS-R — Escala Diagnóstica de Autismo Revisada', titulo_corto: 'RAADS-R', grupo: 'Espectro autista (TEA / CEA)', rol_destinatario: 'Paciente', orden: 62, scale_type: 'raads_0_3', legend_text: '0 = Nunca · 1 = Solo <16 · 2 = Solo ahora · 3 = Ahora y de joven', instrucciones: 'A lo largo de tu vida...', blocks: synth('RAADS-R', 80, 10), extra_fields: [] },
+      { scale_id: 'cat_q', version: '1.3', titulo: 'CAT-Q — Rasgos de Camuflaje Autista', titulo_corto: 'CAT-Q', grupo: 'Espectro autista (TEA / CEA)', rol_destinatario: 'Paciente', orden: 63, scale_type: 'likert_1_7', legend_text: '1 = Totalmente en desacuerdo · 7 = Totalmente de acuerdo', instrucciones: 'Interacciones sociales...', blocks: synth('CAT-Q', 25, 5), extra_fields: [] },
+      { scale_id: 'msi_bpd', version: '1.3', titulo: 'MSI-BPD — Tamizaje McLean para TLP', titulo_corto: 'MSI-BPD', grupo: 'Tamizajes diferenciales', rol_destinatario: 'Paciente', orden: 70, scale_type: 'yes_no', legend_text: 'Sí o No', instrucciones: 'Respondé Sí o No...', blocks: synth('MSI-BPD', 10, 5), extra_fields: [] },
+      { scale_id: 'pcl5', version: '1.3', titulo: 'PCL-5 — Lista de Verificación de TEPT (DSM-5)', titulo_corto: 'PCL-5', grupo: 'Tamizajes diferenciales', rol_destinatario: 'Paciente', orden: 71, scale_type: 'likert_0_4', option_labels: ['Nada', 'Un poco', 'Moderadamente', 'Bastante', 'Extremadamente'], legend_text: '0 = Nada · 4 = Extremadamente', instrucciones: 'Durante el último mes...', blocks: synth('PCL-5', 20, 5), extra_fields: [] },
+      { scale_id: 'audit', version: '1.3', titulo: 'AUDIT — Consumo de Alcohol (OMS)', titulo_corto: 'AUDIT', grupo: 'Tamizajes diferenciales', rol_destinatario: 'Paciente', orden: 72, scale_type: 'likert_0_4', legend_text: '0 a 4 según frecuencia / cantidad', instrucciones: 'Durante el último año...', blocks: synth('AUDIT', 10, 5), extra_fields: [] }
     ];
     return defs.map(d => ({ ...d, activo_por_defecto: false, definicion: d }));
   }
@@ -155,7 +162,7 @@ window.AppAPI = (function () {
   function makeDemoResp(count, pattern) { const o = {}; for (let i = 1; i <= count; i++) o['i' + i] = pattern[(i - 1) % pattern.length]; return o; }
 
   async function getDemoStore() {
-    const saved = await idbGet('kv', 'demo_store_v120');
+    const saved = await idbGet('kv', 'demo_store_v130');
     if (saved && saved.data) return saved.data;
     const init = {
       pacientes: [{ paciente_id: 'P-2026-001', anio_nacimiento: 1991, fecha_nacimiento: '1991-04-18', sexo: 'Masculino', baremo_bdefs: 'Masculino', identidad_genero: 'Varón', notas_clinicas: 'Demo v1.2.0 con enlace multi-allegado (Pareja + Madre) y nuevas escalas.', activo: 'TRUE', creado_en: '2026-05-10T14:00:00Z' }],
@@ -193,10 +200,10 @@ window.AppAPI = (function () {
       evaluaciones_clinicas: [{ eval_id: 'cgi_demo_1', paciente_id: 'P-2026-001', fecha: '2026-05-15', cgi_s: 4, cgi_i: '', notas: 'Inicio de seguimiento.', creado_en: '2026-05-15T15:00:00Z' }],
       entrevistas_clinicas: [], vault: null
     };
-    await idbPut('kv', { key: 'demo_store_v120', data: init });
+    await idbPut('kv', { key: 'demo_store_v130', data: init });
     return init;
   }
-  async function saveDemoStore(store) { await idbPut('kv', { key: 'demo_store_v120', data: store }); }
+  async function saveDemoStore(store) { await idbPut('kv', { key: 'demo_store_v130', data: store }); }
 
   function mergeDrafts(s, l) {
     const ss = s || { respuestas: {}, comentarios: {}, metadatos: {} }, ll = l || { respuestas: {}, comentarios: {}, metadatos: {} };

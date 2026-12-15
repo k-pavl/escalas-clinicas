@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Exportación Doble: Paciente + Historia Clínica (v1.2.0)
+ * Escalas Clínicas — Exportación Doble: Paciente + Historia Clínica (v1.3.0)
  */
 window.AppReports = (function () {
   'use strict';
@@ -22,6 +22,7 @@ window.AppReports = (function () {
     lines.push('');
 
     if (sc.phq9 && sc.phq9.alertSafety) lines.push(`[ALERTA DE SEGURIDAD] PHQ-9 Ítem 9 = ${sc.phq9.item9}/3.`);
+    if (sc.msi_bpd && sc.msi_bpd.alertSafety) lines.push('[ALERTA DE SEGURIDAD] MSI-BPD Ítem 2 positivo (antecedente de autolesiones / intento suicida).');
     (interviews || []).forEach(ev => {
       const r = S.scoreInterview(ev.instrumento_id, ev.datos);
       if (ev.instrumento_id === 'cssrs' && r.alertSafety) lines.push(`[ALERTA DE SEGURIDAD] C-SSRS (${S.formatDateAR(ev.fecha)}): ${r.label}.`);
@@ -61,6 +62,21 @@ window.AppReports = (function () {
       if (sc.phq9)  lines.push(`- PHQ-9: ${sc.phq9.sum}/27 — ${sc.phq9.band} | Ítem 9 = ${sc.phq9.item9}/3 | Impacto: ${sc.phq9.impacto || 's/d'}.`);
       if (sc.gad7)  lines.push(`- GAD-7: ${sc.gad7.sum}/21 — ${sc.gad7.band}.`);
       if (sc.isi)   lines.push(`- ISI: ${sc.isi.sum}/28 — ${sc.isi.band}.`);
+      lines.push('');
+    }
+    if (sc.raads14 || sc.aq50 || sc.raads_r || sc.cat_q) {
+      lines.push('2B. ESPECTRO AUTISTA (TEA / CEA) Y CAMUFLAJE');
+      if (sc.raads14) lines.push(`- RAADS-14 Screen: ${sc.raads14.sum}/42 — ${sc.raads14.levelLabel} (${sc.raads14.subscales.map(s => `${s.label} ${s.sum}/${s.max}`).join(' · ')}).`);
+      if (sc.aq50)    lines.push(`- AQ-50: ${sc.aq50.sum}/50 — ${sc.aq50.levelLabel} (${sc.aq50.subscales.map(s => `${s.label} ${s.sum}/10`).join(' · ')}).`);
+      if (sc.raads_r) lines.push(`- RAADS-R: ${sc.raads_r.sum}/240 — ${sc.raads_r.levelLabel} (${sc.raads_r.subscales.map(s => `${s.label} ${s.sum}/${s.max}`).join(' · ')}).`);
+      if (sc.cat_q)   lines.push(`- CAT-Q (Camuflaje): ${sc.cat_q.sum}/175 — ${sc.cat_q.levelLabel} (${sc.cat_q.subscales.map(s => `${s.label} ${s.sum}/${s.max}`).join(' · ')}).`);
+      lines.push('');
+    }
+    if (sc.msi_bpd || sc.pcl5 || sc.audit) {
+      lines.push('2C. TAMIZAJES DIFERENCIALES (TLP, TEPT, ALCOHOL)');
+      if (sc.msi_bpd) lines.push(`- MSI-BPD (TLP): ${sc.msi_bpd.yesCount}/10 Sí — ${sc.msi_bpd.levelLabel}.`);
+      if (sc.pcl5)    lines.push(`- PCL-5 (TEPT): ${sc.pcl5.sum}/80 — ${sc.pcl5.levelLabel} (${sc.pcl5.clusters.map(c => `${c.key}=${c.sum}`).join(' · ')}).`);
+      if (sc.audit)   lines.push(`- AUDIT (OMS): ${sc.audit.sum}/40 (AUDIT-C ${sc.audit.auditC}/12) — ${sc.audit.levelLabel}.`);
       lines.push('');
     }
     if (interviews && interviews.length) {

@@ -1,26 +1,39 @@
 /**
- * Escalas Clínicas — Pestaña Configuración (v1.2.0)
+ * Escalas Clínicas — Pestaña Configuración (v1.3.0)
  */
 window.SettingsUI = (function () {
   'use strict';
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-  function applyTheme(theme) { document.body.classList.toggle('theme-dark', theme === 'dark'); document.body.classList.remove('theme-oled'); }
+  function applyTheme(theme) {
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('theme-dark', isDark);
+    document.body.classList.toggle('theme-dark', isDark);
+    document.body.classList.remove('theme-oled');
+  }
   function downloadFile(filename, content, mime) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type: mime })); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400); }
 
   function exportCsv(state) {
     const S = window.AppScoring;
-    const headers = ['paciente_id','fecha_nacimiento','baremo_bdefs','rol','vinculo','etapa_conocimiento','fecha_envio','asrs_parta','asrs_total','wurs25','baars_inf_inat_c3','baars_inf_hi_c3','baars_act_inat_c3','baars_act_hi_c3','baars_act_sct_c3','bdefs_total','bfis_media','aci_core10','gad7','phq9','phq9_item9','isi','mdq_si','mdq_res','hcl32_si','bsds_sum'];
+    const headers = [
+      'paciente_id','fecha_nacimiento','baremo_bdefs','rol','vinculo','etapa_conocimiento','fecha_envio',
+      'asrs_parta','asrs_total','wurs25','baars_inf_inat_c3','baars_inf_hi_c3','baars_act_inat_c3','baars_act_hi_c3','baars_act_sct_c3',
+      'bdefs_total','bfis_media','aci_core10','gad7','phq9','phq9_item9','isi','mdq_si','mdq_res','hcl32_si','bsds_sum',
+      'raads14','aq50','raads_r','cat_q','msi_bpd','pcl5','audit','audit_c'
+    ];
     const lines = [headers.join(';')], pacMap = {};
     (state.data.pacientes || []).forEach(p => { pacMap[p.paciente_id] = p; });
     (state.data.respuestas || []).filter(r => r.fecha_envio).forEach(r => {
       const p = pacMap[r.paciente_id] || {}, sc = S.scoreSubmission(r);
       const bi = sc.baars_infancia || sc.baars_infancia_allegado, ba = sc.baars_actual || sc.baars_actual_allegado, bd = sc.bdefs_lf || sc.bdefs_lf_allegado, bf = sc.bfis_lf || sc.bfis_lf_allegado;
-      const row = [r.paciente_id, p.fecha_nacimiento || p.anio_nacimiento || '', p.baremo_bdefs || p.sexo || '', r.rol, r.vinculo || '', r.etapa_conocimiento || '', String(r.fecha_envio).slice(0, 10),
+      const row = [
+        r.paciente_id, p.fecha_nacimiento || p.anio_nacimiento || '', p.baremo_bdefs || p.sexo || '', r.rol, r.vinculo || '', r.etapa_conocimiento || '', String(r.fecha_envio).slice(0, 10),
         sc.asrs_v11 ? sc.asrs_v11.partAShaded : '', sc.asrs_v11 ? sc.asrs_v11.total.sum : '', sc.wurs25 ? sc.wurs25.sum : '',
         bi ? bi.inat.count3 : '', bi ? bi.hi.count3 : '', ba ? ba.inat.count3 : '', ba ? ba.hi.count3 : '', ba ? ba.sct.count3 : '',
         bd ? bd.total.sum : '', bf && bf.mean !== null ? S.formatNum(bf.mean, 2) : '', sc.aci_cds ? sc.aci_cds.core10.sum : '',
         sc.gad7 ? sc.gad7.sum : '', sc.phq9 ? sc.phq9.sum : '', sc.phq9 ? sc.phq9.item9 : '', sc.isi ? sc.isi.sum : '',
-        sc.mdq ? sc.mdq.yesCount : '', sc.mdq ? sc.mdq.resultado : '', sc.hcl32 ? sc.hcl32.yesCount : '', sc.bsds ? sc.bsds.sum : ''
+        sc.mdq ? sc.mdq.yesCount : '', sc.mdq ? sc.mdq.resultado : '', sc.hcl32 ? sc.hcl32.yesCount : '', sc.bsds ? sc.bsds.sum : '',
+        sc.raads14 ? sc.raads14.sum : '', sc.aq50 ? sc.aq50.sum : '', sc.raads_r ? sc.raads_r.sum : '', sc.cat_q ? sc.cat_q.sum : '',
+        sc.msi_bpd ? sc.msi_bpd.yesCount : '', sc.pcl5 ? sc.pcl5.sum : '', sc.audit ? sc.audit.sum : '', sc.audit ? sc.audit.auditC : ''
       ];
       lines.push(row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';'));
     });
