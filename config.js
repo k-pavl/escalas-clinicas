@@ -1,9 +1,9 @@
 /**
- * Escalas Clínicas — Configuración central (v1.1.0)
+ * Escalas Clínicas — Configuración central (v1.2.0)
  * Editá este archivo para renombrar la app o conectar tu Web App de Google Apps Script.
  */
 window.APP_CONFIG = {
-  APP_VERSION: '1.1.0',
+  APP_VERSION: '1.2.0',
   APP_SHORT_NAME: 'Escalas Clínicas',
   APP_HEADER_TITLE: 'Escalas de Evaluación Clínica — Consultorio Pablo Fleitas Rumak',
   CLINICIAN_NAME: 'Pablo Fleitas Rumak',
