@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Motor de Informes Clínicos Dobles (v1.4.0)
+ * Escalas Clínicas — Motor de Informes Clínicos Dobles (v1.5.0)
  * 1) Historia Clínica (PDF adjunto + texto editable): lenguaje médico formal, encuadre
  *    de fechas e informantes, síntesis de dominios afectados («sintomatología compatible con...»),
  *    tabla completa y gráficos SVG con puntos de corte (incluyendo Paciente y allegados).
@@ -13,12 +13,12 @@ window.AppReports = (function () {
 
   const SCALE_META = [
     { id: 'asrs_v11',       name: 'ASRS v1.1 (Tamizaje TDAH)',            group: 'TDAH y Funciones Ejecutivas', sensitive: false },
+    { id: 'wurs25',         name: 'WURS-25 (Antecedentes infantiles)',    group: 'TDAH y Funciones Ejecutivas', sensitive: false },
     { id: 'baars_infancia', name: 'BAARS-IV Infancia (5–12 años)',        group: 'TDAH y Funciones Ejecutivas', sensitive: false },
     { id: 'baars_actual',   name: 'BAARS-IV Actual + SCT',                group: 'TDAH y Funciones Ejecutivas', sensitive: false },
+    { id: 'aci_cds',        name: 'ACI (Desconexión Cognitiva / CDS)',    group: 'TDAH y Funciones Ejecutivas', sensitive: false },
     { id: 'bdefs_lf',       name: 'BDEFS-LF (Funciones Ejecutivas)',      group: 'TDAH y Funciones Ejecutivas', sensitive: false },
     { id: 'bfis_lf',        name: 'BFIS-LF (Impacto Funcional)',          group: 'TDAH y Funciones Ejecutivas', sensitive: false },
-    { id: 'aci_cds',        name: 'ACI (Desconexión Cognitiva / CDS)',    group: 'TDAH y Funciones Ejecutivas', sensitive: false },
-    { id: 'wurs25',         name: 'WURS-25 (Antecedentes infantiles)',    group: 'TDAH y Funciones Ejecutivas', sensitive: false },
     { id: 'raads14',        name: 'RAADS-14 Screen (Espectro autista)',   group: 'Espectro autista (TEA / CEA)', sensitive: false },
     { id: 'aq50',           name: 'AQ-50 (Cociente Espectro Autista)',    group: 'Espectro autista (TEA / CEA)', sensitive: false },
     { id: 'raads_r',        name: 'RAADS-R (Escala Ritvo Revisada)',      group: 'Espectro autista (TEA / CEA)', sensitive: false },
@@ -42,9 +42,9 @@ window.AppReports = (function () {
     { id: 'audit',          name: 'AUDIT (Consumo de alcohol)',           group: 'Tamizajes Diferenciales', sensitive: false },
     { id: 'dast10',         name: 'DAST-10 (Consumo de sustancias)',      group: 'Tamizajes Diferenciales', sensitive: true },
     { id: 'bes',            name: 'BES (Conducta alimentaria / atracones)',group: 'Tamizajes Diferenciales', sensitive: false },
-    { id: 'salsex',         name: 'PRSexDQ-SALSEX (Esfera sexual)',       group: 'Seguimiento Farmacológico y Bienestar', sensitive: false },
+    { id: 'who5',           name: 'WHO-5 (Índice de Bienestar OMS)',      group: 'Seguimiento Farmacológico y Bienestar', sensitive: false },
     { id: 'fibser',         name: 'FIBSER (Tolerabilidad medicación)',    group: 'Seguimiento Farmacológico y Bienestar', sensitive: false },
-    { id: 'who5',           name: 'WHO-5 (Índice de Bienestar OMS)',      group: 'Seguimiento Farmacológico y Bienestar', sensitive: false }
+    { id: 'salsex',         name: 'PRSexDQ-SALSEX (Esfera sexual)',       group: 'Seguimiento Farmacológico y Bienestar', sensitive: false }
   ];
 
   function getScaleSummaryRow(sid, scObj) {
@@ -90,9 +90,16 @@ window.AppReports = (function () {
   function extractClinicalInsights(ctx) {
     const S = window.AppScoring, { submission, informantSubmissions, interviews } = ctx;
     const sc = submission ? S.scoreSubmission(submission) : {};
-    const infScored = (informantSubmissions || []).map((inf, idx) => ({
-      idx: idx + 1, inf, label: inf.vinculo || `Allegado ${idx + 1}`, sc: S.scoreSubmission(inf)
+    const pf = S.getPronounForms(ctx.pronounCode || S.inferPronouns(ctx.patient));
+    const prefs = window.AppAPI.getPrefs();
+    const winDays = Number(ctx.windowDays || prefs.windowDays) > 0 ? Number(ctx.windowDays || prefs.windowDays) : 30;
+    const allInfSorted = S.sortInformantSubmissions(informantSubmissions || []);
+    const allInfScored = allInfSorted.map((inf, idx) => ({
+      idx: idx + 1, inf, label: inf.vinculo || `Allegado ${idx + 1}`, dateStr: S.formatDateAR(inf.fecha_envio), sc: S.scoreSubmission(inf)
     }));
+    const winRes = S.filterInformantsByWindow(allInfSorted, submission ? submission.fecha_envio : '', winDays, !!ctx.includeAllDates);
+    const winSet = new Set(winRes.included.map(s => s.sub_token || s.token));
+    const infScored = allInfScored.filter(x => winSet.has(x.inf.sub_token || x.inf.token));
 
     const compatibles = [], subumbral = [], negativos = [], affectedDomains = [], alerts = [];
 
@@ -185,12 +192,12 @@ window.AppReports = (function () {
         const diffs = infBa.map(x => Math.abs(sc.baars_actual.inat.count3 - x.sc.baars_actual_allegado.inat.count3));
         const maxDiff = Math.max(...diffs);
         concordanceNote = maxDiff <= 2
-          ? `Los heteroinformes de allegados (${infBa.map(x => x.label).join(', ')}) muestran adecuada concordancia con el autorreporte del paciente.`
-          : `Se observa discrepancia entre la percepción del paciente y los heteroinformes de allegados (${infBa.map(x => x.label).join(', ')}), hallazgo a ponderar según el contexto de observación y grado de compensación.`;
+          ? `Los heteroinformes de allegados (${infBa.map(x => x.label).join(', ')}) muestran adecuada concordancia con el autorreporte ${pf.delPac}.`
+          : `Se observa discrepancia entre la percepción ${pf.delPac} y los heteroinformes de allegados (${infBa.map(x => x.label).join(', ')}), hallazgo a ponderar según el contexto de observación y grado de compensación.`;
       }
     }
 
-    return { sc, infScored, compatibles, subumbral, negativos, affectedDomains, alerts, concordanceNote };
+    return { sc, infScored, allInfScored, winDays, pf, compatibles, subumbral, negativos, affectedDomains, alerts, concordanceNote };
   }
   function scObjVal(v) { return v === null || v === undefined ? '—' : v; }
 
@@ -200,7 +207,7 @@ window.AppReports = (function () {
   function buildHcNarrative(ctx) {
     const S = window.AppScoring;
     const { submission, prevSubmission, informantSubmissions, interviews, cgis } = ctx;
-    const ins = extractClinicalInsights(ctx);
+    const ins = extractClinicalInsights(ctx), pf = ins.pf;
     const paras = [];
 
     // Párrafo 1: Encuadre metodológico (fechas, escalas, quién respondió)
@@ -209,14 +216,14 @@ window.AppReports = (function () {
     }) : [];
     let enc = '';
     if (submission) {
-      enc += `El ${S.formatDateAR(submission.fecha_envio)} se administró una evaluación psicométrica estructurada mediante escalas de autorreporte completadas por el/la paciente (${pacScaleNames.join(', ')}).`;
+      enc += `El ${S.formatDateAR(submission.fecha_envio)} se administró una evaluación psicométrica estructurada mediante escalas de autorreporte completadas ${pf.porPac} (${pacScaleNames.join(', ')}).`;
     } else {
       enc += 'Evaluación psicométrica integrada a partir de heteroinformes y entrevistas clínicas registradas en consultorio.';
     }
-    if (informantSubmissions && informantSubmissions.length) {
+    if (ins.allInfScored && ins.allInfScored.length) {
       const etapaTxt = { infancia: 'infancia', actual: 'actualidad', ambas: 'infancia y actualidad' };
-      const infParts = informantSubmissions.map((inf, idx) => `${inf.vinculo || 'Allegado ' + (idx + 1)} (${etapaTxt[inf.etapa_conocimiento] || 'ambas etapas'}, ${S.formatDateAR(inf.fecha_envio)})`);
-      enc += ` La evaluación fue complementada con heteroinformes de ${informantSubmissions.length} allegado(s): ${infParts.join('; ')}.`;
+      const infParts = ins.allInfScored.map(x => `${x.label} (${etapaTxt[x.inf.etapa_conocimiento] || 'ambas etapas'}, ${x.dateStr})`);
+      enc += ` La evaluación fue complementada con heteroinformes de ${ins.allInfScored.length} allegado(s): ${infParts.join('; ')}.`;
     }
     if (interviews && interviews.length) {
       const intNames = { diva5: 'DIVA-5', cssrs: 'C-SSRS', madrs: 'MADRS', ymrs: 'YMRS', bipolarity_index: 'Bipolarity Index', ybocs: 'Y-BOCS', fast: 'FAST' };
@@ -228,11 +235,11 @@ window.AppReports = (function () {
     // Párrafo 2: Síntesis e impresión orientativa (sin emitir diagnóstico definitivo)
     let syn = '';
     if (ins.compatibles.length) {
-      syn += `En el corte transversal evaluado, los resultados psicométricos evidencian sintomatología compatible con ${ins.compatibles.join('; ')}.`;
+      syn += `En el corte transversal evaluado, los resultados psicométricos ${pf.delPac} evidencian sintomatología compatible con ${ins.compatibles.join('; ')}.`;
     } else if (ins.subumbral.length) {
       syn += `En el corte transversal evaluado, no se superan umbrales clínicos mayores, registrándose únicamente ${ins.subumbral.join('; ')}.`;
     } else {
-      syn += 'En el corte transversal evaluado, los instrumentos administrados se ubican dentro de rangos negativos o sin hallazgos psicopatológicos clínicamente significativos.';
+      syn += `En el corte transversal evaluado, los instrumentos administrados ${pf.alPac} se ubican dentro de rangos negativos o sin hallazgos psicopatológicos clínicamente significativos.`;
     }
     if (ins.affectedDomains.length) {
       syn += ` Los dominios con mayor compromiso corresponden a: ${ins.affectedDomains.join('; ')}.`;
@@ -263,7 +270,7 @@ window.AppReports = (function () {
     const lines = [
       'INFORME PSICOMÉTRICO PARA HISTORIA CLÍNICA',
       '=========================================',
-      `Paciente: ${idLabel} | Edad: ${age !== null ? age + ' años' : 's/d'} | Fecha nac.: ${S.formatDateAR(patient.fecha_nacimiento || patient.anio_nacimiento)} | Baremo: ${patient.baremo_bdefs || patient.sexo || 'Combinado'}`,
+      `${ins.pf.Pac}: ${idLabel} | Edad: ${age !== null ? age + ' años' : 's/d'} | Fecha nac.: ${S.formatDateAR(patient.fecha_nacimiento || patient.anio_nacimiento)} | Baremo: ${patient.baremo_bdefs || patient.sexo || 'Combinado'}`,
       `Fecha de emisión: ${S.formatDateAR(new Date().toISOString())}`,
       ''
     ];
@@ -303,7 +310,7 @@ window.AppReports = (function () {
 
   function buildChartsForPrint(ctx, chosenIds, isCalmPatient) {
     const S = window.AppScoring, C = window.AppCharts;
-    const ins = extractClinicalInsights(ctx), sc = ins.sc, infScored = ins.infScored;
+    const ins = extractClinicalInsights(ctx), sc = ins.sc, infScored = ins.infScored, allInfScored = ins.allInfScored;
     const allow = id => !chosenIds || chosenIds.indexOf(id) !== -1;
     const boxes = [];
 
@@ -323,7 +330,7 @@ window.AppReports = (function () {
     }
 
     // BAARS-IV Infancia
-    const biInf = infScored.filter(x => x.sc.baars_infancia_allegado);
+    const biInf = allInfScored.filter(x => x.sc.baars_infancia_allegado);
     if (allow('baars_infancia') && (sc.baars_infancia || (!isCalmPatient && biInf.length))) {
       const series = [];
       if (sc.baars_infancia) series.push({ idx: 0, label: 'Paciente', values: [sc.baars_infancia.inat.count3, sc.baars_infancia.hi.count3], valLabels: [`${sc.baars_infancia.inat.count3}/9`, `${sc.baars_infancia.hi.count3}/9`] });
@@ -401,19 +408,21 @@ window.AppReports = (function () {
 
   function buildHcPrintHtml(ctx, opts) {
     const S = window.AppScoring, { patient, submission, interviews, cgis, displayName } = ctx;
-    const ins = extractClinicalInsights(ctx);
+    const ins = extractClinicalInsights({ ...ctx, pronounCode: opts.pronounCode || ctx.pronounCode });
     const age = S.calcExactAge(patient.fecha_nacimiento, patient.anio_nacimiento, submission ? submission.fecha_envio : '');
     const patLabel = opts.useRealName ? `${displayName} (${patient.paciente_id})` : patient.paciente_id;
 
+    const intOrd = ['diva5', 'cssrs', 'madrs', 'bipolarity_index', 'ymrs', 'fast', 'ybocs'];
+    const sortedEnts = (interviews || []).slice().sort((a, b) => (intOrd.indexOf(a.instrumento_id) === -1 ? 99 : intOrd.indexOf(a.instrumento_id)) - (intOrd.indexOf(b.instrumento_id) === -1 ? 99 : intOrd.indexOf(b.instrumento_id)));
     const tableRows = [];
+    sortedEnts.forEach(ev => {
+      const r = S.scoreInterview(ev.instrumento_id, ev.datos);
+      tableRows.push(`<tr><td><strong>${esc(ev.instrumento_id.toUpperCase())} (Consulta · ${S.formatDateAR(ev.fecha)})</strong></td><td>${r.total !== undefined ? `${r.total}/${r.max}` : (r.adulto_a !== undefined ? `Adulto A:${r.adulto_a}/9 H/I:${r.adulto_hi}/9` : esc(r.riesgo || 'Registrada'))}</td><td>${esc(r.diagnostico_label || r.label)}</td><td style="font-size:7.8pt;color:#475569;">Evaluación heteroadministrada (${esc(ev.estado)})</td></tr>`);
+    });
     SCALE_META.forEach(m => {
       if (!ins.sc[m.id]) return;
       const r = getScaleSummaryRow(m.id, ins.sc[m.id]);
       tableRows.push(`<tr><td><strong>${esc(r.name)}</strong><div style="font-size:7.8pt;color:#64748B;">${esc(r.group)}</div></td><td>${esc(r.scoreStr)}</td><td>${esc(r.levelLabel)}</td><td style="font-size:7.8pt;color:#475569;">${esc(r.cutoff)}</td></tr>`);
-    });
-    (interviews || []).forEach(ev => {
-      const r = S.scoreInterview(ev.instrumento_id, ev.datos);
-      tableRows.push(`<tr><td><strong>${esc(ev.instrumento_id.toUpperCase())} (Consulta · ${S.formatDateAR(ev.fecha)})</strong></td><td>${r.total !== undefined ? `${r.total}/${r.max}` : (r.adulto_a !== undefined ? `Adulto A:${r.adulto_a}/9 H/I:${r.adulto_hi}/9` : esc(r.riesgo || 'Registrada'))}</td><td>${esc(r.diagnostico_label || r.label)}</td><td style="font-size:7.8pt;color:#475569;">Evaluación heteroadministrada (${esc(ev.estado)})</td></tr>`);
     });
 
     const chartBoxes = opts.includeCharts ? buildChartsForPrint(ctx, null, false) : [];
@@ -424,7 +433,7 @@ window.AppReports = (function () {
         <p>${esc(window.APP_CONFIG.CLINICIAN_NAME)} · ${esc(window.APP_CONFIG.CLINICIAN_SUBTITLE)} · Emisión: ${S.formatDateAR(new Date().toISOString())}</p>
       </div>
       <div class="print-meta">
-        <div><strong>Paciente:</strong> ${esc(patLabel)} · <strong>Edad:</strong> ${age !== null ? age + ' años' : 's/d'} (${S.formatDateAR(patient.fecha_nacimiento || patient.anio_nacimiento)})</div>
+        <div><strong>${esc(ins.pf.Pac)}:</strong> ${esc(patLabel)} · <strong>Edad:</strong> ${age !== null ? age + ' años' : 's/d'} (${S.formatDateAR(patient.fecha_nacimiento || patient.anio_nacimiento)})</div>
         <div><strong>Baremo de referencia:</strong> ${esc(patient.baremo_bdefs || patient.sexo || 'Combinado')}</div>
       </div>
       ${ins.alerts.length ? `<div class="print-alert-box"><strong>ALERTAS CLÍNICAS Y DE SEGURIDAD:</strong><ul style="margin:4px 0 0;padding-left:18px;">${ins.alerts.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''}
@@ -491,7 +500,7 @@ window.AppReports = (function () {
     });
 
     const paras = [];
-    paras.push(`Este informe resume los cuestionarios completados el ${S.formatDateAR(submission ? submission.fecha_envio : new Date().toISOString())} como parte del proceso de evaluación y seguimiento clínico. Su objetivo es ordenar con claridad qué aspectos hoy te exigen mayor esfuerzo cotidiano y qué áreas funcionan como recursos o fortalezas.`);
+    paras.push(`Este informe resume los cuestionarios completados ${ins.pf.porPac} el ${S.formatDateAR(submission ? submission.fecha_envio : new Date().toISOString())} como parte del proceso de evaluación y seguimiento clínico. Su objetivo es ordenar con claridad qué aspectos hoy exigen mayor esfuerzo cotidiano y qué áreas funcionan como recursos o fortalezas.`);
 
     if (focusAreas.length) {
       paras.push(`Principales focos para trabajar en conjunto: en el período evaluado aparecieron dificultades más frecuentes en ${focusAreas.join(', ')}. Identificar estos puntos con precisión nos permite diseñar estrategias prácticas y objetivos concretos en consulta.`);
@@ -502,13 +511,14 @@ window.AppReports = (function () {
     if (preservedAreas.length) {
       paras.push(`Áreas preservadas: no se observaron dificultades llamativas en ${preservedAreas.join(', ')}, lo cual constituye una base favorable para el plan terapéutico.`);
     }
-    paras.push('Recordá que estos cuestionarios reflejan cómo te sentiste en un momento determinado: no constituyen por sí solos un diagnóstico definitivo, sino un mapa de trabajo que siempre interpretamos en diálogo dentro de la consulta.');
+    paras.push(`Estos cuestionarios reflejan la experiencia ${ins.pf.delPac} en un período determinado: no constituyen por sí solos un diagnóstico definitivo, sino un mapa de trabajo que siempre interpretamos en diálogo dentro de la consulta.`);
     return paras.join('\n\n');
   }
 
   function buildPatientPrintHtml(ctx, opts) {
     const S = window.AppScoring, { patient, submission, displayName } = ctx;
     const sc = submission ? S.scoreSubmission(submission) : {};
+    const ins = { pf: S.getPronounForms(opts.pronounCode || ctx.pronounCode || S.inferPronouns(patient)) };
     const age = S.calcExactAge(patient.fecha_nacimiento, patient.anio_nacimiento, submission ? submission.fecha_envio : '');
     const patLabel = opts.useRealName ? `${displayName} (${patient.paciente_id})` : patient.paciente_id;
     const chartBoxes = opts.includeCharts ? buildChartsForPrint(ctx, opts.scales, true) : [];
@@ -534,7 +544,7 @@ window.AppReports = (function () {
         <p>${esc(window.APP_CONFIG.CLINICIAN_NAME)} · ${esc(window.APP_CONFIG.CLINICIAN_SUBTITLE)}</p>
       </div>
       <div class="print-meta">
-        <div><strong>Paciente:</strong> ${esc(patLabel)}${age !== null ? ` · ${age} años` : ''}</div>
+        <div><strong>${esc(ins.pf.Pac)}:</strong> ${esc(patLabel)}${age !== null ? ` · ${age} años` : ''}</div>
         <div><strong>Fecha de evaluación:</strong> ${S.formatDateAR(submission ? submission.fecha_envio : new Date().toISOString())}</div>
       </div>
 
@@ -585,114 +595,103 @@ window.AppReports = (function () {
   // MODAL UNIFICADO DE EXPORTACIÓN
   // ===========================================================================
   function openExportModal(ctx, showToast) {
+    const S = window.AppScoring;
     const { patient, submission, displayName, vaultUnlocked } = ctx;
-    const sc = submission ? window.AppScoring.scoreSubmission(submission) : {};
+    const sc = submission ? S.scoreSubmission(submission) : {};
     const hasRealName = vaultUnlocked && displayName !== patient.paciente_id;
-    let mode = submission ? 'hc' : 'hc';
-
+    let mode = 'hc';
+    let pronounCode = ctx.pronounCode || S.inferPronouns(patient);
     const availScales = SCALE_META.filter(m => !!sc[m.id]);
     let chosenPacScales = availScales.filter(m => !m.sensitive).map(m => m.id);
     if (!chosenPacScales.length) chosenPacScales = availScales.map(m => m.id);
-
-    let hcNarrativeCache = buildHcNarrative(ctx);
-    let pacNarrativeCache = submission ? buildPatientNarrative(ctx, chosenPacScales) : '';
+    const curCtx = () => ({ ...ctx, pronounCode });
+    let hcNarrativeCache = buildHcNarrative(curCtx());
+    let pacNarrativeCache = submission ? buildPatientNarrative(curCtx(), chosenPacScales) : '';
     let pacIncludeCharts = true, pacIncludeAnnex = true, hcIncludeCharts = true;
-
     const modal = document.createElement('div'); modal.className = 'modal-backdrop';
 
     function render() {
-      modal.innerHTML = `
-        <div class="modal-card" style="max-width:720px;">
-          <div class="card-header" style="margin-bottom:10px;">
-            <div><h3 class="card-title">Exportar informe</h3><p class="card-desc">Podés editar el texto antes de generar el PDF o copiarlo.</p></div>
-            <button type="button" class="btn btn-sm btn-ghost" id="exp-x">✕</button>
+      const pronounSelectHtml = `<div class="field"><label>Pronombres en el informe</label><select id="exp-pronoun" class="select"><option value="M" ${pronounCode === 'M' ? 'selected' : ''}>Masculino (el paciente)</option><option value="F" ${pronounCode === 'F' ? 'selected' : ''}>Femenino (la paciente)</option><option value="X" ${pronounCode === 'X' ? 'selected' : ''}>Neutro (le paciente)</option></select></div>`;
+      modal.innerHTML = `<div class="modal-card" style="max-width:740px;">
+        <div class="card-header" style="margin-bottom:10px;">
+          <div><h3 class="card-title">Exportar — ${esc(displayName)}</h3><p class="card-desc">Podés ajustar los pronombres, editar el texto antes de imprimir o descargar los datos crudos de este paciente.</p></div>
+          <button type="button" class="btn btn-sm btn-ghost" id="exp-x">✕</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
+          <button type="button" class="btn btn-sm ${mode === 'hc' ? 'btn-primary' : ''}" id="exp-mode-hc" style="flex:1;min-width:130px;">Historia Clínica</button>
+          <button type="button" class="btn btn-sm ${mode === 'paciente' ? 'btn-primary' : ''}" id="exp-mode-pac" style="flex:1;min-width:130px;" ${!submission ? 'disabled' : ''}>Para el paciente</button>
+          <button type="button" class="btn btn-sm ${mode === 'raw' ? 'btn-primary' : ''}" id="exp-mode-raw" style="flex:1;min-width:130px;">Datos crudos</button>
+        </div>
+        ${mode === 'hc' ? `
+          <div class="form-grid"><div class="field"><label>Identificación</label><select id="exp-hc-id" class="select">${hasRealName ? `<option value="name">Nombre real (${esc(displayName)}) y código</option>` : ''}<option value="code">Solo código (${esc(patient.paciente_id)})</option></select></div>${pronounSelectHtml}</div>
+          <div style="margin-bottom:10px;"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.86rem;font-weight:600;"><input type="checkbox" id="exp-hc-charts" ${hcIncludeCharts ? 'checked' : ''}> Incluir gráficos con puntos de corte en el PDF</label></div>
+          <div class="field"><label>Encuadre metodológico e interpretación clínica (editable)</label><textarea id="exp-hc-narrative" class="textarea" rows="8">${esc(hcNarrativeCache)}</textarea></div>
+          <div class="field"><label>Observaciones clínicas adicionales (opcional)</label><textarea id="exp-hc-notes" class="textarea" rows="2" placeholder="Diagnóstico diferencial, plan terapéutico o indicaciones..."></textarea></div>
+          <div class="modal-actions"><button type="button" class="btn" id="exp-cancel">Cancelar</button><button type="button" class="btn btn-accent" id="exp-copy-hc">Copiar texto para HC</button><button type="button" class="btn btn-primary" id="exp-print-hc">Generar PDF Historia Clínica</button></div>
+        ` : mode === 'paciente' ? `
+          <div class="form-grid"><div class="field"><label>Identificación</label><select id="exp-pac-id" class="select">${hasRealName ? `<option value="name">Nombre real (${esc(displayName)}) y código</option>` : ''}<option value="code">Solo código (${esc(patient.paciente_id)})</option></select></div>${pronounSelectHtml}</div>
+          <div class="field"><label>Escalas incluidas en la devolución <span class="small muted">(los tamizajes sensibles vienen destildados por defecto)</span></label>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:5px;max-height:150px;overflow:auto;padding:6px;border:1px solid var(--border);border-radius:8px;background:var(--surface-alt);">${availScales.map(m => `<label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;cursor:pointer;"><input type="checkbox" name="exp-pac-sc" value="${esc(m.id)}" ${chosenPacScales.indexOf(m.id) !== -1 ? 'checked' : ''}><span>${esc(m.name)}</span></label>`).join('')}</div>
           </div>
-          <div style="display:flex;gap:8px;margin-bottom:14px;">
-            <button type="button" class="btn ${mode === 'hc' ? 'btn-primary' : ''}" id="exp-mode-hc" style="flex:1;">Historia Clínica (PDF / Texto)</button>
-            <button type="button" class="btn ${mode === 'paciente' ? 'btn-primary' : ''}" id="exp-mode-pac" style="flex:1;" ${!submission ? 'disabled' : ''}>Para el paciente (PDF)</button>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;">
+            <label style="display:flex;align-items:center;gap:6px;font-size:0.84rem;font-weight:600;cursor:pointer;"><input type="checkbox" id="exp-pac-charts" ${pacIncludeCharts ? 'checked' : ''}> Incluir gráficos de perfil</label>
+            <label style="display:flex;align-items:center;gap:6px;font-size:0.84rem;font-weight:600;cursor:pointer;"><input type="checkbox" id="exp-pac-annex" ${pacIncludeAnnex ? 'checked' : ''}> Incluir anexo técnico de puntajes para interconsulta</label>
           </div>
-
-          ${mode === 'hc' ? `
-            <div class="form-grid">
-              <div class="field"><label>Identificación</label><select id="exp-hc-id" class="select">${hasRealName ? `<option value="name">Nombre real (${esc(displayName)}) y código</option>` : ''}<option value="code">Solo código (${esc(patient.paciente_id)})</option></select></div>
-              <div class="field" style="display:flex;align-items:flex-end;padding-bottom:6px;">
-                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.86rem;font-weight:600;"><input type="checkbox" id="exp-hc-charts" ${hcIncludeCharts ? 'checked' : ''}> Incluir gráficos con puntos de corte en el PDF</label>
-              </div>
-            </div>
-            <div class="field">
-              <label>Encuadre metodológico e interpretación clínica (editable)</label>
-              <textarea id="exp-hc-narrative" class="textarea" rows="8">${esc(hcNarrativeCache)}</textarea>
-            </div>
-            <div class="field"><label>Observaciones clínicas adicionales (opcional)</label><textarea id="exp-hc-notes" class="textarea" rows="2" placeholder="Diagnóstico diferencial, plan terapéutico o indicaciones..."></textarea></div>
-            <div class="modal-actions">
-              <button type="button" class="btn" id="exp-cancel">Cancelar</button>
-              <button type="button" class="btn btn-accent" id="exp-copy-hc">Copiar texto para HC</button>
-              <button type="button" class="btn btn-primary" id="exp-print-hc">Generar PDF Historia Clínica</button>
-            </div>
-          ` : `
-            <div class="field"><label>Identificación</label><select id="exp-pac-id" class="select">${hasRealName ? `<option value="name">Nombre real (${esc(displayName)}) y código</option>` : ''}<option value="code">Solo código (${esc(patient.paciente_id)})</option></select></div>
-            <div class="field">
-              <label>Escalas incluidas en la devolución <span class="small muted">(los tamizajes sensibles vienen destildados por defecto)</span></label>
-              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:5px;max-height:150px;overflow:auto;padding:6px;border:1px solid var(--border);border-radius:8px;background:var(--surface-alt);">
-                ${availScales.map(m => `<label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;cursor:pointer;"><input type="checkbox" name="exp-pac-sc" value="${esc(m.id)}" ${chosenPacScales.indexOf(m.id) !== -1 ? 'checked' : ''}><span>${esc(m.name)}</span></label>`).join('')}
-              </div>
-            </div>
-            <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;">
-              <label style="display:flex;align-items:center;gap:6px;font-size:0.84rem;font-weight:600;cursor:pointer;"><input type="checkbox" id="exp-pac-charts" ${pacIncludeCharts ? 'checked' : ''}> Incluir gráficos de perfil</label>
-              <label style="display:flex;align-items:center;gap:6px;font-size:0.84rem;font-weight:600;cursor:pointer;"><input type="checkbox" id="exp-pac-annex" ${pacIncludeAnnex ? 'checked' : ''}> Incluir anexo técnico de puntajes para interconsulta</label>
-            </div>
-            <div class="field">
-              <label>Texto de devolución para el paciente (editable)</label>
-              <textarea id="exp-pac-narrative" class="textarea" rows="7">${esc(pacNarrativeCache)}</textarea>
-            </div>
-            <div class="field"><label>Observaciones y acuerdos de trabajo (opcional)</label><textarea id="exp-pac-notes" class="textarea" rows="2" placeholder="Objetivos terapéuticos, próximo control o sugerencias prácticas..."></textarea></div>
-            <div class="modal-actions">
-              <button type="button" class="btn" id="exp-cancel">Cancelar</button>
-              <button type="button" class="btn btn-primary" id="exp-print-pac">Generar PDF para Paciente</button>
-            </div>
-          `}
-        </div>`;
+          <div class="field"><label>Texto de devolución para el paciente (editable)</label><textarea id="exp-pac-narrative" class="textarea" rows="7">${esc(pacNarrativeCache)}</textarea></div>
+          <div class="field"><label>Observaciones y acuerdos de trabajo (opcional)</label><textarea id="exp-pac-notes" class="textarea" rows="2" placeholder="Objetivos terapéuticos, próximo control o sugerencias prácticas..."></textarea></div>
+          <div class="modal-actions"><button type="button" class="btn" id="exp-cancel">Cancelar</button><button type="button" class="btn btn-primary" id="exp-print-pac">Generar PDF para Paciente</button></div>
+        ` : `
+          <div class="card-subtle" style="margin-bottom:12px;"><p class="small" style="margin:0;">Descargá toda la información registrada únicamente para <strong>${esc(patient.paciente_id)}</strong> (todas sus tomas, allegados, entrevistas y CGI, anonimizada sin nombres reales descifrados).</p></div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <button type="button" class="btn btn-primary" id="exp-raw-json">Descargar respaldo completo de este paciente (.JSON)</button>
+            <button type="button" class="btn" id="exp-raw-csv">Descargar CSV Resumen de puntajes</button>
+            <button type="button" class="btn" id="exp-raw-items-csv">Descargar CSV Detalle ítem por ítem y comentarios</button>
+          </div>
+          <div class="modal-actions"><button type="button" class="btn" id="exp-cancel">Cerrar</button></div>
+        `}
+      </div>`;
 
       modal.querySelector('#exp-x').addEventListener('click', () => modal.remove());
       modal.querySelector('#exp-cancel').addEventListener('click', () => modal.remove());
       modal.querySelector('#exp-mode-hc').addEventListener('click', () => { mode = 'hc'; render(); });
       modal.querySelector('#exp-mode-pac').addEventListener('click', () => { if (submission) { mode = 'paciente'; render(); } });
-
+      modal.querySelector('#exp-mode-raw').addEventListener('click', () => { mode = 'raw'; render(); });
+      const prSel = modal.querySelector('#exp-pronoun');
+      if (prSel) prSel.addEventListener('change', () => { pronounCode = prSel.value; hcNarrativeCache = buildHcNarrative(curCtx()); if (submission) pacNarrativeCache = buildPatientNarrative(curCtx(), chosenPacScales); render(); });
       if (mode === 'hc') {
         const chChk = modal.querySelector('#exp-hc-charts'), narBox = modal.querySelector('#exp-hc-narrative');
         chChk.addEventListener('change', () => { hcIncludeCharts = chChk.checked; });
         narBox.addEventListener('input', () => { hcNarrativeCache = narBox.value; });
         modal.querySelector('#exp-copy-hc').addEventListener('click', () => {
           const useReal = modal.querySelector('#exp-hc-id').value === 'name';
-          const txt = buildHcPlainText({ ...ctx, useRealName: useReal }, narBox.value.trim(), modal.querySelector('#exp-hc-notes').value.trim());
-          navigator.clipboard.writeText(txt).then(() => showToast('Resumen técnico copiado para Historia Clínica.'));
+          window.AppAPI.copyText(buildHcPlainText({ ...curCtx(), useRealName: useReal }, narBox.value.trim(), modal.querySelector('#exp-hc-notes').value.trim())).then(() => showToast('Resumen técnico copiado para Historia Clínica.'));
         });
         modal.querySelector('#exp-print-hc').addEventListener('click', () => {
           const useReal = modal.querySelector('#exp-hc-id').value === 'name';
-          document.getElementById('print-report').innerHTML = buildHcPrintHtml(ctx, { useRealName: useReal, includeCharts: chChk.checked, narrative: narBox.value.trim(), notes: modal.querySelector('#exp-hc-notes').value.trim() });
+          document.getElementById('print-report').innerHTML = buildHcPrintHtml(curCtx(), { useRealName: useReal, pronounCode, includeCharts: chChk.checked, narrative: narBox.value.trim(), notes: modal.querySelector('#exp-hc-notes').value.trim() });
           modal.remove(); setTimeout(() => window.print(), 140);
         });
-      } else {
+      } else if (mode === 'paciente') {
         const narBox = modal.querySelector('#exp-pac-narrative');
         narBox.addEventListener('input', () => { pacNarrativeCache = narBox.value; });
         modal.querySelector('#exp-pac-charts').addEventListener('change', e => { pacIncludeCharts = e.target.checked; });
         modal.querySelector('#exp-pac-annex').addEventListener('change', e => { pacIncludeAnnex = e.target.checked; });
         modal.querySelectorAll('input[name="exp-pac-sc"]').forEach(cb => cb.addEventListener('change', () => {
           chosenPacScales = Array.from(modal.querySelectorAll('input[name="exp-pac-sc"]:checked')).map(el => el.value);
-          pacNarrativeCache = buildPatientNarrative(ctx, chosenPacScales);
-          narBox.value = pacNarrativeCache;
+          pacNarrativeCache = buildPatientNarrative(curCtx(), chosenPacScales); narBox.value = pacNarrativeCache;
         }));
         modal.querySelector('#exp-print-pac').addEventListener('click', () => {
           const useReal = modal.querySelector('#exp-pac-id').value === 'name';
-          document.getElementById('print-report').innerHTML = buildPatientPrintHtml(ctx, {
-            scales: chosenPacScales, useRealName: useReal, includeCharts: pacIncludeCharts, includeAnnex: pacIncludeAnnex,
-            narrative: narBox.value.trim(), notes: modal.querySelector('#exp-pac-notes').value.trim()
-          });
+          document.getElementById('print-report').innerHTML = buildPatientPrintHtml(curCtx(), { scales: chosenPacScales, useRealName: useReal, pronounCode, includeCharts: pacIncludeCharts, includeAnnex: pacIncludeAnnex, narrative: narBox.value.trim(), notes: modal.querySelector('#exp-pac-notes').value.trim() });
           modal.remove(); setTimeout(() => window.print(), 140);
         });
+      } else {
+        const stWrap = { data: ctx.fullData || { pacientes: [patient], asignaciones: [], respuestas: [submission, ...(ctx.informantSubmissions || [])].filter(Boolean), evaluaciones_clinicas: ctx.cgis || [], entrevistas_clinicas: ctx.interviews || [] } };
+        modal.querySelector('#exp-raw-json').addEventListener('click', () => { window.SettingsUI.exportJsonForIds(stWrap, [patient.paciente_id]); showToast('Respaldo JSON del paciente descargado.'); });
+        modal.querySelector('#exp-raw-csv').addEventListener('click', () => { window.SettingsUI.exportSummaryCsvForIds(stWrap, [patient.paciente_id]); showToast('CSV resumen descargado.'); });
+        modal.querySelector('#exp-raw-items-csv').addEventListener('click', () => { window.SettingsUI.exportItemsCsvForIds(stWrap, [patient.paciente_id]); showToast('CSV ítem por ítem descargado.'); });
       }
     }
-
     document.body.appendChild(modal);
     modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
     render();

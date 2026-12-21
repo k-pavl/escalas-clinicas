@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Panel Profesional Núcleo (v1.4.0)
+ * Escalas Clínicas — Panel Profesional Núcleo (v1.5.0)
  * - Módulo liviano: delega Resultados a results-ui.js y Respuestas a responses-ui.js.
  * - Escalas asignadas con estados claros (Sin empezar · En proceso · Finalizada),
  *   filtros rápidos y desglose de avance por cada escala incluida.
@@ -32,6 +32,7 @@ window.ClinicianUI = (function () {
     activeTab: 'resumen',
     asigFilter: 'todas',
     selectedPacSubToken: '',
+    includeAllDates: false,
     longMetric: 'baars_act_inat',
     searchQuery: '',
     vaultUnlocked: false,
@@ -121,6 +122,7 @@ window.ClinicianUI = (function () {
     try {
       const res = await window.AppAPI.clinicianBootstrap();
       state.data = res; state.authenticated = true;
+      if (!state._exportSelectedIds && res.pacientes) state._exportSelectedIds = res.pacientes.map(p => p.paciente_id);
       if (!state.selectedPatientId && res.pacientes && res.pacientes.length) state.selectedPatientId = res.pacientes[0].paciente_id;
       renderApp();
     } catch (err) {
@@ -150,8 +152,9 @@ window.ClinicianUI = (function () {
             <button type="button" class="top-nav-btn ${state.activeNav === 'config' ? 'active' : ''}" data-nav="config">Configuración</button>
           </nav>
           <div class="topbar-actions">
-            <button type="button" class="btn btn-sm" id="btn-refresh">Actualizar</button>
-            ${!isDemo ? '<button type="button" class="btn btn-sm btn-ghost" id="btn-logout">Salir</button>' : ''}
+            <button type="button" class="btn btn-icon-topbar" id="btn-refresh" title="Actualizar datos" aria-label="Actualizar datos">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </button>
           </div>
         </div>
       </header>`;
@@ -189,7 +192,14 @@ window.ClinicianUI = (function () {
 
     if (state.activeNav === 'pacientes') bindWorkspaceEvents();
     if (state.activeNav === 'escalas')   window.ManualUI.bindEvents();
-    if (state.activeNav === 'config')    window.SettingsUI.bindEvents(state, { showToast, rerender: renderApp });
+    if (state.activeNav === 'config')    window.SettingsUI.bindEvents(state, { showToast, rerender: renderApp, reloadAll: loadBootstrap, onLogout: doLogout });
+  }
+
+  function doLogout() {
+    window.AppAPI.clearAllAuth();
+    state.vaultUnlocked = false; state.vaultNames = {}; state.vaultPassphrase = '';
+    try { if (window.google && window.google.accounts && window.google.accounts.id) window.google.accounts.id.disableAutoSelect(); } catch (e) {}
+    renderAuthScreen('Sesión cerrada en este dispositivo.');
   }
 
   function bindGlobalEvents() {
@@ -202,13 +212,7 @@ window.ClinicianUI = (function () {
     }));
     const refBtn = document.getElementById('btn-refresh');
     if (refBtn) refBtn.addEventListener('click', () => loadBootstrap());
-    const outBtn = document.getElementById('btn-logout');
-    if (outBtn) outBtn.addEventListener('click', () => {
-      window.AppAPI.clearAllAuth();
-      state.vaultUnlocked = false; state.vaultNames = {}; state.vaultPassphrase = '';
-      try { if (window.google && window.google.accounts && window.google.accounts.id) window.google.accounts.id.disableAutoSelect(); } catch (e) {}
-      renderAuthScreen('Sesión cerrada en este dispositivo.');
-    });
+
     document.querySelectorAll('[data-help-key]').forEach(btn => btn.addEventListener('click', e => {
       e.stopPropagation(); e.preventDefault();
       window.ManualUI.showHelpModal(btn.getAttribute('data-help-key'));
@@ -220,7 +224,11 @@ window.ClinicianUI = (function () {
   // ===========================================================================
   function renderPatientsWorkspace() {
     const q = state.searchQuery.trim().toLowerCase();
-    const pacientes = (state.data.pacientes || []).filter(p => {
+    const hideTests = !!window.AppAPI.getPrefs().hideTestCases;
+    const allPacs = state.data.pacientes || [];
+    const hasTests = allPacs.some(p => String(p.paciente_id).indexOf('TEST-') === 0);
+    const pacientes = allPacs.filter(p => {
+      if (hideTests && String(p.paciente_id).indexOf('TEST-') === 0) return false;
       if (!q) return true;
       const dn = displayPatientName(p.paciente_id).toLowerCase();
       return dn.indexOf(q) !== -1 || String(p.paciente_id).toLowerCase().indexOf(q) !== -1 || String(p.notas_clinicas || '').toLowerCase().indexOf(q) !== -1;
@@ -232,10 +240,10 @@ window.ClinicianUI = (function () {
         <div class="clinician-layout">
           <aside class="card sidebar-card">
             <div class="card-header" style="margin-bottom:8px;">
-              <h2 class="card-title">Pacientes (${(state.data.pacientes || []).length})</h2>
+              <h2 class="card-title">Pacientes (${pacientes.length})</h2>
               <button type="button" class="btn btn-sm btn-primary" id="btn-new-patient">+ Nuevo</button>
             </div>
-            <input type="search" id="inp-search-patient" class="input" placeholder="Buscar por nombre o código..." value="${esc(state.searchQuery)}">
+            <input type="search" id="inp-search-patient" class="input" placeholder="Buscar por nombre o código..." value="${esc(state.searchQuery)}">${hasTests ? `<label class="hide-tests-toggle"><input type="checkbox" id="chk-hide-tests" ${hideTests ? 'checked' : ''}><span>Ocultar casos de prueba (TEST-*)</span></label>` : ''}
             <div class="patient-list">
               ${pacientes.length === 0 ? '<p class="small muted" style="padding:10px 4px;">No hay pacientes registrados.</p>' : pacientes.map(p => {
                 const pid = p.paciente_id, dn = displayPatientName(pid);
@@ -329,7 +337,7 @@ window.ClinicianUI = (function () {
       { k: 'baars_act_inat', l: 'BAARS Actual — Inatención (≥3)', max: 9, unit: '/9', cut: { value: 5, label: 'Corte (5)' } },
       { k: 'baars_act_hi',   l: 'BAARS Actual — H/I (≥3)', max: 9, unit: '/9', cut: { value: 5, label: 'Corte (5)' } },
       { k: 'baars_act_sct',  l: 'BAARS Actual — SCT (≥3)', max: 9, unit: '/9', cut: { value: 5, label: 'Ref. (5)' } },
-      { k: 'asrs_parta',     l: 'ASRS v1.1 — Parte A (zona somb.)', max: 6, unit: '/6', cut: { value: 4, label: 'Corte (4)' } },
+      { k: 'asrs_parta',     l: 'ASRS v1.1 — Parte A (ítems pos.)', max: 6, unit: '/6', cut: { value: 4, label: 'Corte (4)' } },
       { k: 'bdefs_total',    l: 'BDEFS-LF — Puntaje Total', max: 356, unit: '', cut: { value: 222, label: 'Ref. (222)' } },
       { k: 'bfis_mean',      l: 'BFIS-LF — Deterioro medio', max: 9, unit: '', cut: { value: 5, label: 'Mod. (5)' } },
       { k: 'aci_core10',     l: 'ACI — Núcleo CDS (10 ítems)', max: 30, unit: '/30', cut: { value: 15, label: 'Mod. (15)' } },
@@ -360,7 +368,7 @@ window.ClinicianUI = (function () {
       <div class="card">
         <div class="card-header">
           <div><h3 class="card-title">Evolución longitudinal</h3><p class="card-desc">Seguimiento cronológico con línea de corte.</p></div>
-          <select id="sel-long-metric" class="select" style="width:auto;min-width:250px;">${metrics.map(m => `<option value="${m.k}" ${m.k === curM.k ? 'selected' : ''}>${esc(m.l)}</option>`).join('')}</select>
+          <select id="sel-long-metric" class="select toolbar-select">${metrics.map(m => `<option value="${m.k}" ${m.k === curM.k ? 'selected' : ''}>${esc(m.l)}</option>`).join('')}</select>
         </div>
         ${C.svgLineChart(pts, curM.max, curM.unit, curM.cut)}
       </div>
@@ -607,6 +615,7 @@ window.ClinicianUI = (function () {
     const realName = existing && state.vaultUnlocked ? (state.vaultNames[pid] || '') : '';
     const initDob = existing && existing.fecha_nacimiento ? String(existing.fecha_nacimiento).slice(0, 10) : '';
     const initBaremo = existing ? (existing.baremo_bdefs || existing.sexo || '') : '';
+    const initPron = existing ? window.AppScoring.inferPronouns(existing) : 'X';
 
     const modal = document.createElement('div'); modal.className = 'modal-backdrop';
     modal.innerHTML = `
@@ -623,7 +632,7 @@ window.ClinicianUI = (function () {
           <div class="small muted" id="mp-dob-age"></div>
           <div class="dob-popover hidden"></div>
         </div>
-        <div class="field"><label>Identidad de género / Pronombres (opcional)</label><input type="text" id="mp-identidad" class="input" value="${esc(existing ? (existing.identidad_genero || '') : '')}" placeholder="Ej.: Mujer, Varón, No binarie..."></div>
+        <div class="form-grid"><div class="field"><label>Pronombres para informes *</label><select id="mp-pronombres" class="select"><option value="M" ${initPron === 'M' ? 'selected' : ''}>Masculino (el paciente)</option><option value="F" ${initPron === 'F' ? 'selected' : ''}>Femenino (la paciente)</option><option value="X" ${initPron === 'X' ? 'selected' : ''}>Neutro (le paciente)</option></select></div><div class="field"><label>Identidad de género (opcional)</label><input type="text" id="mp-identidad" class="input" value="${esc(existing ? (existing.identidad_genero || '') : '')}" placeholder="Ej.: Mujer, Varón, No binarie..."></div></div>
         ${state.vaultUnlocked ? `<div class="field"><label>Nombre y apellido real (cifrado)</label><input type="text" id="mp-realname" class="input" value="${esc(realName)}"></div>` : `<p class="small muted" style="margin-bottom:10px;">Para asociar un nombre real cifrado, activá <strong>Nombres visibles</strong> en <em>Configuración</em>.</p>`}
         <div class="field"><label>Notas clínicas de cabecera (sin datos identificatorios)</label><textarea id="mp-notes" class="textarea" rows="2">${esc(existing ? (existing.notas_clinicas || '') : '')}</textarea></div>
         <p id="mp-err" class="small" style="color:var(--alert-text);"></p>
@@ -640,7 +649,7 @@ window.ClinicianUI = (function () {
       if (!baremo) { errEl.textContent = 'Seleccioná el baremo de referencia.'; return; }
       ev.target.disabled = true;
       try {
-        await window.AppAPI.clinicianUpsertPatient({ paciente_id: code, fecha_nacimiento: dobIso, anio_nacimiento: Number(dobIso.slice(0, 4)), sexo: baremo, baremo_bdefs: baremo, identidad_genero: modal.querySelector('#mp-identidad').value.trim(), notas_clinicas: modal.querySelector('#mp-notes').value.trim(), activo: true });
+        await window.AppAPI.clinicianUpsertPatient({ paciente_id: code, fecha_nacimiento: dobIso, anio_nacimiento: Number(dobIso.slice(0, 4)), sexo: baremo, baremo_bdefs: baremo, pronombres: modal.querySelector('#mp-pronombres').value, identidad_genero: modal.querySelector('#mp-identidad').value.trim(), notas_clinicas: modal.querySelector('#mp-notes').value.trim(), activo: true });
         if (state.vaultUnlocked) {
           const rn = modal.querySelector('#mp-realname').value.trim();
           if (rn) state.vaultNames[code] = rn; else delete state.vaultNames[code];
@@ -667,7 +676,7 @@ window.ClinicianUI = (function () {
     const close = () => modal.remove();
     modal.querySelector('#inv-x').addEventListener('click', close);
     modal.querySelector('#inv-close').addEventListener('click', close);
-    modal.querySelector('#inv-copy').addEventListener('click', () => { navigator.clipboard.writeText(modal.querySelector('#inv-msg-box').value).then(() => { showToast('Invitación copiada.'); close(); }); });
+    modal.querySelector('#inv-copy').addEventListener('click', () => { window.AppAPI.copyText(modal.querySelector('#inv-msg-box').value).then(() => { showToast('Invitación copiada.'); close(); }); });
   }
 
   function openAssignModal(p) {
@@ -769,6 +778,7 @@ window.ClinicianUI = (function () {
     document.querySelectorAll('[data-select-patient]').forEach(btn => btn.addEventListener('click', () => {
       state.selectedPatientId = btn.getAttribute('data-select-patient');
       state.selectedPacSubToken = '';
+      state.includeAllDates = false;
       state.asigFilter = 'todas';
       state.mobileDetailOpen = true;
       renderApp();
@@ -793,6 +803,8 @@ window.ClinicianUI = (function () {
     const selSubView = document.getElementById('sel-sub-view'); if (selSubView) selSubView.addEventListener('change', e => { state.selectedPacSubToken = e.target.value; renderApp(); });
     const selSubResp = document.getElementById('sel-sub-resp'); if (selSubResp) selSubResp.addEventListener('change', e => { state.selectedPacSubToken = e.target.value; renderApp(); });
     const selLong = document.getElementById('sel-long-metric'); if (selLong) selLong.addEventListener('change', e => { state.longMetric = e.target.value; renderApp(); });
+    const chkHide = document.getElementById('chk-hide-tests'); if (chkHide) chkHide.addEventListener('change', e => { window.AppAPI.savePrefs({ hideTestCases: e.target.checked }); renderApp(); });
+    const chkIncAll = document.getElementById('chk-include-all-dates'); if (chkIncAll) chkIncAll.addEventListener('change', e => { state.includeAllDates = e.target.checked; renderApp(); });
 
     const btnExport = document.getElementById('btn-export-report');
     if (btnExport) btnExport.addEventListener('click', () => {
@@ -803,7 +815,7 @@ window.ClinicianUI = (function () {
       const prevSub = idxCur >= 0 && pacSubs[idxCur + 1] ? pacSubs[idxCur + 1] : null;
       const cgis = (state.data.evaluaciones_clinicas || []).filter(e => e.paciente_id === p.paciente_id).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
       const ents = (state.data.entrevistas_clinicas || []).filter(e => e.paciente_id === p.paciente_id).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
-      window.AppReports.openExportModal({ patient: p, submission: sel, prevSubmission: prevSub, informantSubmissions: infSubs, cgis, interviews: ents, displayName: displayPatientName(p.paciente_id), vaultUnlocked: state.vaultUnlocked }, showToast);
+      window.AppReports.openExportModal({ patient: p, submission: sel, prevSubmission: prevSub, informantSubmissions: infSubs, cgis, interviews: ents, displayName: displayPatientName(p.paciente_id), vaultUnlocked: state.vaultUnlocked, fullData: state.data, windowDays: window.AppAPI.getPrefs().windowDays, includeAllDates: state.includeAllDates }, showToast);
     });
 
     document.querySelectorAll('[data-open-interview]').forEach(btn => btn.addEventListener('click', () => {
@@ -827,7 +839,7 @@ window.ClinicianUI = (function () {
     document.querySelectorAll('[data-del-cgi]').forEach(btn => btn.addEventListener('click', async () => { await window.AppAPI.clinicianDeleteCgi(btn.getAttribute('data-del-cgi')); await loadBootstrap(); showToast('CGI eliminado.'); }));
 
     document.querySelectorAll('[data-copy-inv]').forEach(btn => btn.addEventListener('click', () => {
-      navigator.clipboard.writeText(window.AppAPI.formatInvitation(btn.getAttribute('data-inv-rol'), btn.getAttribute('data-copy-inv'))).then(() => showToast('Invitación copiada.'));
+      window.AppAPI.copyText(window.AppAPI.formatInvitation(btn.getAttribute('data-inv-rol'), btn.getAttribute('data-copy-inv'))).then(() => showToast('Invitación copiada.'));
     }));
     document.querySelectorAll('[data-view-sub]').forEach(btn => btn.addEventListener('click', () => { state.selectedPacSubToken = btn.getAttribute('data-view-sub'); state.activeTab = 'resumen'; renderApp(); }));
     document.querySelectorAll('[data-reopen-asig]').forEach(btn => btn.addEventListener('click', async () => { if (!confirm('¿Reabrir esta asignación?')) return; await window.AppAPI.clinicianReopenAssignment(btn.getAttribute('data-reopen-asig')); await loadBootstrap(); showToast('Asignación reabierta.'); }));

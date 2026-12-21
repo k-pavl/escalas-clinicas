@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.4.0)
+ * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.5.0)
  */
 window.AppAPI = (function () {
   'use strict';
@@ -17,11 +17,43 @@ window.AppAPI = (function () {
   })();
   let dbPromise = null;
 
+  const DEFAULT_CRISIS_MSG = [
+    'Si estás atravesando un momento de mucho malestar o tenés pensamientos de hacerte daño, comunicate con una persona de confianza o acudí a la guardia médica más cercana.',
+    '• CABA y GBA: Línea 135 (gratuita, las 24 h)',
+    '• Todo el país (Argentina): 0800-345-1435',
+    '• Emergencias médicas: 107 / 911'
+  ].join('\n');
+
   const DEFAULT_PREFS = {
     theme: 'light',
+    windowDays: 30,
+    hideTestCases: false,
+    crisisMsg: DEFAULT_CRISIS_MSG,
     invitePatient: 'Hola, te comparto el enlace para completar las escalas de evaluación clínica antes de la consulta. No hace falta hacerlo todo de una vez: al finalizar cada bloque tocás "Guardar y continuar" y podés empezar en el celular y seguir en la computadora con este mismo link:\n{ENLACE}',
-    inviteInformant: 'Hola, te comparto este enlace para que uno o más allegados (pareja, padres, hermanos o amigos cercanos) puedan completar un cuestionario breve para la evaluación clínica. Podés reenviar este mismo link a las personas que elijas: cada una indica su vínculo al abrirlo y sus respuestas se guardan por separado:\n{ENLACE}'
+    inviteInformant: 'Hola, te comparto este enlace para que uno o más allegados (pareja, padres, hermanos, compañeros de trabajo o amigos cercanos) puedan completar un cuestionario breve para la evaluación clínica. Podés reenviar este mismo link a las personas que elijas: cada una indica su vínculo al abrirlo y sus respuestas se guardan por separado:\n{ENLACE}'
   };
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+    }
+    return fallbackCopy(text);
+  }
+  function fallbackCopy(text) {
+    return new Promise((resolve) => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      } catch (e) {}
+      resolve();
+    });
+  }
 
   function getPrefs() {
     try { const raw = localStorage.getItem(PREFS_KEY) || localStorage.getItem('ec_prefs_v110'); return raw ? { ...DEFAULT_PREFS, ...JSON.parse(raw) } : { ...DEFAULT_PREFS }; }
@@ -233,7 +265,7 @@ window.AppAPI = (function () {
 
   return {
     isDemoMode, setIdToken, setSessionToken, clearAllAuth, hasStoredAuth, getSessionExpiresAt,
-    getLocalInformantSessions, saveLocalInformantSession, VaultCrypto, DEFAULT_PREFS, getPrefs, savePrefs, formatInvitation,
+    getLocalInformantSessions, saveLocalInformantSession, VaultCrypto, DEFAULT_PREFS, DEFAULT_CRISIS_MSG, getPrefs, savePrefs, formatInvitation, copyText,
     idbGet, idbPut, idbDelete,
 
     async patientLoad(token, subToken) {
@@ -247,15 +279,15 @@ window.AppAPI = (function () {
             const r = st.respuestas.find(x => x.sub_token === subToken);
             if (r) {
               if (r.fecha_envio) return { ok: true, locked: true, estado: 'Enviado', enviado_en: r.fecha_envio, rol: 'Allegado', vinculo: r.vinculo };
-              return { ok: true, locked: false, needs_onboarding: false, sub_token: subToken, assignment: { ...asig, vinculo: r.vinculo, etapa_conocimiento: r.etapa_conocimiento }, scales: demoFilterStage(scales, r.etapa_conocimiento), draft: mergeDrafts({ respuestas: r.respuestas, comentarios: r.comentarios, metadatos: r.metadatos }, local ? local.draft : null) };
+              return { ok: true, locked: false, needs_onboarding: false, sub_token: subToken, crisis_msg: getPrefs().crisisMsg, assignment: { ...asig, vinculo: r.vinculo, etapa_conocimiento: r.etapa_conocimiento }, scales: demoFilterStage(scales, r.etapa_conocimiento), draft: mergeDrafts({ respuestas: r.respuestas, comentarios: r.comentarios, metadatos: r.metadatos }, local ? local.draft : null) };
             }
           }
           if (asig.cerrada) return { ok: true, locked: true, closed_invitation: true, rol: 'Allegado', mensaje_cierre: 'Esta invitación ya fue cerrada.' };
           return { ok: true, locked: false, needs_onboarding: true, assignment: { ...asig, has_infancia: scales.some(s => s.etapa_requerida === 'infancia'), has_actual: scales.some(s => s.etapa_requerida !== 'infancia'), total_scales: scales.length } };
         }
-        if (asig.estado === 'Enviado') return { ok: true, locked: true, estado: 'Enviado', enviado_en: asig.enviado_en, rol: asig.rol };
+        if (asig.estado === 'Enviado') return { ok: true, locked: true, estado: 'Enviado', enviado_en: asig.enviado_en, rol: asig.rol, crisis_msg: getPrefs().crisisMsg };
         const ex = st.respuestas.find(r => r.token === token);
-        return { ok: true, locked: false, needs_onboarding: false, sub_token: token, assignment: asig, scales, draft: mergeDrafts(ex ? { respuestas: ex.respuestas, comentarios: ex.comentarios, metadatos: ex.metadatos } : {}, local ? local.draft : null) };
+        return { ok: true, locked: false, needs_onboarding: false, sub_token: token, crisis_msg: getPrefs().crisisMsg, assignment: asig, scales, draft: mergeDrafts(ex ? { respuestas: ex.respuestas, comentarios: ex.comentarios, metadatos: ex.metadatos } : {}, local ? local.draft : null) };
       }
       const res = await postGas({ action: 'patient_load', token, sub_token: subToken || '' });
       if (!res.locked && !res.needs_onboarding && local && local.draft) res.draft = mergeDrafts(res.draft, local.draft);
@@ -306,7 +338,7 @@ window.AppAPI = (function () {
     },
 
     async clinicianBootstrap() {
-      if (isDemoMode()) { const st = await getDemoStore(); return { ok: true, ...st, catalogo: buildDemoCatalog(), entrevistas_catalogo: buildDemoInterviews() }; }
+      if (isDemoMode()) { const st = await getDemoStore(); return { ok: true, version_backend: window.APP_CONFIG.APP_VERSION, crisis_msg: getPrefs().crisisMsg, ...st, catalogo: buildDemoCatalog(), entrevistas_catalogo: buildDemoInterviews() }; }
       return postGas({ action: 'clinician_bootstrap', ...clinicianAuthPayload() });
     },
     async clinicianUpsertPatient(paciente) {
@@ -368,6 +400,35 @@ window.AppAPI = (function () {
     async clinicianSaveVault(payload_cifrado) {
       if (isDemoMode()) { const st = await getDemoStore(); st.vault = { payload_cifrado, actualizado_en: new Date().toISOString() }; await saveDemoStore(st); return { ok: true, actualizado_en: st.vault.actualizado_en }; }
       return postGas({ action: 'clinician_save_vault', ...clinicianAuthPayload(), payload_cifrado });
+    },
+    async clinicianSaveCrisisMsg(crisis_msg) {
+      savePrefs({ crisisMsg: crisis_msg || DEFAULT_CRISIS_MSG });
+      if (isDemoMode()) return { ok: true, crisis_msg: crisis_msg || DEFAULT_CRISIS_MSG };
+      return postGas({ action: 'clinician_save_crisis_msg', ...clinicianAuthPayload(), crisis_msg: crisis_msg || '' });
+    },
+    async clinicianImportBackup(backup) {
+      if (isDemoMode()) {
+        const st = await getDemoStore();
+        let inserted = 0, skipped = 0;
+        const mergeArr = (key, idFn) => {
+          if (!Array.isArray(backup[key])) return;
+          if (!Array.isArray(st[key])) st[key] = [];
+          const seen = new Set(st[key].map(idFn));
+          backup[key].forEach(item => {
+            const id = idFn(item);
+            if (!id || seen.has(id)) { skipped++; return; }
+            st[key].push(item); seen.add(id); inserted++;
+          });
+        };
+        mergeArr('pacientes', x => String(x.paciente_id || ''));
+        mergeArr('asignaciones', x => String(x.token || ''));
+        mergeArr('respuestas', x => String(x.sub_token || x.token || ''));
+        mergeArr('evaluaciones_clinicas', x => String(x.eval_id || ''));
+        mergeArr('entrevistas_clinicas', x => String(x.entrevista_id || ''));
+        await saveDemoStore(st);
+        return { ok: true, inserted, skipped };
+      }
+      return postGas({ action: 'clinician_import_backup', ...clinicianAuthPayload(), backup });
     }
   };
 })();

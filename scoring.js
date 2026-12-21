@@ -1,8 +1,8 @@
 /**
- * Escalas Clínicas — Motor Psicométrico, Semáforo por Ítem y Contraste Multi-Allegado (v1.4.0)
+ * Escalas Clínicas — Motor Psicométrico, Semáforo por Ítem y Contraste Multi-Allegado (v1.5.0)
  * Terminología psiquiátrica estándar (DSM-5-TR / OMS).
- * Incluye 24 escalas autoadministradas (TDAH/CDS, Ánimo/Bipolar, Ansiedad, Sueño, TEA/CEA,
- * Tamizajes diferenciales) + 5 entrevistas heteroadministradas en consulta.
+ * Incluye 37 escalas autoadministradas + 7 entrevistas heteroadministradas en consulta.
+ * Helpers v1.5.0: concordancia de pronombres, orden jerárquico de allegados y ventana temporal.
  */
 window.AppScoring = (function () {
   'use strict';
@@ -148,7 +148,7 @@ window.AppScoring = (function () {
     let level = 'esperable', levelLabel = 'Tamizaje negativo (<4/6)';
     if (partAShaded >= 4) { level = 'significativo'; levelLabel = `Tamizaje positivo (Parte A: ${partAShaded}/6)`; }
     else if (partAShaded === 3 || all.sum >= 36) { level = 'subumbral'; levelLabel = 'Subsindrómico'; }
-    return { partAShaded, partBShaded, totalShaded: partAShaded + partBShaded, partA, partB, total: all, max: 72, missingTotal: all.missing, caution: all.caution, level, levelLabel, cutoffText: 'Parte A (OMS): ≥4/6 en zona sombreada = tamizaje positivo' };
+    return { partAShaded, partBShaded, totalShaded: partAShaded + partBShaded, partA, partB, total: all, max: 72, missingTotal: all.missing, caution: all.caution, level, levelLabel, cutoffText: 'Parte A (OMS): ≥4/6 ítems sobre umbral clínico = tamizaje positivo' };
   }
 
   function scoreWurs25(resp) {
@@ -854,10 +854,178 @@ window.AppScoring = (function () {
     return pts;
   }
 
+
+  // --- v1.5.0: Pronombres para informes (independiente del baremo BDEFS) ---
+  function inferPronouns(patient) {
+    if (!patient) return 'X';
+    const explicit = String(patient.pronombres || '').trim().toUpperCase();
+    if (explicit === 'M' || explicit === 'F' || explicit === 'X') return explicit;
+    const idg = String(patient.identidad_genero || '').trim().toLowerCase();
+    if (idg) {
+      if (idg.indexOf('elle') !== -1 || idg.indexOf('no bin') !== -1 || idg.indexOf('neutr') !== -1 || idg === 'nb' || idg === 'x') return 'X';
+      if (idg.indexOf('varón') !== -1 || idg.indexOf('varon') !== -1 || idg.indexOf('hombre') !== -1 || idg.indexOf('masc') !== -1 || idg.indexOf('él') !== -1) return 'M';
+      if (idg.indexOf('mujer') !== -1 || idg.indexOf('fem') !== -1 || idg.indexOf('ella') !== -1) return 'F';
+    }
+    const bar = String(patient.baremo_bdefs || patient.sexo || '').trim().toLowerCase();
+    if (bar === 'masculino') return 'M';
+    if (bar === 'femenino') return 'F';
+    return 'X';
+  }
+
+  function getPronounForms(code) {
+    const c = (code === 'M' || code === 'F' || code === 'X') ? code : 'X';
+    if (c === 'M') return {
+      code: 'M', label: 'Masculino (él)',
+      pac: 'el paciente', Pac: 'El paciente', delPac: 'del paciente', alPac: 'al paciente', porPac: 'por el paciente',
+      conPac: 'con el paciente', art: 'el', Art: 'El',
+      eval: 'evaluado', ref: 'referido', comp: 'completado', listo: 'listo', solo: 'solo',
+      sentido: 'sentiste', afectado: 'afectado', preocupado: 'preocupado', orientado: 'orientado',
+      pronombre: 'él', posesivo: 'su', adjO: 'o', uno: 'uno', otro: 'otro', mismo: 'mismo', todo: 'todo',
+      clínico: 'médico'
+    };
+    if (c === 'F') return {
+      code: 'F', label: 'Femenino (ella)',
+      pac: 'la paciente', Pac: 'La paciente', delPac: 'de la paciente', alPac: 'a la paciente', porPac: 'por la paciente',
+      conPac: 'con la paciente', art: 'la', Art: 'La',
+      eval: 'evaluada', ref: 'referida', comp: 'completada', listo: 'lista', solo: 'sola',
+      sentido: 'sentiste', afectado: 'afectada', preocupado: 'preocupada', orientado: 'orientada',
+      pronombre: 'ella', posesivo: 'su', adjO: 'a', uno: 'una', otro: 'otra', mismo: 'misma', todo: 'toda',
+      clínico: 'médica'
+    };
+    return {
+      code: 'X', label: 'Neutro (elle)',
+      pac: 'le paciente', Pac: 'Le paciente', delPac: 'de le paciente', alPac: 'a le paciente', porPac: 'por le paciente',
+      conPac: 'con le paciente', art: 'le', Art: 'Le',
+      eval: 'evaluade', ref: 'referide', comp: 'completade', listo: 'liste', solo: 'sole',
+      sentido: 'sentiste', afectado: 'afectade', preocupado: 'preocupade', orientado: 'orientade',
+      pronombre: 'elle', posesivo: 'su', adjO: 'e', uno: 'une', otro: 'otre', mismo: 'misme', todo: 'tode',
+      clínico: 'médique'
+    };
+  }
+
+  function hasChildhoodInfo(sub) {
+    if (!sub) return false;
+    const et = String(sub.etapa_conocimiento || '').toLowerCase();
+    if (et === 'infancia' || et === 'ambas') return true;
+    if (sub.respuestas && sub.respuestas.baars_infancia_allegado) return true;
+    return false;
+  }
+
+  function getInformantRank(sub) {
+    const isInf = hasChildhoodInfo(sub);
+    const v = String((sub && sub.vinculo) || '').toLowerCase();
+    const group = isInf ? 0 : 1;
+    let subRank = 60;
+    if (isInf) {
+      if (/madre|mam[aá]|padre|pap[aá]|tutor|progenitor/.test(v)) subRank = 10;
+      else if (/herman/.test(v)) subRank = 20;
+      else if (/pareja|conviv|espos|marid|novi/.test(v)) subRank = 30;
+      else if (/t[ií][oa]|abuel|prim|sobrin|cuñad|flia|famil/.test(v)) subRank = 40;
+      else if (/amig/.test(v)) subRank = 50;
+      else if (/compañer|colega|trabajo|estudi|jefe|docent|profe/.test(v)) subRank = 55;
+      else subRank = 60;
+    } else {
+      if (/pareja|conviv|espos|marid|novi/.test(v)) subRank = 10;
+      else if (/madre|mam[aá]|padre|pap[aá]|hij|herman|flia|famil/.test(v)) subRank = 20;
+      else if (/compañer|colega|trabajo|estudi|jefe|docent|profe|soci/.test(v)) subRank = 30;
+      else if (/amig/.test(v)) subRank = 40;
+      else subRank = 50;
+    }
+    return group * 100 + subRank;
+  }
+
+  function sortInformantSubmissions(infSubs) {
+    return (infSubs || []).slice().sort((a, b) => {
+      const ra = getInformantRank(a), rb = getInformantRank(b);
+      if (ra !== rb) return ra - rb;
+      return String(a.fecha_envio || '').localeCompare(String(b.fecha_envio || ''));
+    });
+  }
+
+  function daysDiffIso(isoA, isoB) {
+    if (!isoA || !isoB) return null;
+    const da = new Date(String(isoA).slice(0, 10) + 'T12:00:00Z');
+    const db = new Date(String(isoB).slice(0, 10) + 'T12:00:00Z');
+    if (Number.isNaN(da.getTime()) || Number.isNaN(db.getTime())) return null;
+    return Math.round(Math.abs(da.getTime() - db.getTime()) / 86400000);
+  }
+
+  function filterInformantsByWindow(infSubs, refIso, windowDays, includeAll) {
+    const sorted = sortInformantSubmissions(infSubs);
+    const win = Number(windowDays);
+    if (includeAll || !refIso || !win || win <= 0) {
+      return { included: sorted, excluded: [], windowDays: win > 0 ? win : 30 };
+    }
+    const included = [], excluded = [];
+    sorted.forEach(sub => {
+      const diff = daysDiffIso(refIso, sub.fecha_envio);
+      if (diff === null || diff <= win) included.push(sub);
+      else excluded.push(sub);
+    });
+    return { included, excluded, windowDays: win };
+  }
+
+  function shortLevelLabel(scaleId, scObj) {
+    if (!scObj) return '';
+    const full = String(scObj.levelLabel || '');
+    if (scaleId.indexOf('baars_actual') === 0) {
+      if (full.indexOf('combinada') !== -1) return 'Positivo — Combinada';
+      if (full.indexOf('inatenta') !== -1) return 'Positivo — Inatenta';
+      if (full.indexOf('hiperactivo') !== -1) return 'Positivo — Hiperactivo-impulsiva';
+      if (scObj.level === 'subumbral') return 'Subsindrómico / CDS';
+      return 'Negativo';
+    }
+    if (scaleId.indexOf('baars_infancia') === 0) {
+      if (scObj.level === 'significativo') return 'Positivo (≥6/9)';
+      if (scObj.level === 'subumbral') return 'Criterio B (≥3)';
+      return 'Negativo';
+    }
+    if (scaleId.indexOf('bdefs_') === 0) {
+      if (scObj.level === 'significativo') return 'Déficit marcado';
+      if (scObj.level === 'subumbral') return 'Déficit moderado';
+      return 'Sin déficit sig.';
+    }
+    if (scaleId.indexOf('bfis_') === 0) {
+      if (full.indexOf('grave') !== -1) return 'Deterioro grave';
+      if (scObj.level === 'significativo') return 'Deterioro moderado';
+      if (scObj.level === 'subumbral') return 'Deterioro leve';
+      return 'Sin deterioro sig.';
+    }
+    return full;
+  }
+
+  function buildMultiInformantSummary(entries) {
+    if (!entries || !entries.length) return { level: 'esperable', label: '' };
+    const rank = { esperable: 1, subumbral: 2, significativo: 3, alerta: 4 };
+    let worst = 'esperable';
+    const groupsMap = {};
+    const groupOrder = [];
+    entries.forEach(e => {
+      if ((rank[e.level] || 0) > (rank[worst] || 0)) worst = e.level;
+      const key = e.shortLabel || e.level;
+      if (!groupsMap[key]) {
+        groupsMap[key] = { label: key, rank: rank[e.level] || 0, names: [] };
+        groupOrder.push(key);
+      }
+      groupsMap[key].names.push(e.name);
+    });
+    if (groupOrder.length === 1) {
+      const g = groupsMap[groupOrder[0]];
+      return { level: worst, label: `${g.label} (${g.names.join(', ')})` };
+    }
+    const sortedGroups = groupOrder.map(k => groupsMap[k]).sort((a, b) => b.rank - a.rank);
+    return {
+      level: worst,
+      label: sortedGroups.map(g => `${g.label}: ${g.names.join(', ')}`).join(' · ')
+    };
+  }
+
   return {
     CGI_S_LABELS, CGI_I_LABELS, formatNum, formatPct, formatDateAR, calcExactAge,
     formatAmbitos, parseFlexibleNumber, getItemSeverity,
     scoreScale, scoreSubmission, scoreDiva5, scoreCssrs, scoreMadrs, scoreYmrs, scoreBipolarityIndex, scoreYbocs, scoreFast, scoreInterview,
-    buildMultiInformantComparison, buildLongitudinalSeries
+    buildMultiInformantComparison, buildLongitudinalSeries,
+    inferPronouns, getPronounForms, hasChildhoodInfo, getInformantRank, sortInformantSubmissions,
+    daysDiffIso, filterInformantsByWindow, shortLevelLabel, buildMultiInformantSummary
   };
 })();

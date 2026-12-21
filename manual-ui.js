@@ -1,8 +1,10 @@
 /**
- * Escalas Clínicas — Manual de Escalas (40 instrumentos) y Ventanas de Ayuda (?) (v1.4.0)
+ * Escalas Clínicas — Manual de Escalas (40 instrumentos) y Ventanas de Ayuda (?) (v1.5.0)
  * - Puntos de corte presentados con cada rango en una línea independiente.
  * - Licencia mostrada únicamente como texto simple al desplegar la ficha (sin etiquetas de color ni filtro).
  * - Apertura exclusiva tipo acordeón: abrir una escala cierra automáticamente las demás.
+ * - Estructura visual vertical (una dimensión/subescala por línea).
+ * - Orden clínico jerárquico (entrevistas en consulta primero).
  * - Ventanas de ayuda (?) con botón "Cerrar".
  */
 window.ManualUI = (function () {
@@ -14,14 +16,22 @@ window.ManualUI = (function () {
     return `<div class="cutoff-lines">${arr.map(line => `<div class="cutoff-line">${esc(line)}</div>`).join('')}</div>`;
   }
 
+  function renderEstructura(est) {
+    if (!est) return '';
+    if (typeof est === 'object' && est.items) {
+      return `<div>${est.intro ? `<div style="margin-bottom:4px;">${esc(est.intro)}</div>` : ''}<ul class="estructura-list">${est.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul></div>`;
+    }
+    return `<div>${esc(est)}</div>`;
+  }
+
   const ENTRIES = [
     // TDAH y CDS
     {
       key: 'asrs_v11', grupo: 'TDAH y Desconexión Cognitiva', titulo: 'ASRS v1.1 — Escala de Autorreporte de TDAH (OMS)',
       modalidad: 'Autorreporte (18 ítems: Parte A 6 + Parte B 12 · últimos 6 meses)', autor: 'Kessler et al. / OMS (2005)',
       licencia: 'Uso libre — acceso clínico y académico gratuito con atribución a la Organización Mundial de la Salud (OMS).',
-      estructura: '18 ítems en escala 0–4. La Parte A (ítems 1–6) posee zonas sombreadas oficiales (ítems 1–3 ≥2; ítems 4–6 ≥3).',
-      cortes: ['Parte A <3 en zona sombreada: Tamizaje negativo', 'Parte A = 3 (o total ≥36): Subsindrómico / valorar clínica', 'Parte A ≥4/6 en zona sombreada: Tamizaje positivo para TDAH en adultos'],
+      estructura: { intro: '18 ítems en escala 0–4:', items: ['Parte A (ítems 1–6): criterios OMS con umbrales diferenciados (ítems 1–3 ≥2; ítems 4–6 ≥3)', 'Parte B (ítems 7–18): síntomas complementarios de apoyo clínico'] },
+      cortes: ['Parte A <3 ítems sobre umbral OMS: Tamizaje negativo', 'Parte A = 3 (o total ≥36): Subsindrómico / valorar clínica', 'Parte A ≥4/6 ítems sobre umbral OMS: Tamizaje positivo para TDAH en adultos'],
       fortalezas: 'Breve, libre, validada internacionalmente y excelente puerta de entrada para tamizaje inicial.',
       limitaciones: 'No evalúa edad de inicio infantil ni descarta comorbilidades.',
       omisiones: 'Calcula el conteo sobre los ítems respondidos e informa omisiones.',
@@ -31,7 +41,7 @@ window.ManualUI = (function () {
       key: 'baars_infancia', grupo: 'TDAH y Desconexión Cognitiva', titulo: 'BAARS-IV Infancia — Retrospectivo (5 a 12 años)',
       modalidad: 'Autorreporte y Allegado (18 ítems + ámbitos)', autor: 'Russell A. Barkley (2011)',
       licencia: 'Con licencia editorial paga (The Guilford Press, copyright Barkley 2011). No redistribuir a terceros sin licencia.',
-      estructura: '18 ítems DSM (1–9 Inatención; 10–18 Hiperactividad-Impulsividad) escala 1–4 + ámbitos afectados.',
+      estructura: { intro: '18 ítems DSM (escala 1–4) + ámbitos:', items: ['Ítems 1–9: Inatención', 'Ítems 10–18: Hiperactividad-Impulsividad', 'Ámbitos afectados en la infancia (Escuela, Hogar, Relaciones sociales)'] },
       cortes: ['Conteo de síntomas: ítems puntuados en 3 (A menudo) o 4 (Muy a menudo)', '<3 síntomas: Negativo', '≥3 síntomas antes de los 12 años: Criterio B positivo (inicio en el neurodesarrollo)', '≥6/9 síntomas: Positivo — Umbral infantil completo'],
       fortalezas: 'Evalúa inicio infantil y permite contraste directo con padres u otros allegados.',
       limitaciones: 'Sesgo de recuerdo retrospectivo; confirmar siempre en entrevista clínica.',
@@ -42,7 +52,7 @@ window.ManualUI = (function () {
       key: 'baars_actual', grupo: 'TDAH y Desconexión Cognitiva', titulo: 'BAARS-IV Actual + SCT (últimos 6 meses)',
       modalidad: 'Autorreporte y Allegado (27 ítems + inicio + ámbitos)', autor: 'Russell A. Barkley (2011)',
       licencia: 'Con licencia editorial paga (The Guilford Press, copyright Barkley 2011).',
-      estructura: '1–9 Inatención, 10–14 Hiperactividad, 15–18 Impulsividad (10–18 H/I) y 19–27 SCT/CDS (1–4) + edad de inicio y ámbitos.',
+      estructura: { intro: '27 ítems (escala 1–4) + inicio y ámbitos:', items: ['Ítems 1–9: Inatención', 'Ítems 10–14: Hiperactividad', 'Ítems 15–18: Impulsividad (10–18 H/I total)', 'Ítems 19–27: SCT / Desconexión Cognitiva (CDS)', 'Edad de inicio y ámbitos afectados'] },
       cortes: ['Conteo de síntomas: ítems puntuados en 3 o 4', '<3 síntomas: Negativo', '3–4 síntomas (o SCT ≥5 aislado): Subsindrómico / Evaluar CDS', '≥5/9 síntomas en Inatención y/o Hiperactividad-Impulsividad: Positivo según umbral adulto DSM-5-TR'],
       fortalezas: 'Alineación DSM-5-TR, contraste multi-allegado y evaluación de SCT/CDS.',
       limitaciones: 'Sensible a depresión, ansiedad o insomnio; confirmar cronicidad e inicio <12 años.',
@@ -53,7 +63,7 @@ window.ManualUI = (function () {
       key: 'bdefs_lf', grupo: 'TDAH y Desconexión Cognitiva', titulo: 'BDEFS-LF — Funciones Ejecutivas en la Vida Cotidiana',
       modalidad: 'Autorreporte y Allegado (89 ítems · últimos 6 meses)', autor: 'Russell A. Barkley (2011)',
       licencia: 'Con licencia editorial paga (The Guilford Press, copyright Barkley 2011).',
-      estructura: '89 ítems (1–4) en 5 dimensiones: Gestión del Tiempo, Organización y Resolución de Problemas, Autocontrol, Automotivación y Autorregulación Emocional.',
+      estructura: { intro: '89 ítems (escala 1–4) en 5 dimensiones:', items: ['Gestión del Tiempo (ítems 1–21)', 'Organización y Resolución de Problemas (ítems 22–45)', 'Autocontrol (ítems 46–64)', 'Automotivación (ítems 65–76)', 'Autorregulación Emocional (ítems 77–89)'] },
       cortes: ['Media <2,0: Sin déficit ejecutivo significativo', 'Media 2,0–2,49: Déficit ejecutivo moderado (referencia orientativa)', 'Media ≥2,50: Déficit ejecutivo marcado (corte normativo oficial del manual: ≥Percentil 93)'],
       fortalezas: 'Mayor validez ecológica que las pruebas neuropsicológicas de consultorio para predecir impacto cotidiano.',
       limitaciones: 'Extensión de 89 ítems; también puede elevarse en depresión o sobrecarga crónica.',
@@ -75,7 +85,7 @@ window.ManualUI = (function () {
       key: 'aci_cds', grupo: 'TDAH y Desconexión Cognitiva', titulo: 'ACI — Inventario de Concentración del Adulto (CDS)',
       modalidad: 'Autorreporte (16 ítems · últimos 6 meses)', autor: 'Becker, Burns, Garner et al. (2018)',
       licencia: 'Requiere permiso para redistribución en software (uso clínico e investigación habitualmente libre; confirmar con autor S. Becker).',
-      estructura: '16 ítems 0–3 (total 48). Núcleo discriminante de 10 ítems CDS (ítems 3, 4, 5, 7, 8, 9, 10, 12, 13 y 15; rango 0–30).',
+      estructura: { intro: '16 ítems (escala 0–3; total 48):', items: ['Total general: 16 ítems (rango 0–48)', 'Núcleo discriminante CDS: 10 ítems (3, 4, 5, 7, 8, 9, 10, 12, 13 y 15; rango 0–30)'] },
       cortes: ['Núcleo 10 ítems <15/30: Sin síntomas significativos de CDS', 'Núcleo 10 ítems 15–19/30: CDS moderado', 'Núcleo 10 ítems ≥20/30: CDS marcado'],
       fortalezas: 'Separa Cognitive Disengagement Syndrome respecto de inatención TDAH y depresión.',
       limitaciones: 'Descartar hipotiroidismo, anemia, apnea del sueño o sedación farmacológica.',
@@ -97,7 +107,7 @@ window.ManualUI = (function () {
       key: 'diva5', grupo: 'TDAH y Desconexión Cognitiva', titulo: 'DIVA-5 — Entrevista Diagnóstica del TDAH en Adultos',
       modalidad: 'Heteroadministrada en consulta (60–90 min)', autor: 'Kooij, Francken & Bron (2019 · 3.ª ed.)',
       licencia: 'Con licencia paga de DIVA Foundation (licencia individual por clínico y aparte para plataformas digitales).',
-      estructura: 'Partes 1 (A1–A9), 2 (H/I 1–9), 3 (Inicio y disfunción en 5 áreas) + Formulario DSM-5.',
+      estructura: { intro: 'Entrevista semiestructurada en 4 bloques:', items: ['Parte 1: Criterios de Inatención (A1–A9, adultez e infancia)', 'Parte 2: Criterios de Hiperactividad-Impulsividad (H/I 1–9)', 'Parte 3: Edad de inicio y disfunción en 5 áreas', 'Formulario resumen diagnóstico DSM-5'] },
       cortes: ['Infancia (<12 años): ≥3 síntomas en Inatención o H/I (Criterio B)', 'Adultez (últimos 6 meses): ≥5/9 en Inatención y/o Hiperactividad-Impulsividad', 'Disfunción en ≥2 áreas + Criterio E (descarte diferencial)'],
       fortalezas: 'Estándar semiestructurado de referencia para diagnóstico formal de TDAH en adultos.',
       limitaciones: 'No evalúa sistemáticamente comorbilidades; complementar con tamizaje de ánimo, ansiedad y TEA.',
@@ -110,7 +120,7 @@ window.ManualUI = (function () {
       key: 'raads14', grupo: 'Espectro autista (TEA / CEA)', titulo: 'RAADS-14 Screen — Tamizaje de Autismo en Adultos',
       modalidad: 'Autorreporte (14 ítems · vital y actual)', autor: 'Eriksson, Andersen & Bejerot (2013)',
       licencia: 'Uso libre — publicación en acceso abierto (Molecular Autism, CC-BY) con atribución a los autores.',
-      estructura: '14 ítems en escala temporal 0–3 (ítem 6 invertido; rango 0–42) en 3 subescalas: Mentalización, Ansiedad social y Reactividad sensorial.',
+      estructura: { intro: '14 ítems (escala temporal 0–3; rango 0–42; ítem 6 invertido) en 3 subescalas:', items: ['Mentalización (7 ítems)', 'Ansiedad social (4 ítems)', 'Reactividad sensorial (3 ítems)'] },
       cortes: ['0–9: Negativo', '10–13: Subsindrómico', '≥14/42: Tamizaje positivo para TEA (sensibilidad 97%, especificidad 64–95%)'],
       fortalezas: 'Muy breve, excelente capacidad para descartar TEA cuando es negativo y buena discriminación frente a TDAH y psicosis.',
       limitaciones: 'Puede arrojar falsos positivos en fobia social grave o TLP; requiere entrevista clínica.',
@@ -121,7 +131,7 @@ window.ManualUI = (function () {
       key: 'aq50', grupo: 'Espectro autista (TEA / CEA)', titulo: 'AQ-50 — Cociente del Espectro Autista',
       modalidad: 'Autorreporte (50 ítems · 5 dominios)', autor: 'Baron-Cohen, Wheelwright, Skinner, Martin & Clubley (2001)',
       licencia: 'Uso libre para práctica clínica e investigación no comercial (Autism Research Centre, Universidad de Cambridge).',
-      estructura: '50 afirmaciones (4 opciones) con puntuación dicotómica 0/1 en 5 subescalas de 10 ítems: Habilidades sociales, Cambio atencional, Atención al detalle, Comunicación e Imaginación.',
+      estructura: { intro: '50 afirmaciones dicotómicas (0/1) en 5 subescalas de 10 ítems:', items: ['Habilidades sociales', 'Cambio atencional', 'Atención al detalle', 'Comunicación', 'Imaginación'] },
       cortes: ['<20: Negativo', '20–25: Rasgos subsindrómicos', '≥26/50: Tamizaje clínico positivo (Woodbury-Smith et al., 2005)', '≥32/50: Umbral clásico elevado (Baron-Cohen et al., 2001)'],
       fortalezas: 'Estándar internacional de autorreporte de rasgos autistas con perfil detallado en 5 dominios.',
       limitaciones: 'Menor sensibilidad en personas con alto camuflaje social (complementar con CAT-Q y RAADS-R).',
@@ -132,7 +142,7 @@ window.ManualUI = (function () {
       key: 'raads_r', grupo: 'Espectro autista (TEA / CEA)', titulo: 'RAADS-R — Escala Diagnóstica de Autismo de Ritvo Revisada',
       modalidad: 'Autorreporte guiado (80 ítems · 4 dominios)', autor: 'Ritvo, Ritvo, Guthrie et al. (2011)',
       licencia: 'Uso libre para práctica clínica e investigación académica con atribución a los autores.',
-      estructura: '80 ítems (17 normativos invertidos; rango 0–240) en 4 dominios: Relación social (corte ≥31), Intereses circunscriptos (≥15), Lenguaje (≥4) y Sensorio-motor (≥16).',
+      estructura: { intro: '80 ítems (escala temporal 0–3; 17 invertidos; rango 0–240) en 4 dominios:', items: ['Relación social (corte ≥31)', 'Intereses circunscriptos (corte ≥15)', 'Lenguaje (corte ≥4)', 'Sensorio-motor (corte ≥16)'] },
       cortes: ['<50: Negativo', '50–64: Subsindrómico', '65–129: Positivo — Umbral clínico estándar (≥65)', '≥130: Positivo — Alta especificidad diagnóstica'],
       fortalezas: 'Diseñada específicamente para adultos con inteligencia normativa que escaparon al diagnóstico infantil; integra perspectiva evolutiva y actual.',
       limitaciones: 'Extensa (80 ítems); originalmente validada en presencia del clínico para aclarar interpretaciones literales.',
@@ -143,7 +153,7 @@ window.ManualUI = (function () {
       key: 'cat_q', grupo: 'Espectro autista (TEA / CEA)', titulo: 'CAT-Q — Cuestionario de Rasgos de Camuflaje Autista',
       modalidad: 'Autorreporte (25 ítems · escala 1–7)', autor: 'Hull, Mandy, Lai, Baron-Cohen et al. (2019)',
       licencia: 'Uso libre para práctica clínica e investigación académica (UCL / Hull et al., 2019).',
-      estructura: '25 ítems Likert 1–7 (5 invertidos; rango 25–175) en 3 subescalas: Compensación (9 ítems), Enmascaramiento (8 ítems) y Asimilación (8 ítems).',
+      estructura: { intro: '25 ítems Likert (1–7; 5 invertidos; rango 25–175) en 3 subescalas:', items: ['Compensación (9 ítems)', 'Enmascaramiento (8 ítems)', 'Asimilación (8 ítems)'] },
       cortes: ['<100: Sin camuflaje elevado', '100–124: Camuflaje autista elevado (rango típico de adultos en el espectro)', '≥125: Camuflaje autista muy elevado (alto costo cognitivo/fatiga social)'],
       fortalezas: 'Clave en mujeres, diversidades y adultos diagnosticados tardíamente que obtienen puntajes atenuados en escalas clásicas por compensación aprendida.',
       limitaciones: 'No es diagnóstica de TEA por sí sola (personas con ansiedad social o TDAH también pueden puntuar elevado en enmascaramiento).',
@@ -156,7 +166,7 @@ window.ManualUI = (function () {
       key: 'mdq', grupo: 'Trastorno bipolar', titulo: 'MDQ — Cuestionario de Trastornos del Estado de Ánimo',
       modalidad: 'Autorreporte (13 ítems Sí/No + P2–P5)', autor: 'Hirschfeld et al. (2000)',
       licencia: 'Requiere permiso para redistribución en software comercial (copyright R. M. A. Hirschfeld).',
-      estructura: '13 síntomas vitales + concurrencia (P2) + impacto (P3) + antecedentes familiares (P4) + diagnóstico previo (P5).',
+      estructura: { intro: '5 secciones complementarias:', items: ['P1: 13 síntomas vitales (Sí/No)', 'P2: Concurrencia temporal en el mismo período', 'P3: Impacto / gravedad del problema', 'P4: Antecedentes familiares', 'P5: Diagnóstico previo'] },
       cortes: ['Negativo: <7 Sí o sin concurrencia', 'Positivo parcial (evaluar TB-II): ≥7 Sí + P2 (Sí) con impacto menor', 'Positivo completo: ≥7 Sí + P2 (Sí) + P3 (Problema moderado o serio)'],
       fortalezas: 'Muy alta especificidad antes de iniciar antidepresivos o estimulantes.',
       limitaciones: 'Baja sensibilidad en TB-II; falsos positivos en TLP o TDAH con irritabilidad.',
@@ -167,7 +177,7 @@ window.ManualUI = (function () {
       key: 'hcl32', grupo: 'Trastorno bipolar', titulo: 'HCL-32 — Lista de Comprobación de Hipomanía',
       modalidad: 'Autorreporte (32 ítems Sí/No + duración/impacto)', autor: 'Angst et al. (2005)',
       licencia: 'Uso libre en práctica clínica e investigación académica.',
-      estructura: '32 ítems Sí/No con Factor 1 (Activo/Eufórico, 18 ítems) y Factor 2 (Irritable/Toma de riesgos, 8 ítems).',
+      estructura: { intro: '32 ítems (Sí/No) con 2 factores principales:', items: ['Factor 1 — Activo / Eufórico (18 ítems)', 'Factor 2 — Irritable / Toma de riesgos (8 ítems)', 'Preguntas de duración, impacto y reacción de terceros'] },
       cortes: ['<11: Negativo', '11–13: Subsindrómico', '≥14/32 Sí: Positivo para hipomanía pasada'],
       fortalezas: 'Alta sensibilidad para TB-II; diferencia activación productiva de irritabilidad.',
       limitaciones: 'Especificidad moderada; diferenciar siempre de TLP y TDAH.',
@@ -200,7 +210,7 @@ window.ManualUI = (function () {
       key: 'bipolarity_index', grupo: 'Trastorno bipolar', titulo: 'Bipolarity Index (BI) — Índice de Bipolaridad de Sachs',
       modalidad: 'Heteroadministrada en consulta (5 dominios · 0–100)', autor: 'Sachs (2004) · Aiken et al. (2015)',
       licencia: 'Uso libre para práctica clínica e investigación con atribución.',
-      estructura: '5 dominios (0–20 c/u): Episodio, Edad de inicio, Curso, Respuesta a tratamiento y Antecedentes familiares.',
+      estructura: { intro: '5 dominios ponderados (0–20 pts c/u; total 0–100):', items: ['Características del episodio', 'Edad de inicio', 'Curso evolutivo', 'Respuesta a tratamiento', 'Antecedentes familiares'] },
       cortes: ['<30: Baja probabilidad', '30–49: Probabilidad intermedia', '≥50/100: Alta probabilidad de trastorno del espectro bipolar'],
       fortalezas: 'Integra validadores diagnósticos longitudinales más allá de la foto transversal.',
       limitaciones: 'Depende de la calidad de la historia longitudinal.',
@@ -235,7 +245,7 @@ window.ManualUI = (function () {
       key: 'cssrs', grupo: 'Depresión', titulo: 'C-SSRS — Escala Columbia de Ideación Suicida (Screener)',
       modalidad: 'Heteroadministrada en consulta (6 preguntas)', autor: 'Posner et al. (2011)',
       licencia: 'Requiere registro / acuerdo para integración en software comercial (uso clínico gratuito vía Columbia Lighthouse Project).',
-      estructura: '5 preguntas de ideación (último mes; si P2=No se saltean P3–P5) + pregunta 6 de conducta suicida (vida / últimos 3 meses).',
+      estructura: { intro: '6 preguntas estructuradas en 2 componentes:', items: ['Preguntas 1–5: Ideación suicida en el último mes (si P2 = No, se saltean P3–P5)', 'Pregunta 6: Conducta suicida (vida / últimos 3 meses)'] },
       cortes: ['Todo No: Sin ideación ni conducta suicida', 'P1 o P2 Sí: Riesgo bajo (ideación pasiva o inespecífica)', 'P3 Sí o conducta previa (>3 m): Riesgo moderado', 'P4, P5 o conducta reciente (≤3 m): Riesgo alto'],
       fortalezas: 'Estandariza la estratificación del riesgo suicida tras alertas en PHQ-9, MADRS o MSI-BPD.',
       limitaciones: 'Complementa, no reemplaza el juicio clínico ni el plan de seguridad.',
@@ -283,7 +293,7 @@ window.ManualUI = (function () {
       key: 'pcl5', grupo: 'Trauma y regulación emocional', titulo: 'PCL-5 — Lista de Verificación de TEPT para el DSM-5',
       modalidad: 'Autorreporte (20 ítems · último mes)', autor: 'Weathers, Litz, Keane, Palmieri, Marx & Schnurr (2013)',
       licencia: 'Uso libre — dominio público (National Center for PTSD, Departamento de Asuntos de Veteranos de EE. UU.).',
-      estructura: '20 ítems 0–4 (rango 0–80) agrupados en los 4 clusters DSM-5: B Intrusión (1–5), C Evitación (6–7), D Cogniciones/Ánimo (8–14) y E Hiperactivación (15–20).',
+      estructura: { intro: '20 ítems (escala 0–4; rango 0–80) en los 4 clusters DSM-5:', items: ['Cluster B — Intrusión (ítems 1–5)', 'Cluster C — Evitación (ítems 6–7)', 'Cluster D — Cogniciones y ánimo negativos (ítems 8–14)', 'Cluster E — Hiperactivación y reactividad (ítems 15–20)'] },
       cortes: ['0–19: Negativo', '20–32: Subsindrómico', '≥33/80: Tamizaje positivo / diagnóstico provisional de TEPT', 'Regla DSM-5 por clusters (ítem ≥2 = presente): B≥1, C≥1, D≥2 y E≥2'],
       fortalezas: 'Estándar de referencia para tamizaje y seguimiento longitudinal de síntomas postraumáticos (cambio ≥10 pts = variación clínicamente significativa).',
       limitaciones: 'Requiere verificar previamente la exposición a un evento traumático (Criterio A) en consulta.',
@@ -294,7 +304,7 @@ window.ManualUI = (function () {
       key: 'audit', grupo: 'Tamizajes diferenciales', titulo: 'AUDIT — Test de Identificación de Trastornos por Consumo de Alcohol (OMS)',
       modalidad: 'Autorreporte (10 ítems · último año)', autor: 'Saunders et al. (1993) / Babor et al. — OMS (2001)',
       licencia: 'Uso libre — instrumento de acceso público desarrollado por la Organización Mundial de la Salud (OMS).',
-      estructura: '10 ítems (ítems 1–8 puntuados 0–4; ítems 9–10 puntuados 0, 2 o 4; rango 0–40). Incluye subíndice breve AUDIT-C (ítems 1–3; rango 0–12).',
+      estructura: { intro: '10 ítems (ítems 1–8: 0–4; ítems 9–10: 0, 2 o 4; rango 0–40):', items: ['Total AUDIT: 10 ítems (rango 0–40)', 'Subíndice breve AUDIT-C: ítems 1–3 (rango 0–12)'] },
       cortes: ['0–7 (Zona I): Consumo de bajo riesgo', '8–15 (Zona II): Consumo de riesgo (consejo breve / monitoreo)', '16–19 (Zona III): Consumo perjudicial', '≥20 (Zona IV): Probable dependencia al alcohol (evaluación diagnóstica completa)'],
       fortalezas: 'Estándar internacional de la OMS; fundamental en comorbilidad con TDAH, trastorno bipolar y depresión.',
       limitaciones: 'Susceptible a subreporte; complementar con anamnesis y marcadores clínicos si corresponde.',
@@ -305,7 +315,7 @@ window.ManualUI = (function () {
       key: 'gsq', grupo: 'Espectro autista (TEA / CEA)', titulo: 'GSQ — Cuestionario Sensorial de Glasgow',
       modalidad: 'Autorreporte (42 ítems · 7 modalidades sensoriales)', autor: 'Robertson & Simmons (2013)',
       licencia: 'Uso clínico y académico libre con atribución a los autores (verificar si se comercializa).',
-      estructura: '42 ítems 0–4 (rango 0–168) en 7 modalidades (visual, auditiva, gustativa, olfativa, táctil, vestibular y propioceptiva), diferenciando Hipersensibilidad (0–84) e Hiposensibilidad (0–84).',
+      estructura: { intro: '42 ítems (escala 0–4; rango 0–168) diferenciando Hipersensibilidad (0–84) e Hiposensibilidad (0–84) en 7 modalidades:', items: ['Visual', 'Auditiva', 'Gustativa', 'Olfativa', 'Táctil', 'Vestibular', 'Propioceptiva'] },
       cortes: ['<55: Perfil sensorial dentro de rango esperado', '55–79: Sensibilidad sensorial elevada', '≥80: Sensibilidad sensorial atípica marcada (frecuente en adultos TEA/CEA)'],
       fortalezas: 'Desglosa hiper e hiporreactividad por modalidad sensorial, muy útil para adaptaciones ambientales.',
       limitaciones: 'No es diagnóstica de TEA aisladamente (puede elevarse en migraña, ansiedad o TDAH).',
@@ -316,7 +326,7 @@ window.ManualUI = (function () {
       key: 'ocir', grupo: 'TOC', titulo: 'OCI-R — Inventario Obsesivo-Compulsivo Revisado',
       modalidad: 'Autorreporte (18 ítems · último mes)', autor: 'Foa, Huppert, Leiberg et al. (2002)',
       licencia: 'Uso clínico e investigación académica libre con atribución.',
-      estructura: '18 ítems 0–4 (rango 0–72) en 6 subescalas de 3 ítems: Lavado, Obsesión, Acumulación, Orden/Simetría, Comprobación y Neutralización.',
+      estructura: { intro: '18 ítems (escala 0–4; rango 0–72) en 6 subescalas de 3 ítems:', items: ['Lavado', 'Obsesión', 'Acumulación', 'Orden / Simetría', 'Comprobación', 'Neutralización'] },
       cortes: ['0–14: Negativo', '15–20: Síntomas obsesivo-compulsivos subsindrómicos', '≥21/72: Tamizaje positivo para TOC (corte clínico estándar)'],
       fortalezas: 'Breve, discrimina perfiles de síntomas obsesivo-compulsivos frente a rigidez TEA o rumiación ansiosa.',
       limitaciones: 'No mide tiempo ocupado ni grado de insight (complementar con Y-BOCS en consulta).',
@@ -327,7 +337,7 @@ window.ManualUI = (function () {
       key: 'ybocs', grupo: 'TOC', titulo: 'Y-BOCS — Escala de Obsesiones y Compulsiones de Yale-Brown',
       modalidad: 'Heteroadministrada en consulta (10 ítems · última semana)', autor: 'Goodman et al. (1989)',
       licencia: 'Uso clínico libre (consultar licencia si se distribuye en software comercial).',
-      estructura: '10 ítems 0–4 (rango 0–40): 5 ítems de Obsesiones (0–20) y 5 de Compulsiones (0–20) evaluando tiempo, interferencia, malestar, resistencia y control.',
+      estructura: { intro: '10 ítems (escala 0–4; rango 0–40) evaluando tiempo, interferencia, malestar, resistencia y control:', items: ['Obsesiones (ítems 1–5; rango 0–20)', 'Compulsiones (ítems 6–10; rango 0–20)'] },
       cortes: ['0–7: TOC subclínico / remisión', '8–15: TOC leve', '16–23: TOC moderado', '24–31: TOC grave', '32–40: TOC extremo'],
       fortalezas: 'Estándar de oro internacional para cuantificar gravedad y respuesta farmacológica/psicoterapéutica en TOC.',
       limitaciones: 'Evalúa gravedad y no el diagnóstico diferencial per se.',
@@ -338,7 +348,7 @@ window.ManualUI = (function () {
       key: 'spin', grupo: 'Ansiedad', titulo: 'SPIN — Inventario de Fobia Social',
       modalidad: 'Autorreporte (17 ítems · última semana)', autor: 'Connor, Davidson, Churchill et al. (2000)',
       licencia: 'Copyright Jonathan Davidson (uso clínico habitual; verificar licencia para plataformas comerciales).',
-      estructura: '17 ítems 0–4 (rango 0–68) que cubren Miedo (6 ítems), Evitación (7 ítems) y Síntomas físicos (4 ítems).',
+      estructura: { intro: '17 ítems (escala 0–4; rango 0–68) en 3 subescalas:', items: ['Miedo (6 ítems)', 'Evitación (7 ítems)', 'Síntomas físicos (4 ítems)'] },
       cortes: ['0–18: Sin ansiedad social significativa', '19–20: Corte de tamizaje positivo', '21–30: Ansiedad social leve', '31–40: Ansiedad social moderada', '41–50: Ansiedad social grave', '≥51: Ansiedad social muy grave'],
       fortalezas: 'Clave para diferenciar fobia social de falsos positivos en RAADS-14 o AQ-50.',
       limitaciones: 'Puede superponerse con incomodidad social secundaria a experiencias negativas en TEA o TDAH.',
@@ -349,7 +359,7 @@ window.ManualUI = (function () {
       key: 'pdss_sr', grupo: 'Ansiedad', titulo: 'PDSS-SR — Escala de Gravedad del Trastorno de Pánico',
       modalidad: 'Autorreporte (7 ítems · última semana)', autor: 'Houck, Spiegel, Shear & Rucci (2002)',
       licencia: 'Uso clínico e investigación académica con atribución.',
-      estructura: '7 ítems 0–4 (rango 0–28) que evalúan frecuencia, angustia, ansiedad anticipatoria, evitación agorafóbica, evitación interoceptiva e interferencia laboral y social.',
+      estructura: { intro: '7 ítems (escala 0–4; rango 0–28) sobre pánico y agorafobia:', items: ['Frecuencia de crisis', 'Angustia durante las crisis', 'Ansiedad anticipatoria', 'Evitación agorafóbica', 'Evitación interoceptiva', 'Interferencia laboral', 'Interferencia social'] },
       cortes: ['0–1: Sin síntomas de pánico', '2–5: Síntomas leves / limítrofes', '6–9: Trastorno de pánico moderado (≥6 corte clínico)', '10–15: Trastorno de pánico marcado', '≥16: Trastorno de pánico grave'],
       fortalezas: 'Sensible al cambio terapéutico semanal en crisis de pánico y agorafobia.',
       limitaciones: 'No evalúa causas médicas (tiroides, arritmias, estimulantes).',
@@ -382,7 +392,7 @@ window.ManualUI = (function () {
       key: 'itq', grupo: 'Trauma y regulación emocional', titulo: 'ITQ — Cuestionario Internacional de Trauma (CIE-11)',
       modalidad: 'Autorreporte (18 ítems · último mes)', autor: 'Cloitre, Shevlin, Brewin et al. (2018)',
       licencia: 'Dominio público — uso libre en clínica e investigación (International Trauma Consortium).',
-      estructura: '9 ítems de TEPT (3 clusters + 3 deterioro) y 9 ítems de Alteraciones de la Autoorganización / DSO (desregulación afectiva, autoconcepto negativo, dificultades vinculares + 3 deterioro).',
+      estructura: { intro: '18 ítems (CIE-11) divididos en 2 bloques:', items: ['Parte 1 — TEPT: 3 clusters + 3 ítems de deterioro funcional', 'Parte 2 — DSO (autoorganización): desregulación afectiva, autoconcepto negativo, dificultades vinculares + 3 deterioro'] },
       cortes: ['Criterio positivo de cluster: al menos un ítem ≥2', 'TEPT (CIE-11): cumple los 3 clusters de TEPT + deterioro funcional (ítem ≥2)', 'TEPT Complejo (CIE-11): cumple criterios de TEPT + los 3 clusters de DSO + deterioro funcional'],
       fortalezas: 'Operacionaliza directamente TEPT complejo de la CIE-11, clave en el diagnóstico diferencial con TLP y TDAH.',
       limitaciones: 'Requiere verificar historia de exposición traumática en entrevista.',
@@ -393,7 +403,7 @@ window.ManualUI = (function () {
       key: 'ders_sf', grupo: 'Trauma y regulación emocional', titulo: 'DERS-SF — Dificultades en la Regulación Emocional (Forma Breve)',
       modalidad: 'Autorreporte (18 ítems · escala 1–5)', autor: 'Kaufman, Xia, Fosco et al. (2016)',
       licencia: 'Uso libre en clínica e investigación académica con atribución.',
-      estructura: '18 ítems (ítems 1, 4 y 6 invertidos; rango 18–90) en 6 subescalas de 3 ítems: Conciencia, Claridad, No aceptación, Metas, Impulsos y Estrategias.',
+      estructura: { intro: '18 ítems (escala 1–5; ítems 1, 4 y 6 invertidos; rango 18–90) en 6 subescalas:', items: ['Conciencia emocional', 'Claridad emocional', 'No aceptación', 'Dificultades con metas', 'Control de impulsos', 'Acceso a estrategias'] },
       cortes: ['<45: Regulación emocional dentro de rango esperado', '45–54: Desregulación emocional moderada', '≥55: Desregulación emocional marcada (transdiagnóstica en TDAH, TB, TLP y trauma)'],
       fortalezas: 'Mide en detalle qué eslabón de la regulación emocional está comprometido y permite seguimiento longitudinal.',
       limitaciones: 'Es una medida dimensional transdiagnóstica, no específica de un único trastorno.',
@@ -426,7 +436,7 @@ window.ManualUI = (function () {
       key: 'salsex', grupo: 'Seguimiento psicofarmacológico', titulo: 'PRSexDQ-SALSEX — Disfunción Sexual por Psicofármacos',
       modalidad: 'Autorreporte (7 ítems · tratamiento actual)', autor: 'Montejo, García, Espada et al. (2000)',
       licencia: 'Uso clínico e investigación académica libre (validada originalmente en español).',
-      estructura: '2 ítems de tamizaje/reporte espontáneo + 5 ítems puntuados 0–3 (deseo, retraso orgásmico, anorgasmia, excitación y tolerabilidad/adherencia; rango 0–15).',
+      estructura: { intro: '7 ítems sobre medicación actual (rango 0–15 en ítems 3–7):', items: ['Ítems 1–2: Tamizaje y reporte espontáneo', 'Ítem 3: Disminución del deseo (libido)', 'Ítem 4: Retraso orgásmico', 'Ítem 5: Anorgasmia', 'Ítem 6: Dificultad de excitación', 'Ítem 7: Tolerabilidad y riesgo de abandono'] },
       cortes: ['0: Sin disfunción sexual reportada', '1–5: Disfunción sexual leve', '6–10: Disfunción sexual moderada', '11–15: Disfunción sexual grave', 'Ítem 7 ≥2: Mala o regular tolerabilidad (riesgo de abandono del tratamiento)'],
       fortalezas: 'Validada en español para psicofármacos y capta explícitamente el riesgo de suspensión por efectos sexuales.',
       limitaciones: 'No diferencia automáticamente disfunción basal depresiva de efecto adverso farmacológico.',
@@ -437,7 +447,7 @@ window.ManualUI = (function () {
       key: 'fibser', grupo: 'Seguimiento psicofarmacológico', titulo: 'FIBSER — Carga Global de Efectos Adversos',
       modalidad: 'Autorreporte (3 ítems · última semana)', autor: 'Wisniewski, Rush, Balasubramani et al. / STAR*D (2006)',
       licencia: 'Dominio público — uso libre (estudio STAR*D / NIMH).',
-      estructura: '3 ítems de 0 a 6 que miden Frecuencia, Intensidad e Interferencia/Carga de efectos adversos de la medicación.',
+      estructura: { intro: '3 ítems (escala 0–6) sobre efectos adversos de la última semana:', items: ['Frecuencia de efectos adversos', 'Intensidad máxima', 'Interferencia / carga en el funcionamiento diario'] },
       cortes: ['Interferencia (Ítem 3) 0–2: Efectos adversos aceptables / bien tolerados', 'Interferencia 3–4: Carga moderada a marcada (considerar ajuste de dosis o manejo de RAM)', 'Interferencia 5–6: Carga grave / intolerable (modificar esquema farmacológico)'],
       fortalezas: 'Se completa en menos de 30 segundos y cuantifica tolerabilidad longitudinalmente en cada control.',
       limitaciones: 'No identifica qué efecto adverso específico ocurre (indagar en consulta o comentarios).',
@@ -459,7 +469,7 @@ window.ManualUI = (function () {
       key: 'fast', grupo: 'Trastorno bipolar', titulo: 'FAST — Prueba Breve de Evaluación del Funcionamiento',
       modalidad: 'Heteroadministrada en consulta (24 ítems · últimos 15 días)', autor: 'Rosa, Sánchez-Moreno, Martínez-Arán et al. (2007)',
       licencia: 'Uso clínico e investigación académica libre (Hospital Clínic de Barcelona / Vieta et al.).',
-      estructura: '24 ítems puntuados 0–3 (rango 0–72) en 6 dominios: Autonomía, Laboral, Cognitivo, Finanzas, Relaciones interpersonales y Ocio.',
+      estructura: { intro: '24 ítems (escala 0–3; rango 0–72) en 6 dominios funcionales:', items: ['Autonomía', 'Laboral', 'Cognitivo', 'Finanzas', 'Relaciones interpersonales', 'Ocio'] },
       cortes: ['0–11: Sin deterioro funcional significativo', '12–20: Deterioro funcional leve', '21–40: Deterioro funcional moderado', '>40: Deterioro funcional grave'],
       fortalezas: 'Instrumento de referencia para evaluar recuperación funcional real en trastorno bipolar y depresión.',
       limitaciones: 'Requiere entrevista clínica breve (5–10 min).',
@@ -492,7 +502,7 @@ window.ManualUI = (function () {
         </div>
         <div class="manual-body" style="padding:8px 0 0;border-top:1px solid var(--border);">
           <div><div class="manual-section-title">Puntos de corte</div>${renderCutoffLines(entry.cortes)}</div>
-          ${entry.estructura ? `<div><div class="manual-section-title">Estructura</div><div>${esc(entry.estructura)}</div></div>` : ''}
+          ${entry.estructura ? `<div><div class="manual-section-title">Estructura</div>${renderEstructura(entry.estructura)}</div>` : ''}
           ${entry.fortalezas ? `<div><div class="manual-section-title">Puntos fuertes</div><div>${esc(entry.fortalezas)}</div></div>` : ''}
           ${entry.limitaciones ? `<div><div class="manual-section-title">Limitaciones y sesgos</div><div>${esc(entry.limitaciones)}</div></div>` : ''}
           ${entry.licencia ? `<div><div class="manual-section-title">Licencia (informativo)</div><div>${esc(entry.licencia)}</div></div>` : ''}
@@ -521,7 +531,7 @@ window.ManualUI = (function () {
         </div>
         <div id="manual-groups-wrap">
           ${groups.map(g => {
-            const list = ENTRIES.filter(e => e.grupo === g);
+            const _ord = ["diva5", "asrs_v11", "wurs25", "baars_infancia", "baars_actual", "aci_cds", "bdefs_lf", "bfis_lf", "raads14", "aq50", "raads_r", "cat_q", "gsq", "bipolarity_index", "ymrs", "fast", "mdq", "hcl32", "bsds", "cssrs", "madrs", "phq9", "gad7", "spin", "pdss_sr", "ybocs", "ocir", "isi", "rmeq", "ess", "pcl5", "itq", "ders_sf", "msi_bpd", "audit", "dast10", "bes", "who5", "fibser", "salsex"]; const list = ENTRIES.filter(e => e.grupo === g).sort((a, b) => (_ord.indexOf(a.key) === -1 ? 999 : _ord.indexOf(a.key)) - (_ord.indexOf(b.key) === -1 ? 999 : _ord.indexOf(b.key)));
             return `<section class="card manual-group-section" data-group="${esc(g)}">
               <h3 class="card-title" style="margin-bottom:12px;color:var(--primary);">${esc(g)}</h3>
               <div class="manual-grid">${list.map(e => {
@@ -535,7 +545,7 @@ window.ManualUI = (function () {
                   </summary>
                   <div class="manual-body">
                     <div><div class="manual-section-title">Puntos de corte</div>${renderCutoffLines(e.cortes)}</div>
-                    <div><div class="manual-section-title">Estructura</div><div>${esc(e.estructura)}</div></div>
+                    <div><div class="manual-section-title">Estructura</div>${renderEstructura(e.estructura)}</div>
                     <div><div class="manual-section-title">Puntos fuertes</div><div>${esc(e.fortalezas)}</div></div>
                     <div><div class="manual-section-title">Limitaciones y sesgos</div><div>${esc(e.limitaciones)}</div></div>
                     <div><div class="manual-section-title">Manejo de omisiones</div><div>${esc(e.omisiones)}</div></div>
