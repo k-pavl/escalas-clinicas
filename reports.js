@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Motor de Informes Clínicos Dobles (v1.5.0)
+ * Escalas Clínicas — Motor de Informes Clínicos Dobles (v1.5.1)
  * 1) Historia Clínica (PDF adjunto + texto editable): lenguaje médico formal, encuadre
  *    de fechas e informantes, síntesis de dominios afectados («sintomatología compatible con...»),
  *    tabla completa y gráficos SVG con puntos de corte (incluyendo Paciente y allegados).

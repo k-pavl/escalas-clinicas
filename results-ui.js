@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Pestaña Resultados y Gráficos (v1.5.0)
+ * Escalas Clínicas — Pestaña Resultados y Gráficos (v1.5.1)
  * - Orden clínico jerárquico: entrevistas en consulta primero (DIVA-5, C-SSRS, MADRS,
  *   Bipolarity Index, YMRS, FAST, Y-BOCS) y luego autorreportes (tamizaje → infancia → adultez → impacto).
  * - Multi-informante: encabezado agrupado por nombres, pastilla individual y fecha por columna.

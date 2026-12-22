@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Vista Paciente y Enlace Multi-Allegado (v1.5.0)
+ * Escalas Clínicas — Vista Paciente y Enlace Multi-Allegado (v1.5.1)
  * - Pantalla de bienvenida diferenciada (Cuestionario personal vs. Familiar / allegado).
  * - Títulos neutros descriptivos para evitar sesgos de respuesta o etiquetas diagnósticas crudas.
  * - Marco temporal explícito en las 37 escalas + barra fija compactable al desplazarse.

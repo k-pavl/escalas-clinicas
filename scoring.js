@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Motor Psicométrico, Semáforo por Ítem y Contraste Multi-Allegado (v1.5.0)
+ * Escalas Clínicas — Motor Psicométrico, Semáforo por Ítem y Contraste Multi-Allegado (v1.5.1)
  * Terminología psiquiátrica estándar (DSM-5-TR / OMS).
  * Incluye 37 escalas autoadministradas + 7 entrevistas heteroadministradas en consulta.
  * Helpers v1.5.0: concordancia de pronombres, orden jerárquico de allegados y ventana temporal.

@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Manual de Escalas (40 instrumentos) y Ventanas de Ayuda (?) (v1.5.0)
+ * Escalas Clínicas — Manual de Escalas (40 instrumentos) y Ventanas de Ayuda (?) (v1.5.1)
  * - Puntos de corte presentados con cada rango en una línea independiente.
  * - Licencia mostrada únicamente como texto simple al desplegar la ficha (sin etiquetas de color ni filtro).
  * - Apertura exclusiva tipo acordeón: abrir una escala cierra automáticamente las demás.

@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Pestaña Respuestas y Comentarios (v1.5.0)
+ * Escalas Clínicas — Pestaña Respuestas y Comentarios (v1.5.1)
  * - Orden clínico consistente (infancia → adultez → tamizajes → seguimiento).
  * - Jerarquía automática de allegados + ventana temporal configurable (±30 días por defecto;
  *   BAARS-IV Infancia siempre muestra todos los allegados con datos de niñez).

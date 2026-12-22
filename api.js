@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.5.0)
+ * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.5.1)
  */
 window.AppAPI = (function () {
   'use strict';

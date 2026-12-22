@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Pestaña Configuración (v1.5.0)
+ * Escalas Clínicas — Pestaña Configuración (v1.5.1)
  * - Chequeo simultáneo de versión Frontend / Backend con aviso de desfasaje.
  * - Botón "Cerrar sesión" reubicado acá desde la barra superior.
  * - Ventana temporal configurable para emparejamiento con allegados (defecto ±30 días).

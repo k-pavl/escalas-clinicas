@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Panel Profesional Núcleo (v1.5.0)
+ * Escalas Clínicas — Panel Profesional Núcleo (v1.5.1)
  * - Módulo liviano: delega Resultados a results-ui.js y Respuestas a responses-ui.js.
  * - Escalas asignadas con estados claros (Sin empezar · En proceso · Finalizada),
  *   filtros rápidos y desglose de avance por cada escala incluida.
@@ -75,9 +75,38 @@ window.ClinicianUI = (function () {
   // ===========================================================================
   // AUTENTICACIÓN AUTOMÁTICA (30 DÍAS + login_hint + button_auto_select)
   // ===========================================================================
+  let authAttemptFailed = false;
+  let isAuthenticating = false;
+
+  function renderRenderErrorScreen(err) {
+    document.body.classList.remove('mobile-detail-open');
+    const msg = (err && err.message) ? err.message : String(err || 'Error desconocido');
+    document.getElementById('app').innerHTML = `
+      <header class="topbar"><div class="topbar-inner">
+        <div><h1 class="brand-title">${esc(window.APP_CONFIG.APP_SHORT_NAME)}</h1><p class="brand-sub">Error de visualización</p></div>
+      </div></header>
+      <main class="container">
+        <div class="card" style="max-width:520px;margin:28px auto;">
+          <h2 class="card-title">No se pudo mostrar el panel</h2>
+          <p class="card-desc" style="margin-top:6px;">La sesión inició correctamente, pero ocurrió un error al dibujar la pantalla (suele ocurrir si algún archivo quedó incompleto en caché).</p>
+          <div class="alert-banner alert-danger" style="margin-top:12px;font-family:monospace;font-size:0.82rem;word-break:break-word;">${esc(msg)}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+            <button type="button" class="btn btn-primary" id="btn-retry-render">Reintentar</button>
+            <button type="button" class="btn" id="btn-force-reload">Recargar página</button>
+          </div>
+        </div>
+      </main>`;
+    const rr = document.getElementById('btn-retry-render');
+    if (rr) rr.addEventListener('click', () => { try { renderApp(); } catch (e) { renderRenderErrorScreen(e); } });
+    const fr = document.getElementById('btn-force-reload');
+    if (fr) fr.addEventListener('click', () => window.location.reload());
+  }
+
   function renderAuthScreen(errMsg) {
     document.body.classList.remove('mobile-detail-open');
+    isAuthenticating = false;
     const cfg = window.APP_CONFIG;
+    const disableAuto = !!errMsg || authAttemptFailed;
     document.getElementById('app').innerHTML = `
       <header class="topbar"><div class="topbar-inner">
         <div><h1 class="brand-title">${esc(cfg.APP_HEADER_TITLE)}</h1><p class="brand-sub">Acceso exclusivo para el profesional</p></div>
@@ -93,13 +122,26 @@ window.ClinicianUI = (function () {
         </div>
       </main>`;
 
+    let tries = 0;
     const initGsi = () => {
-      if (!window.google || !window.google.accounts || !window.google.accounts.id) { setTimeout(initGsi, 250); return; }
+      if (!document.getElementById('gsi-button-slot')) return;
+      if (!window.google || !window.google.accounts || !window.google.accounts.id) {
+        if (++tries < 40) setTimeout(initGsi, 250);
+        return;
+      }
+      if (disableAuto) {
+        try { window.google.accounts.id.cancel(); window.google.accounts.id.disableAutoSelect(); } catch (e) {}
+      }
       let savedHint = '';
       try { savedHint = localStorage.getItem('ec_last_email') || ''; } catch (e) {}
       const initOpts = {
-        client_id: cfg.GOOGLE_CLIENT_ID, auto_select: true, button_auto_select: true, itp_support: true,
+        client_id: cfg.GOOGLE_CLIENT_ID,
+        auto_select: !disableAuto,
+        button_auto_select: !disableAuto,
+        itp_support: true,
         callback: async (response) => {
+          if (isAuthenticating || !response || !response.credential) return;
+          isAuthenticating = true;
           try {
             const payload = JSON.parse(atob(response.credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
             if (payload && payload.email) localStorage.setItem('ec_last_email', payload.email);
@@ -112,22 +154,40 @@ window.ClinicianUI = (function () {
       window.google.accounts.id.initialize(initOpts);
       const slot = document.getElementById('gsi-button-slot');
       if (slot) window.google.accounts.id.renderButton(slot, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular' });
-      try { window.google.accounts.id.prompt(); } catch (e) {}
+      if (!disableAuto) {
+        try { window.google.accounts.id.prompt(); } catch (e) {}
+      }
     };
     initGsi();
   }
 
   async function loadBootstrap() {
     document.getElementById('app').innerHTML = '<div class="boot-screen"><div class="spinner"></div><p>Cargando panel clínico...</p></div>';
+    let res;
     try {
-      const res = await window.AppAPI.clinicianBootstrap();
-      state.data = res; state.authenticated = true;
-      if (!state._exportSelectedIds && res.pacientes) state._exportSelectedIds = res.pacientes.map(p => p.paciente_id);
-      if (!state.selectedPatientId && res.pacientes && res.pacientes.length) state.selectedPatientId = res.pacientes[0].paciente_id;
-      renderApp();
+      res = await window.AppAPI.clinicianBootstrap();
     } catch (err) {
-      if (err.code === 'UNAUTHORIZED') { window.AppAPI.clearAllAuth(); renderAuthScreen(err.message); }
-      else renderAuthScreen('No se pudo conectar con el servidor: ' + err.message);
+      authAttemptFailed = true;
+      isAuthenticating = false;
+      if (err && err.code === 'UNAUTHORIZED') {
+        window.AppAPI.clearAllAuth();
+        renderAuthScreen(err.message);
+      } else {
+        renderAuthScreen('No se pudo conectar con el servidor: ' + (err && err.message ? err.message : String(err)));
+      }
+      return;
+    }
+    authAttemptFailed = false;
+    isAuthenticating = false;
+    state.data = res;
+    state.authenticated = true;
+    if (!state._exportSelectedIds && res.pacientes) state._exportSelectedIds = res.pacientes.map(p => p.paciente_id);
+    if (!state.selectedPatientId && res.pacientes && res.pacientes.length) state.selectedPatientId = res.pacientes[0].paciente_id;
+    try {
+      renderApp();
+    } catch (renderErr) {
+      console.error('Error al renderizar panel clínico:', renderErr);
+      renderRenderErrorScreen(renderErr);
     }
   }
 
