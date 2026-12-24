@@ -1,13 +1,14 @@
 /**
- * Escalas Clínicas — Motor de Gráficos SVG Nativos (v1.5.1)
- * - Paleta adaptativa suavizada por variables CSS (claro papel mate, oscuro pizarra e impresión).
- * - Barras verticales y horizontales agrupadas multi-informante (Paciente + todos los allegados).
+ * Escalas Clínicas — Motor de Gráficos SVG + Barras HTML Nativas (v1.7.0)
+ * - Barras nativas HTML/CSS con marcadores de corte para escalas de un puntaje (lectura nítida en celular).
+ * - Fuentes SVG ampliadas (12–13.5) para gráficos multidimensionales, multi-informante e impresión A4.
+ * - Soporte horizontal completo para BDEFS-LF y gráfico multi-curva para BAARS-IV Actual longitudinal.
  */
 window.AppCharts = (function () {
   'use strict';
 
   const PARTICIPANT_VARS = ['var(--ch-p0)', 'var(--ch-p1)', 'var(--ch-p2)', 'var(--ch-p3)', 'var(--ch-p4)', 'var(--ch-p5)', 'var(--ch-p6)'];
-  function escXml(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function escXml(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function getParticipantColor(idx) { return PARTICIPANT_VARS[idx % PARTICIPANT_VARS.length]; }
 
   function resolveColor(c) {
@@ -19,11 +20,47 @@ window.AppCharts = (function () {
     return c;
   }
 
+  /**
+   * Barra horizontal nativa en HTML/CSS para escalas de un único puntaje.
+   * Mantiene tamaño real de letra del dispositivo (13–14 px nítidos en celular).
+   */
+  function htmlSingleBar(item, maxVal, options) {
+    const opts = options || {}, cutoffs = opts.cutoffs || [];
+    const val = (item && item.value !== null && item.value !== undefined) ? Number(item.value) : null;
+    const pct = val !== null ? Math.max(0, Math.min(100, (val / maxVal) * 100)) : 0;
+    const col = resolveColor((item && item.color) || opts.color || 'var(--ch-p0)');
+    const valLabel = (item && item.valLabel !== undefined) ? item.valLabel : (val !== null ? `${String(val).replace('.', ',')} / ${maxVal}` : 'Sin dato');
+
+    const cutsHtml = cutoffs
+      .filter(c => c && c.value !== undefined && c.value >= 0 && c.value <= maxVal)
+      .map(c => {
+        const cp = Math.max(2, Math.min(98, (c.value / maxVal) * 100));
+        const cCol = resolveColor(c.color || 'warn');
+        const alignClass = cp < 16 ? 'is-left' : (cp > 84 ? 'is-right' : '');
+        return `<span class="hbar-cut-line" style="left:${cp.toFixed(1)}%;border-color:${cCol};"></span>
+                <span class="hbar-cut-lbl ${alignClass}" style="left:${cp.toFixed(1)}%;color:${cCol};">${escXml(c.label)}</span>`;
+      }).join('');
+
+    return `
+      <div class="hbar-native">
+        <div class="hbar-native-top">
+          <span class="hbar-native-label">${escXml((item && item.label) || '')}</span>
+          <strong class="hbar-native-val">${escXml(valLabel)}</strong>
+        </div>
+        <div class="hbar-track-wrap ${cutoffs.length ? 'has-cuts' : ''}">
+          <div class="hbar-track">
+            ${val !== null ? `<div class="hbar-fill" style="width:${Math.max(2, pct).toFixed(1)}%;background:${col};"></div>` : ''}
+            ${cutsHtml}
+          </div>
+        </div>
+      </div>`;
+  }
+
   function svgGroupedVerticalBars(categories, series, options) {
     const opts = options || {}, maxVal = opts.maxVal || 9, cutoffs = opts.cutoffs || [], yUnit = opts.yUnit || '';
     const activeSeries = (series || []).filter(Boolean);
     const showLegend = !!opts.showLegend && activeSeries.length > 1;
-    const w = 560, h = (opts.height || 230) + (showLegend ? 20 : 0), padL = 42, padR = 16, padT = showLegend ? 42 : 26, padB = 46;
+    const w = 620, h = (opts.height || 245) + (showLegend ? 24 : 0), padL = 48, padR = 18, padT = showLegend ? 46 : 28, padB = 52;
     const plotW = w - padL - padR, plotH = h - padT - padB;
     const nCat = Math.max(1, categories.length), nSer = Math.max(1, activeSeries.length);
     const groupW = plotW / nCat;
@@ -34,25 +71,25 @@ window.AppCharts = (function () {
       let lx = padL;
       activeSeries.forEach(ser => {
         const col = getParticipantColor(ser.idx);
-        svg += `<rect x="${lx}" y="8" width="10" height="10" rx="2" fill="${col}"/>`;
-        svg += `<text x="${lx + 14}" y="17" font-size="10.2" font-weight="700" fill="currentColor">${escXml(ser.label)}</text>`;
-        lx += Math.max(76, String(ser.label || '').length * 6.8 + 26);
+        svg += `<rect x="${lx}" y="8" width="12" height="12" rx="2.5" fill="${col}"/>`;
+        svg += `<text x="${lx + 16}" y="18.5" font-size="12" font-weight="700" fill="currentColor">${escXml(ser.label)}</text>`;
+        lx += Math.max(92, String(ser.label || '').length * 7.8 + 30);
       });
     }
 
     for (let s = 0; s <= 4; s++) {
       const val = (maxVal / 4) * s, y = padT + plotH - (val / maxVal) * plotH;
       svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity="${s === 0 ? '0.26' : '0.1'}" stroke-width="1"/>`;
-      svg += `<text x="${padL - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="currentColor" opacity="0.68">${escXml((Number.isInteger(val) ? String(val) : val.toFixed(1).replace('.', ',')) + yUnit)}</text>`;
+      svg += `<text x="${padL - 8}" y="${(y + 4.5).toFixed(1)}" text-anchor="end" font-size="11.8" fill="currentColor" opacity="0.72">${escXml((Number.isInteger(val) ? String(val) : val.toFixed(1).replace('.', ',')) + yUnit)}</text>`;
     }
 
     if (!activeSeries.length) {
-      return svg + `<text x="${w / 2}" y="${padT + plotH / 2}" text-anchor="middle" font-size="11.5" fill="currentColor" opacity="0.6">Seleccioná al menos un participante para visualizar el gráfico</text></svg>`;
+      return svg + `<text x="${w / 2}" y="${padT + plotH / 2}" text-anchor="middle" font-size="13" fill="currentColor" opacity="0.6">Seleccioná al menos un participante para visualizar el gráfico</text></svg>`;
     }
 
-    const gap = nSer > 3 ? 3 : 5;
-    const usableW = Math.min(groupW * 0.78, nSer * 38 + (nSer - 1) * gap);
-    const barW = Math.max(10, Math.min(38, (usableW - gap * (nSer - 1)) / nSer));
+    const gap = nSer > 3 ? 4 : 6;
+    const usableW = Math.min(groupW * 0.8, nSer * 44 + (nSer - 1) * gap);
+    const barW = Math.max(12, Math.min(44, (usableW - gap * (nSer - 1)) / nSer));
     const totalBarsW = nSer * barW + (nSer - 1) * gap;
 
     categories.forEach((cat, cIdx) => {
@@ -61,25 +98,25 @@ window.AppCharts = (function () {
       activeSeries.forEach((ser, sIdx) => {
         const rawVal = ser.values[cIdx], bx = startX + sIdx * (barW + gap);
         if (rawVal === null || rawVal === undefined) {
-          svg += `<text x="${(bx + barW / 2).toFixed(1)}" y="${(padT + plotH - 6).toFixed(1)}" text-anchor="middle" font-size="9" fill="currentColor" opacity="0.45">—</text>`;
+          svg += `<text x="${(bx + barW / 2).toFixed(1)}" y="${(padT + plotH - 6).toFixed(1)}" text-anchor="middle" font-size="11" fill="currentColor" opacity="0.45">—</text>`;
         } else {
           const v = Math.max(0, Math.min(maxVal, Number(rawVal))), bh = (v / maxVal) * plotH, by = padT + plotH - bh;
           const col = ser.barColors && ser.barColors[cIdx] ? resolveColor(ser.barColors[cIdx]) : getParticipantColor(ser.idx);
           const lbl = ser.valLabels && ser.valLabels[cIdx] !== undefined ? ser.valLabels[cIdx] : String(rawVal).replace('.', ',');
-          svg += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, bh).toFixed(1)}" rx="3" fill="${col}"/>`;
-          svg += `<text x="${(bx + barW / 2).toFixed(1)}" y="${(by - 4).toFixed(1)}" text-anchor="middle" font-size="${nSer > 3 ? '9.2' : '10.2'}" font-weight="700" fill="currentColor">${escXml(lbl)}</text>`;
+          svg += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(3, bh).toFixed(1)}" rx="3" fill="${col}"/>`;
+          svg += `<text x="${(bx + barW / 2).toFixed(1)}" y="${(by - 5).toFixed(1)}" text-anchor="middle" font-size="${nSer > 3 ? '10.8' : '12'}" font-weight="700" fill="currentColor">${escXml(lbl)}</text>`;
         }
       });
       String(cat.label || '').split('\n').forEach((ln, li) => {
-        svg += `<text x="${cx.toFixed(1)}" y="${(padT + plotH + 15 + li * 13).toFixed(1)}" text-anchor="middle" font-size="10.2" font-weight="600" fill="currentColor" opacity="0.88">${escXml(ln)}</text>`;
+        svg += `<text x="${cx.toFixed(1)}" y="${(padT + plotH + 18 + li * 15).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" opacity="0.9">${escXml(ln)}</text>`;
       });
     });
 
     cutoffs.forEach(c => {
       if (c.value === undefined || c.value > maxVal) return;
       const cy = padT + plotH - (c.value / maxVal) * plotH, col = resolveColor(c.color || 'warn');
-      svg += `<line x1="${padL}" y1="${cy.toFixed(1)}" x2="${w - padR}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.4" stroke-dasharray="5 4"/>`;
-      if (c.label) svg += `<text x="${w - padR}" y="${(cy - 4).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="700" fill="${col}">${escXml(c.label)}</text>`;
+      svg += `<line x1="${padL}" y1="${cy.toFixed(1)}" x2="${w - padR}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+      if (c.label) svg += `<text x="${w - padR}" y="${(cy - 5).toFixed(1)}" text-anchor="end" font-size="11.2" font-weight="700" fill="${col}">${escXml(c.label)}</text>`;
     });
 
     return svg + '</svg>';
@@ -98,49 +135,53 @@ window.AppCharts = (function () {
     const activeSeries = (series || []).filter(Boolean);
     const showLegend = !!opts.showLegend && activeSeries.length > 1;
     const nSer = Math.max(1, activeSeries.length);
-    const barH = nSer === 1 ? 12 : (nSer === 2 ? 9.5 : 8);
-    const barGap = nSer === 1 ? 0 : 2.5;
-    const rowH = Math.max(24, nSer * (barH + barGap) + 9);
-    const padL = 178, padR = 46, padT = (cutoffs.length ? 22 : 10) + (showLegend ? 20 : 0), w = 560;
+    const barH = nSer === 1 ? 15 : (nSer === 2 ? 12 : 10);
+    const barGap = nSer === 1 ? 0 : 3;
+    const rowH = Math.max(30, nSer * (barH + barGap) + 12);
+    const padL = opts.padL || 205, padR = 58, padT = (cutoffs.length ? 26 : 12) + (showLegend ? 24 : 0), w = 620;
     const h = padT + categories.length * rowH + 12, plotW = w - padL - padR;
 
     if (!activeSeries.length) {
-      return `<svg viewBox="0 0 ${w} 80" style="width:100%;height:auto;display:block;"><text x="${w/2}" y="44" text-anchor="middle" font-size="11.5" fill="currentColor" opacity="0.6">Seleccioná al menos un participante para visualizar el gráfico</text></svg>`;
+      return `<svg viewBox="0 0 ${w} 86" style="width:100%;height:auto;display:block;"><text x="${w/2}" y="48" text-anchor="middle" font-size="13" fill="currentColor" opacity="0.6">Seleccioná al menos un participante para visualizar el gráfico</text></svg>`;
     }
 
     let svg = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Gráfico horizontal" style="width:100%;height:auto;display:block;">`;
     if (showLegend) {
       let lx = padL;
       activeSeries.forEach(ser => {
-        svg += `<rect x="${lx}" y="6" width="10" height="10" rx="2" fill="${getParticipantColor(ser.idx)}"/>`;
-        svg += `<text x="${lx + 14}" y="15" font-size="10" font-weight="700" fill="currentColor">${escXml(ser.label)}</text>`;
-        lx += Math.max(76, String(ser.label || '').length * 6.8 + 26);
+        svg += `<rect x="${lx}" y="6" width="12" height="12" rx="2.5" fill="${getParticipantColor(ser.idx)}"/>`;
+        svg += `<text x="${lx + 16}" y="16.5" font-size="12" font-weight="700" fill="currentColor">${escXml(ser.label)}</text>`;
+        lx += Math.max(92, String(ser.label || '').length * 7.8 + 30);
       });
     }
-    const cutTop = showLegend ? 24 : 4;
+    const cutTop = showLegend ? 26 : 4;
     cutoffs.forEach(c => {
       if (c.value === undefined || c.value > maxVal) return;
       const cx = padL + (c.value / maxVal) * plotW, col = resolveColor(c.color || 'warn');
-      svg += `<line x1="${cx.toFixed(1)}" y1="${padT - 6}" x2="${cx.toFixed(1)}" y2="${h - 8}" stroke="${col}" stroke-width="1.3" stroke-dasharray="4 3"/>`;
-      svg += `<text x="${cx.toFixed(1)}" y="${cutTop + 10}" text-anchor="middle" font-size="9.4" font-weight="700" fill="${col}">${escXml(c.label)}</text>`;
+      svg += `<line x1="${cx.toFixed(1)}" y1="${padT - 6}" x2="${cx.toFixed(1)}" y2="${h - 8}" stroke="${col}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+      svg += `<text x="${cx.toFixed(1)}" y="${cutTop + 12}" text-anchor="middle" font-size="11.2" font-weight="700" fill="${col}">${escXml(c.label)}</text>`;
     });
 
+    const warnCut = opts.warnCut !== undefined ? opts.warnCut : 5;
+    const alertCut = opts.alertCut !== undefined ? opts.alertCut : 7;
+
     categories.forEach((cat, cIdx) => {
-      const yTop = padT + cIdx * rowH, midY = yTop + (nSer * (barH + barGap)) / 2 + 3;
-      svg += `<text x="${padL - 8}" y="${midY.toFixed(1)}" text-anchor="end" font-size="10.4" fill="currentColor">${escXml(cat.label)}</text>`;
-      if (nSer > 1) svg += `<line x1="8" y1="${(yTop + rowH - 3).toFixed(1)}" x2="${w - 8}" y2="${(yTop + rowH - 3).toFixed(1)}" stroke="currentColor" stroke-opacity="0.07"/>`;
+      const yTop = padT + cIdx * rowH, midY = yTop + (nSer * (barH + barGap)) / 2 + 4;
+      svg += `<text x="${padL - 10}" y="${midY.toFixed(1)}" text-anchor="end" font-size="12.2" font-weight="600" fill="currentColor">${escXml(cat.label)}</text>`;
+      if (nSer > 1) svg += `<line x1="8" y1="${(yTop + rowH - 3).toFixed(1)}" x2="${w - 8}" y2="${(yTop + rowH - 3).toFixed(1)}" stroke="currentColor" stroke-opacity="0.08"/>`;
       activeSeries.forEach((ser, sIdx) => {
-        const by = yTop + 3 + sIdx * (barH + barGap), val = ser.values[cIdx], isNo = ser.isNo && ser.isNo[cIdx];
-        if (isNo) svg += `<text x="${padL + 5}" y="${(by + barH - 1).toFixed(1)}" font-size="8.8" fill="currentColor" opacity="0.5">NO</text>`;
-        else if (val === null || val === undefined) svg += `<text x="${padL + 5}" y="${(by + barH - 1).toFixed(1)}" font-size="8.8" fill="currentColor" opacity="0.45">s/d</text>`;
+        const by = yTop + 4 + sIdx * (barH + barGap), val = ser.values[cIdx], isNo = ser.isNo && ser.isNo[cIdx];
+        if (isNo) svg += `<text x="${padL + 6}" y="${(by + barH - 1).toFixed(1)}" font-size="10.8" fill="currentColor" opacity="0.52">NO</text>`;
+        else if (val === null || val === undefined) svg += `<text x="${padL + 6}" y="${(by + barH - 1).toFixed(1)}" font-size="10.8" fill="currentColor" opacity="0.45">s/d</text>`;
         else {
-          const bw = Math.max(3, (Math.max(0, Math.min(maxVal, Number(val))) / maxVal) * plotW);
+          const bw = Math.max(4, (Math.max(0, Math.min(maxVal, Number(val))) / maxVal) * plotW);
           const col = nSer === 1
-            ? (opts.singlePalette === 'calm' ? 'var(--ch-p0)' : (Number(val) >= 7 ? 'var(--ch-alert)' : (Number(val) >= 5 ? 'var(--ch-warn)' : 'var(--ch-p0)')))
+            ? (opts.singlePalette === 'calm' ? 'var(--ch-p0)' : (Number(val) >= alertCut ? 'var(--ch-alert)' : (Number(val) >= warnCut ? 'var(--ch-warn)' : 'var(--ch-p0)')))
             : getParticipantColor(ser.idx);
-          svg += `<rect x="${padL}" y="${by.toFixed(1)}" width="${plotW}" height="${barH}" rx="2.5" fill="currentColor" fill-opacity="0.06"/>`;
-          svg += `<rect x="${padL}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${barH}" rx="2.5" fill="${col}"/>`;
-          svg += `<text x="${(padL + bw + 5).toFixed(1)}" y="${(by + barH - 0.5).toFixed(1)}" font-size="${nSer > 2 ? '9' : '10'}" font-weight="700" fill="currentColor">${escXml(String(val).replace('.', ','))}</text>`;
+          const lbl = ser.valLabels && ser.valLabels[cIdx] !== undefined ? ser.valLabels[cIdx] : String(val).replace('.', ',');
+          svg += `<rect x="${padL}" y="${by.toFixed(1)}" width="${plotW}" height="${barH}" rx="3" fill="currentColor" fill-opacity="0.06"/>`;
+          svg += `<rect x="${padL}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${barH}" rx="3" fill="${col}"/>`;
+          svg += `<text x="${(padL + bw + 6).toFixed(1)}" y="${(by + barH - 1).toFixed(1)}" font-size="${nSer > 2 ? '11' : '12'}" font-weight="700" fill="currentColor">${escXml(lbl)}</text>`;
         }
       });
     });
@@ -150,53 +191,94 @@ window.AppCharts = (function () {
 
   function svgHorizontalBars(items, maxVal, options) {
     const opts = options || {}, cutoffs = opts.cutoffs || [];
-    const rowH = 24, padL = opts.padL || 178, padR = 52, padT = cutoffs.length ? 22 : 10, w = 560, h = padT + items.length * rowH + 10, plotW = w - padL - padR;
+    const rowH = 30, padL = opts.padL || 205, padR = 64, padT = cutoffs.length ? 26 : 12, w = 620, h = padT + items.length * rowH + 10, plotW = w - padL - padR;
     let svg = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Gráfico horizontal" style="width:100%;height:auto;display:block;">`;
     cutoffs.forEach(c => {
       if (c.value === undefined || c.value > maxVal) return;
       const cx = padL + (c.value / maxVal) * plotW, col = resolveColor(c.color || 'warn');
-      svg += `<line x1="${cx.toFixed(1)}" y1="${padT - 6}" x2="${cx.toFixed(1)}" y2="${h - 6}" stroke="${col}" stroke-width="1.3" stroke-dasharray="4 3"/>`;
-      svg += `<text x="${cx.toFixed(1)}" y="13" text-anchor="middle" font-size="9.4" font-weight="700" fill="${col}">${escXml(c.label)}</text>`;
+      svg += `<line x1="${cx.toFixed(1)}" y1="${padT - 6}" x2="${cx.toFixed(1)}" y2="${h - 6}" stroke="${col}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+      svg += `<text x="${cx.toFixed(1)}" y="16" text-anchor="middle" font-size="11.2" font-weight="700" fill="${col}">${escXml(c.label)}</text>`;
     });
     items.forEach((it, idx) => {
       const y = padT + idx * rowH;
-      svg += `<text x="${padL - 8}" y="${y + 14}" text-anchor="end" font-size="10.5" fill="currentColor">${escXml(it.label)}</text>`;
-      if (it.isNo) svg += `<text x="${padL + 6}" y="${y + 14}" font-size="9.8" fill="currentColor" opacity="0.52">NO (no corresponde)</text>`;
-      else if (it.value === null || it.value === undefined) svg += `<text x="${padL + 6}" y="${y + 14}" font-size="9.8" fill="currentColor" opacity="0.52">Sin dato</text>`;
+      svg += `<text x="${padL - 10}" y="${y + 18}" text-anchor="end" font-size="12.2" font-weight="600" fill="currentColor">${escXml(it.label)}</text>`;
+      if (it.isNo) svg += `<text x="${padL + 6}" y="${y + 18}" font-size="11.5" fill="currentColor" opacity="0.52">NO (no corresponde)</text>`;
+      else if (it.value === null || it.value === undefined) svg += `<text x="${padL + 6}" y="${y + 18}" font-size="11.5" fill="currentColor" opacity="0.52">Sin dato</text>`;
       else {
-        const bw = Math.max(3, (Math.max(0, Math.min(maxVal, Number(it.value))) / maxVal) * plotW);
+        const bw = Math.max(4, (Math.max(0, Math.min(maxVal, Number(it.value))) / maxVal) * plotW);
         const col = resolveColor(it.color || opts.color || 'var(--ch-p0)');
-        svg += `<rect x="${padL}" y="${y + 4}" width="${plotW}" height="12" rx="3" fill="currentColor" fill-opacity="0.065"/>`;
-        svg += `<rect x="${padL}" y="${y + 4}" width="${bw.toFixed(1)}" height="12" rx="3" fill="${col}"/>`;
-        svg += `<text x="${(padL + bw + 6).toFixed(1)}" y="${y + 14}" font-size="10.5" font-weight="700" fill="currentColor">${escXml(it.valLabel !== undefined ? it.valLabel : String(it.value))}</text>`;
+        svg += `<rect x="${padL}" y="${y + 6}" width="${plotW}" height="15" rx="3.5" fill="currentColor" fill-opacity="0.065"/>`;
+        svg += `<rect x="${padL}" y="${y + 6}" width="${bw.toFixed(1)}" height="15" rx="3.5" fill="${col}"/>`;
+        svg += `<text x="${(padL + bw + 7).toFixed(1)}" y="${y + 18}" font-size="12.2" font-weight="700" fill="currentColor">${escXml(it.valLabel !== undefined ? it.valLabel : String(it.value))}</text>`;
       }
     });
     return svg + '</svg>';
   }
 
   function svgLineChart(points, maxVal, unitLabel, cutoff) {
-    const w = 560, h = 215, padL = 42, padR = 24, padT = 22, padB = 34, plotW = w - padL - padR, plotH = h - padT - padB;
+    const w = 620, h = 235, padL = 48, padR = 26, padT = 26, padB = 38, plotW = w - padL - padR, plotH = h - padT - padB;
     let svg = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Evolución longitudinal" style="width:100%;height:auto;display:block;">`;
     for (let i = 0; i <= 4; i++) {
       const y = padT + (plotH * i) / 4, val = (maxVal * (4 - i)) / 4;
       svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity="0.12"/>`;
-      svg += `<text x="${padL - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="currentColor" opacity="0.68">${Number.isInteger(val) ? val : val.toFixed(1).replace('.', ',')}</text>`;
+      svg += `<text x="${padL - 8}" y="${(y + 4.5).toFixed(1)}" text-anchor="end" font-size="11.8" fill="currentColor" opacity="0.72">${Number.isInteger(val) ? val : val.toFixed(1).replace('.', ',')}</text>`;
     }
     if (cutoff && cutoff.value !== undefined && cutoff.value <= maxVal) {
       const cy = padT + plotH - (cutoff.value / maxVal) * plotH, col = resolveColor(cutoff.color || 'warn');
-      svg += `<line x1="${padL}" y1="${cy.toFixed(1)}" x2="${w - padR}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.4" stroke-dasharray="5 4"/>`;
-      if (cutoff.label) svg += `<text x="${w - padR}" y="${(cy - 4).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="700" fill="${col}">${escXml(cutoff.label)}</text>`;
+      svg += `<line x1="${padL}" y1="${cy.toFixed(1)}" x2="${w - padR}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+      if (cutoff.label) svg += `<text x="${w - padR}" y="${(cy - 5).toFixed(1)}" text-anchor="end" font-size="11.2" font-weight="700" fill="${col}">${escXml(cutoff.label)}</text>`;
     }
-    if (!points.length) return svg + `<text x="${w / 2}" y="${h / 2}" text-anchor="middle" font-size="12" fill="currentColor" opacity="0.6">Sin mediciones registradas</text></svg>`;
+    if (!points.length) return svg + `<text x="${w / 2}" y="${h / 2}" text-anchor="middle" font-size="13" fill="currentColor" opacity="0.6">Sin mediciones registradas</text></svg>`;
     const coords = points.map((p, idx) => ({ ...p, x: points.length === 1 ? padL + plotW / 2 : padL + (plotW * idx) / (points.length - 1), y: padT + plotH - (Math.min(maxVal, Math.max(0, p.value)) / maxVal) * plotH }));
-    if (coords.length > 1) svg += `<path d="${coords.map((c, i) => (i === 0 ? 'M' : 'L') + c.x.toFixed(1) + ',' + c.y.toFixed(1)).join(' ')}" fill="none" stroke="var(--ch-p0)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (coords.length > 1) svg += `<path d="${coords.map((c, i) => (i === 0 ? 'M' : 'L') + c.x.toFixed(1) + ',' + c.y.toFixed(1)).join(' ')}" fill="none" stroke="var(--ch-p0)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`;
     coords.forEach(c => {
-      svg += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="var(--ch-p1)" stroke="var(--surface)" stroke-width="1.6"/>`;
-      svg += `<text x="${c.x.toFixed(1)}" y="${(c.y - 9).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="currentColor">${escXml(String(c.value).replace('.', ',') + (unitLabel || ''))}</text>`;
-      svg += `<text x="${c.x.toFixed(1)}" y="${h - 10}" text-anchor="middle" font-size="10" fill="currentColor" opacity="0.72">${escXml(c.label)}</text>`;
+      svg += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="5" fill="var(--ch-p1)" stroke="var(--surface)" stroke-width="1.8"/>`;
+      svg += `<text x="${c.x.toFixed(1)}" y="${(c.y - 10).toFixed(1)}" text-anchor="middle" font-size="12.2" font-weight="700" fill="currentColor">${escXml(String(c.value).replace('.', ',') + (unitLabel || ''))}</text>`;
+      svg += `<text x="${c.x.toFixed(1)}" y="${h - 10}" text-anchor="middle" font-size="11.5" fill="currentColor" opacity="0.78">${escXml(c.label)}</text>`;
     });
     return svg + '</svg>';
   }
 
-  return { getParticipantColor, svgGroupedVerticalBars, svgVerticalBars, svgGroupedHorizontalBars, svgHorizontalBars, svgLineChart };
+  function svgMultiLineChart(seriesList, maxVal, unitLabel, cutoff) {
+    const valid = (seriesList || []).filter(s => s && s.points && s.points.length);
+    const w = 620, h = 258, padL = 48, padR = 26, padT = 44, padB = 38, plotW = w - padL - padR, plotH = h - padT - padB;
+    let svg = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Evolución comparada" style="width:100%;height:auto;display:block;">`;
+    let lx = padL;
+    valid.forEach((s, si) => {
+      const col = getParticipantColor(s.idx !== undefined ? s.idx : si);
+      svg += `<rect x="${lx}" y="8" width="12" height="12" rx="2.5" fill="${col}"/>`;
+      svg += `<text x="${lx + 16}" y="18.5" font-size="12" font-weight="700" fill="currentColor">${escXml(s.label)}</text>`;
+      lx += Math.max(105, String(s.label || '').length * 7.8 + 30);
+    });
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (plotH * i) / 4, val = (maxVal * (4 - i)) / 4;
+      svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity="0.12"/>`;
+      svg += `<text x="${padL - 8}" y="${(y + 4.5).toFixed(1)}" text-anchor="end" font-size="11.8" fill="currentColor" opacity="0.72">${Number.isInteger(val) ? val : val.toFixed(1).replace('.', ',')}</text>`;
+    }
+    if (cutoff && cutoff.value !== undefined && cutoff.value <= maxVal) {
+      const cy = padT + plotH - (cutoff.value / maxVal) * plotH, col = resolveColor(cutoff.color || 'warn');
+      svg += `<line x1="${padL}" y1="${cy.toFixed(1)}" x2="${w - padR}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+      if (cutoff.label) svg += `<text x="${w - padR}" y="${(cy - 5).toFixed(1)}" text-anchor="end" font-size="11.2" font-weight="700" fill="${col}">${escXml(cutoff.label)}</text>`;
+    }
+    if (!valid.length) return svg + `<text x="${w / 2}" y="${h / 2}" text-anchor="middle" font-size="13" fill="currentColor" opacity="0.6">Sin mediciones suficientes</text></svg>`;
+    const refPts = valid[0].points;
+    refPts.forEach((p, idx) => {
+      const x = refPts.length === 1 ? padL + plotW / 2 : padL + (plotW * idx) / (refPts.length - 1);
+      svg += `<text x="${x.toFixed(1)}" y="${h - 10}" text-anchor="middle" font-size="11.5" fill="currentColor" opacity="0.78">${escXml(p.label)}</text>`;
+    });
+    valid.forEach((s, si) => {
+      const col = getParticipantColor(s.idx !== undefined ? s.idx : si);
+      const pts = s.points;
+      const coords = pts.map((p, idx) => ({ ...p, x: pts.length === 1 ? padL + plotW / 2 : padL + (plotW * idx) / (pts.length - 1), y: padT + plotH - (Math.min(maxVal, Math.max(0, p.value)) / maxVal) * plotH }));
+      if (coords.length > 1) svg += `<path d="${coords.map((c, i) => (i === 0 ? 'M' : 'L') + c.x.toFixed(1) + ',' + c.y.toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+      coords.forEach(c => {
+        const yOff = si === 0 ? -10 : (si === 1 ? 16 : -10);
+        svg += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="${col}" stroke="var(--surface)" stroke-width="1.6"/>`;
+        svg += `<text x="${c.x.toFixed(1)}" y="${(c.y + yOff).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${col}">${escXml(String(c.value).replace('.', ',') + (unitLabel || ''))}</text>`;
+      });
+    });
+    return svg + '</svg>';
+  }
+
+  return { getParticipantColor, htmlSingleBar, svgGroupedVerticalBars, svgVerticalBars, svgGroupedHorizontalBars, svgHorizontalBars, svgLineChart, svgMultiLineChart };
 })();

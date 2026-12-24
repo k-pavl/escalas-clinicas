@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * ESCALAS CLÍNICAS — CONFIGURACIÓN DEL FRONTEND (v1.6.0)
+ * ESCALAS CLÍNICAS — CONFIGURACIÓN DEL FRONTEND (v1.7.0)
  * ============================================================================
  * Precompletado con tu URL de Apps Script y Google Client ID.
  * Subí este archivo junto con el resto de frontend/ a GitHub Pages.
@@ -14,5 +14,5 @@ window.APP_CONFIG = {
   CLINICIAN_NAME: 'Pablo Fleitas Rumak',
   CLINICIAN_SUBTITLE: 'Médico psiquiatra',
   PATIENT_CODE_PREFIX: 'P',
-  APP_VERSION: '1.6.0'
+  APP_VERSION: '1.7.0'
 };

@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Manual de Escalas (40 instrumentos) y Ventanas de Ayuda (?) (v1.5.1)
+ * Escalas Clínicas — Manual de Escalas (40 instrumentos) y Ventanas de Ayuda (?) (v1.7.0)
  * - Puntos de corte presentados con cada rango en una línea independiente.
  * - Licencia mostrada únicamente como texto simple al desplegar la ficha (sin etiquetas de color ni filtro).
  * - Apertura exclusiva tipo acordeón: abrir una escala cierra automáticamente las demás.
@@ -516,30 +516,53 @@ window.ManualUI = (function () {
     modal.querySelector('#help-close').addEventListener('click', () => modal.remove());
   }
 
+  let activeArea = 'todas';
+
+  const AREA_TABS = [
+    { id: 'todas', label: 'Todas' },
+    { id: 'consulta', label: 'En consulta' },
+    { id: 'TDAH y Desconexión Cognitiva', label: 'TDAH y CDS' },
+    { id: 'Espectro autista (TEA / CEA)', label: 'TEA / CEA' },
+    { id: 'Trastorno bipolar', label: 'Bipolar' },
+    { id: 'Depresión', label: 'Depresión' },
+    { id: 'Ansiedad', label: 'Ansiedad' },
+    { id: 'TOC', label: 'TOC' },
+    { id: 'Sueño y cronotipo', label: 'Sueño' },
+    { id: 'Trauma y regulación emocional', label: 'Trauma' },
+    { id: 'Tamizajes diferenciales', label: 'Diferenciales' },
+    { id: 'Seguimiento psicofarmacológico', label: 'Seguimiento' }
+  ];
+
   function renderPage() {
     const groups = ['TDAH y Desconexión Cognitiva', 'Espectro autista (TEA / CEA)', 'Trastorno bipolar', 'Depresión', 'Ansiedad', 'TOC', 'Sueño y cronotipo', 'Trauma y regulación emocional', 'Tamizajes diferenciales', 'Seguimiento psicofarmacológico'];
+    const _ord = ["diva5", "asrs_v11", "wurs25", "baars_infancia", "baars_actual", "aci_cds", "bdefs_lf", "bfis_lf", "raads14", "aq50", "raads_r", "cat_q", "gsq", "bipolarity_index", "ymrs", "fast", "mdq", "hcl32", "bsds", "cssrs", "madrs", "phq9", "gad7", "spin", "pdss_sr", "ybocs", "ocir", "isi", "rmeq", "ess", "pcl5", "itq", "ders_sf", "msi_bpd", "audit", "dast10", "bes", "who5", "fibser", "salsex"];
+
     return `
       <main class="container-wide">
         <div class="card">
-          <div class="card-header" style="margin-bottom:0;">
+          <div class="card-header" style="margin-bottom:10px;">
             <div>
               <h2 class="card-title">Manual de Escalas (${ENTRIES.length} instrumentos)</h2>
-              <p class="card-desc">Referencia técnica de puntos de corte, estructura y bibliografía. Tocá cualquier escala para desplegar su ficha.</p>
+              <p class="card-desc">Referencia técnica de puntos de corte, estructura y bibliografía.</p>
             </div>
             <input type="search" id="manual-search" class="input" placeholder="Buscar escala, síntoma o corte..." style="max-width:260px;">
+          </div>
+          <div class="subtabs-bar" id="manual-area-tabs" role="tablist">
+            ${AREA_TABS.map(t => `<button type="button" class="subtab-btn ${activeArea === t.id ? 'active' : ''}" data-manual-area="${esc(t.id)}">${esc(t.label)}</button>`).join('')}
           </div>
         </div>
         <div id="manual-groups-wrap">
           ${groups.map(g => {
-            const _ord = ["diva5", "asrs_v11", "wurs25", "baars_infancia", "baars_actual", "aci_cds", "bdefs_lf", "bfis_lf", "raads14", "aq50", "raads_r", "cat_q", "gsq", "bipolarity_index", "ymrs", "fast", "mdq", "hcl32", "bsds", "cssrs", "madrs", "phq9", "gad7", "spin", "pdss_sr", "ybocs", "ocir", "isi", "rmeq", "ess", "pcl5", "itq", "ders_sf", "msi_bpd", "audit", "dast10", "bes", "who5", "fibser", "salsex"]; const list = ENTRIES.filter(e => e.grupo === g).sort((a, b) => (_ord.indexOf(a.key) === -1 ? 999 : _ord.indexOf(a.key)) - (_ord.indexOf(b.key) === -1 ? 999 : _ord.indexOf(b.key)));
+            const list = ENTRIES.filter(e => e.grupo === g).sort((a, b) => (_ord.indexOf(a.key) === -1 ? 999 : _ord.indexOf(a.key)) - (_ord.indexOf(b.key) === -1 ? 999 : _ord.indexOf(b.key)));
             return `<section class="card manual-group-section" data-group="${esc(g)}">
               <h3 class="card-title" style="margin-bottom:12px;color:var(--primary);">${esc(g)}</h3>
               <div class="manual-grid">${list.map(e => {
-                const searchStr = (e.titulo + ' ' + (Array.isArray(e.cortes) ? e.cortes.join(' ') : e.cortes) + ' ' + e.fortalezas + ' ' + e.grupo).toLowerCase();
-                return `<details class="manual-card" data-search="${esc(searchStr)}">
+                const isConsult = String(e.modalidad || '').toLowerCase().indexOf('hetero') !== -1;
+                const searchStr = (e.titulo + ' ' + (Array.isArray(e.cortes) ? e.cortes.join(' ') : e.cortes) + ' ' + e.fortalezas + ' ' + e.grupo + ' ' + e.modalidad).toLowerCase();
+                return `<details class="manual-card" data-search="${esc(searchStr)}" data-group="${esc(g)}" data-consult="${isConsult ? '1' : '0'}">
                   <summary>
                     <div style="min-width:0;">
-                      <div>${esc(e.titulo)}</div>
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span>${esc(e.titulo)}</span>${isConsult ? '<span class="badge-consult">En consulta</span>' : ''}</div>
                       <div class="small muted" style="font-weight:400;margin-top:2px;">${esc(e.modalidad)} · ${esc(e.autor)}</div>
                     </div>
                   </summary>
@@ -560,9 +583,26 @@ window.ManualUI = (function () {
       </main>`;
   }
 
+  function applyManualFilter() {
+    const inp = document.getElementById('manual-search');
+    const q = inp ? inp.value.trim().toLowerCase() : '';
+    const cards = Array.from(document.querySelectorAll('#manual-groups-wrap .manual-card'));
+    cards.forEach(c => {
+      const grp = c.getAttribute('data-group');
+      const isCons = c.getAttribute('data-consult') === '1';
+      const areaOk = activeArea === 'todas' || (activeArea === 'consulta' ? isCons : grp === activeArea);
+      const qOk = !q || c.getAttribute('data-search').indexOf(q) !== -1;
+      const ok = areaOk && qOk;
+      c.style.display = ok ? '' : 'none';
+      if (!ok) c.open = false;
+    });
+    document.querySelectorAll('.manual-group-section').forEach(s => {
+      s.style.display = Array.from(s.querySelectorAll('.manual-card')).some(c => c.style.display !== 'none') ? '' : 'none';
+    });
+  }
+
   function bindEvents() {
     const cards = Array.from(document.querySelectorAll('#manual-groups-wrap .manual-card'));
-    // Acordeón exclusivo: abrir una escala cierra automáticamente las abiertas anteriormente
     cards.forEach(card => {
       card.addEventListener('toggle', () => {
         if (!card.open) return;
@@ -570,18 +610,15 @@ window.ManualUI = (function () {
       });
     });
 
+    document.querySelectorAll('[data-manual-area]').forEach(btn => btn.addEventListener('click', () => {
+      activeArea = btn.getAttribute('data-manual-area');
+      document.querySelectorAll('[data-manual-area]').forEach(b => b.classList.toggle('active', b === btn));
+      applyManualFilter();
+    }));
+
     const inp = document.getElementById('manual-search');
-    if (inp) inp.addEventListener('input', () => {
-      const q = inp.value.trim().toLowerCase();
-      cards.forEach(c => {
-        const ok = !q || c.getAttribute('data-search').indexOf(q) !== -1;
-        c.style.display = ok ? '' : 'none';
-        if (!ok) c.open = false;
-      });
-      document.querySelectorAll('.manual-group-section').forEach(s => {
-        s.style.display = Array.from(s.querySelectorAll('.manual-card')).some(c => c.style.display !== 'none') ? '' : 'none';
-      });
-    });
+    if (inp) inp.addEventListener('input', applyManualFilter);
+    applyManualFilter();
   }
 
   return { ENTRIES, showHelpModal, renderPage, bindEvents };

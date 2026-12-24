@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Panel Profesional Núcleo (v1.6.0)
+ * Escalas Clínicas — Panel Profesional Núcleo (v1.7.0)
  * - Módulo liviano: delega Resultados a results-ui.js y Respuestas a responses-ui.js.
  * - Escalas asignadas con estados claros (Sin empezar · En proceso · Finalizada),
  *   filtros rápidos y desglose de avance por cada escala incluida.
@@ -39,7 +39,8 @@ window.ClinicianUI = (function () {
     vaultPassphrase: '',
     vaultNames: {},
     lastSyncAt: '',
-    isSyncing: false
+    isSyncing: false,
+    configSubTab: 'general'
   };
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -88,6 +89,16 @@ window.ClinicianUI = (function () {
       })
       .sort((a, b) => String(b.fecha_envio).localeCompare(String(a.fecha_envio)));
   }
+  function syncRemoteReportConfig(res) {
+    if (!res) return;
+    if (res.report_config && typeof res.report_config === 'object' && Object.keys(res.report_config).length) {
+      window.AppAPI.saveReportConfigLocal(res.report_config);
+    }
+    if (res.signature_img !== undefined) {
+      window.AppAPI.saveSignatureLocal(res.signature_img);
+    }
+  }
+
   async function tryAutoUnlockVault() {
     if (state.vaultUnlocked) return;
     const savedPass = window.AppAPI.getRememberedVaultPass();
@@ -230,6 +241,7 @@ window.ClinicianUI = (function () {
     state.data = res;
     state.authenticated = true;
     state.lastSyncAt = new Date().toISOString();
+    syncRemoteReportConfig(res);
     await tryAutoUnlockVault();
     if (!state._exportSelectedIds && res.pacientes) state._exportSelectedIds = res.pacientes.map(p => p.paciente_id);
     if (!state.selectedPatientId && res.pacientes && res.pacientes.length) {
@@ -258,6 +270,7 @@ window.ClinicianUI = (function () {
       const res = await window.AppAPI.clinicianBootstrap();
       state.data = res;
       state.lastSyncAt = new Date().toISOString();
+      syncRemoteReportConfig(res);
       await tryAutoUnlockVault();
       const newSubs = (res.respuestas || []).filter(r => r.fecha_envio && !prevSubKeys.has(String(r.sub_token || r.token)));
       state.isSyncing = false;
@@ -424,24 +437,39 @@ window.ClinicianUI = (function () {
             <div class="patient-list">
               ${pacientes.length === 0 ? '<p class="small muted" style="padding:10px 4px;">No hay pacientes registrados.</p>' : pacientes.map(p => {
                 const pid = p.paciente_id, dn = displayPatientListName(pid);
-                const pacSubs = (state.data.respuestas || []).filter(r => r.paciente_id === pid && r.fecha_envio && r.rol === 'Paciente').length;
-                const infSubs = (state.data.respuestas || []).filter(r => r.paciente_id === pid && r.fecha_envio && r.rol === 'Allegado').length;
-                const entCount = (state.data.entrevistas_clinicas || []).filter(e => e.paciente_id === pid).length;
+                const pacRespList = (state.data.respuestas || []).filter(r => r.paciente_id === pid && r.fecha_envio && r.rol === 'Paciente');
+                const infRespList = (state.data.respuestas || []).filter(r => r.paciente_id === pid && r.fecha_envio && r.rol === 'Allegado');
+                const entList = (state.data.entrevistas_clinicas || []).filter(e => e.paciente_id === pid);
+                const scaleTotal = pacRespList.reduce((acc, r) => acc + Object.keys(r.respuestas || {}).length, 0);
+                const infCount = infRespList.length;
+                const entCount = entList.length;
+                const allDates = [
+                  ...pacRespList.map(r => r.fecha_envio),
+                  ...infRespList.map(r => r.fecha_envio),
+                  ...entList.map(e => e.fecha)
+                ].filter(Boolean).sort((a, b) => String(b).localeCompare(String(a)));
+                const lastDateStr = allDates.length ? S.formatDateAR(allDates[0]) : '';
                 const alerts = getPatientSafetyAlerts(pid);
                 const unrevCount = getUnreviewedSubmissions(pid).length;
+                const countParts = [];
+                if (scaleTotal) countParts.push(`${scaleTotal} ${scaleTotal === 1 ? 'escala' : 'escalas'}`);
+                if (infCount) countParts.push(`${infCount} ${infCount === 1 ? 'allegado' : 'allegados'}`);
+                if (entCount) countParts.push(`${entCount} ${entCount === 1 ? 'entrevista' : 'entrevistas'}`);
                 return `
                   <button type="button" class="patient-item ${pid === state.selectedPatientId ? 'active' : ''}" data-select-patient="${esc(pid)}">
                     <div class="patient-item-top">
                       <span class="patient-item-name">${esc(dn)}</span>
-                      ${unrevCount ? `<span class="badge badge-accent" style="padding:1px 7px;font-size:0.7rem;">${unrevCount === 1 ? 'Nueva' : unrevCount + ' nuevas'}</span>` : ''}
+                      <div style="display:flex;gap:4px;flex-shrink:0;">
+                        ${unrevCount ? `<span class="badge badge-accent" style="padding:1px 7px;font-size:0.7rem;">${unrevCount === 1 ? 'Nueva' : unrevCount + ' nuevas'}</span>` : ''}
+                        ${alerts.length ? '<span class="badge badge-alert" style="padding:1px 6px;font-size:0.7rem;">Riesgo</span>' : ''}
+                      </div>
                     </div>
-                    <span class="patient-item-meta">
+                    <div class="patient-item-sub">
                       ${hasVisibleRealName(pid) ? `<span>${esc(pid)}</span>` : ''}
-                      <span>${pacSubs} toma(s)</span>
-                      ${infSubs ? `<span>· ${infSubs} allegado(s)</span>` : ''}
-                      ${entCount ? `<span>· ${entCount} consulta</span>` : ''}
-                      ${alerts.length ? '<span class="badge badge-alert" style="padding:1px 6px;">Riesgo</span>' : ''}
-                    </span>
+                      ${hasVisibleRealName(pid) && lastDateStr ? '<span>·</span>' : ''}
+                      ${lastDateStr ? `<span>Últ.: ${esc(lastDateStr)}</span>` : (!hasVisibleRealName(pid) ? '<span>Sin evaluaciones</span>' : '')}
+                    </div>
+                    ${countParts.length ? `<div class="patient-item-counts">${countParts.map(cp => `<span class="pi-count-pill">${esc(cp)}</span>`).join('')}</div>` : ''}
                   </button>`;
               }).join('')}
             </div>
@@ -479,24 +507,26 @@ window.ClinicianUI = (function () {
 
     return `
       <button type="button" class="btn btn-sm mobile-back-btn" id="btn-mobile-back">← Pacientes</button>
-      <div class="card" style="margin-bottom:14px;">
-        <div class="card-header" style="margin-bottom:6px;">
-          <div>
-            <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
-              <h2 class="card-title" style="font-size:1.2rem;">${esc(dispName)}</h2>
+      <div class="card patient-header-card" style="margin-bottom:14px;">
+        <div class="patient-header-top">
+          <div class="patient-header-id">
+            <div class="patient-header-name-row">
+              <h2 class="card-title" style="font-size:1.22rem;">${esc(dispName)}</h2>
+              <button type="button" class="btn-icon-edit" id="btn-edit-patient" title="Editar ficha del paciente" aria-label="Editar ficha del paciente">${pencilSvg}</button>
+            </div>
+            <div class="patient-header-meta-row">
               ${hasVisibleRealName(pid) ? `<span class="badge badge-primary">${esc(pid)}</span>` : ''}
               ${age !== null ? `<span class="badge">${age} años</span>` : ''}
               <span class="badge">Baremo: ${esc(baremo)}</span>
               ${p.identidad_genero ? `<span class="badge">${esc(p.identidad_genero)}</span>` : ''}
-              <button type="button" class="btn-icon-edit" id="btn-edit-patient" title="Editar ficha del paciente" aria-label="Editar ficha del paciente">${pencilSvg}</button>
             </div>
-            ${p.notas_clinicas ? `<p class="card-desc">${esc(p.notas_clinicas)}</p>` : ''}
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm btn-primary" id="btn-assign-scales">+ Asignar escalas</button>
-            <button type="button" class="btn btn-sm btn-accent" id="btn-eval-consult">+ Evaluar en consulta</button>
+          <div class="patient-header-actions">
+            <button type="button" class="btn btn-sm btn-primary" id="btn-assign-scales">Asignar escalas</button>
+            <button type="button" class="btn btn-sm btn-accent" id="btn-eval-consult">Evaluar en consulta</button>
           </div>
         </div>
+        ${p.notas_clinicas ? `<div class="patient-header-notes">${esc(p.notas_clinicas)}</div>` : ''}
       </div>
 
       ${(() => {
@@ -524,44 +554,157 @@ window.ClinicianUI = (function () {
   // ===========================================================================
   function renderTabLongitudinal(p, subs, cgis, ents) {
     const S = window.AppScoring, C = window.AppCharts;
-    const metrics = [
-      { k: 'baars_act_inat', l: 'BAARS Actual — Inatención (≥3)', max: 9, unit: '/9', cut: { value: 5, label: 'Corte (5)' } },
-      { k: 'baars_act_hi',   l: 'BAARS Actual — H/I (≥3)', max: 9, unit: '/9', cut: { value: 5, label: 'Corte (5)' } },
-      { k: 'baars_act_sct',  l: 'BAARS Actual — SCT (≥3)', max: 9, unit: '/9', cut: { value: 5, label: 'Ref. (5)' } },
-      { k: 'asrs_parta',     l: 'ASRS v1.1 — Parte A (ítems pos.)', max: 6, unit: '/6', cut: { value: 4, label: 'Corte (4)' } },
-      { k: 'bdefs_total',    l: 'BDEFS-LF — Puntaje Total', max: 356, unit: '', cut: { value: 222, label: 'Ref. (222)' } },
-      { k: 'bfis_mean',      l: 'BFIS-LF — Deterioro medio', max: 9, unit: '', cut: { value: 5, label: 'Mod. (5)' } },
-      { k: 'aci_core10',     l: 'ACI — Núcleo CDS (10 ítems)', max: 30, unit: '/30', cut: { value: 15, label: 'Mod. (15)' } },
-      { k: 'gad7',           l: 'GAD-7 — Ansiedad', max: 21, unit: '/21', cut: { value: 10, label: 'Corte (10)' } },
-      { k: 'spin',           l: 'SPIN — Ansiedad social', max: 68, unit: '/68', cut: { value: 19, label: 'Tamiz. (19)' } },
-      { k: 'pdss_sr',        l: 'PDSS-SR — Pánico', max: 28, unit: '/28', cut: { value: 6, label: 'Corte (6)' } },
-      { k: 'ocir',           l: 'OCI-R — TOC', max: 72, unit: '/72', cut: { value: 21, label: 'Corte (21)' } },
-      { k: 'isi',            l: 'ISI — Insomnio', max: 28, unit: '/28', cut: { value: 15, label: 'Clín. (15)' } },
-      { k: 'ess',            l: 'Epworth (ESS) — Somnolencia', max: 24, unit: '/24', cut: { value: 11, label: 'Leve (11)' } },
-      { k: 'phq9',           l: 'PHQ-9 — Depresión', max: 27, unit: '/27', cut: { value: 10, label: 'Corte (10)' } },
-      { k: 'pcl5',           l: 'PCL-5 — TEPT (DSM-5)', max: 80, unit: '/80', cut: { value: 33, label: 'Corte (33)' } },
-      { k: 'ders_sf',        l: 'DERS-SF — Desregulación emocional', max: 90, unit: '/90', cut: { value: 55, label: 'Marc. (55)' } },
-      { k: 'audit',          l: 'AUDIT — Consumo de alcohol', max: 40, unit: '/40', cut: { value: 8, label: 'Riesgo (8)' } },
-      { k: 'bes',            l: 'BES — Atracones alimentarios', max: 46, unit: '/46', cut: { value: 18, label: 'Mod. (18)' } },
-      { k: 'msi_bpd',        l: 'MSI-BPD — Tamizaje TLP', max: 10, unit: '/10', cut: { value: 7, label: 'Corte (7)' } },
-      { k: 'fibser_burden',  l: 'FIBSER — Interferencia efectos adversos', max: 6, unit: '/6', cut: { value: 3, label: 'Revisar (3)' } },
-      { k: 'who5_pct',       l: 'WHO-5 — Bienestar OMS (%)', max: 100, unit: '%', cut: { value: 50, label: 'Umbral (50%)' } },
-      { k: 'madrs',          l: 'MADRS — Depresión (consulta)', max: 60, unit: '/60', cut: { value: 20, label: 'Mod. (20)' } },
-      { k: 'ymrs',           l: 'YMRS — Manía (consulta)', max: 60, unit: '/60', cut: { value: 13, label: 'Hipo. (13)' } },
-      { k: 'ybocs',          l: 'Y-BOCS — TOC (consulta)', max: 40, unit: '/40', cut: { value: 16, label: 'Mod. (16)' } },
-      { k: 'fast',           l: 'FAST — Funcionamiento Ánimo (consulta)', max: 72, unit: '/72', cut: { value: 21, label: 'Mod. (21)' } },
-      { k: 'cgi_s',          l: 'CGI-S — Gravedad Clínica Global', max: 7, unit: '', cut: null }
+    const fmtVal = (v, unit) => `${String(v).replace('.', ',')}${unit || ''}`;
+
+    const groups = [
+      {
+        title: 'TDAH y Desconexión Cognitiva',
+        items: [
+          {
+            type: 'baars_combo',
+            title: 'BAARS-IV Actual + SCT',
+            max: 9, unit: '/9',
+            cut: { value: 5, label: 'Corte adulto (≥5)', color: 'alert' }
+          },
+          { k: 'asrs_parta',  title: 'ASRS v1.1 (Parte A)', max: 6, unit: '/6', cut: { value: 4, label: 'Corte (4)', color: 'alert' } },
+          { k: 'aci_core10',  title: 'ACI — Núcleo CDS', max: 30, unit: '/30', cut: { value: 15, label: 'Mod. (15)', color: 'warn' } },
+          { k: 'bdefs_total', title: 'BDEFS-LF (Puntaje total)', max: 356, unit: '', cut: { value: 222, label: 'Ref. (222)', color: 'warn' } },
+          { k: 'bfis_mean',   title: 'BFIS-LF (Deterioro medio)', max: 9, unit: '/9', cut: { value: 5, label: 'Mod. (5)', color: 'warn' } }
+        ]
+      },
+      {
+        title: 'Trastorno bipolar',
+        items: [
+          { k: 'ymrs', title: 'YMRS (En consulta)', max: 60, unit: '/60', cut: { value: 13, label: 'Hipo. (13)', color: 'warn' }, isConsult: true },
+          { k: 'fast', title: 'FAST (En consulta)', max: 72, unit: '/72', cut: { value: 21, label: 'Mod. (21)', color: 'warn' }, isConsult: true }
+        ]
+      },
+      {
+        title: 'Depresión',
+        items: [
+          { k: 'madrs', title: 'MADRS (En consulta)', max: 60, unit: '/60', cut: { value: 20, label: 'Mod. (20)', color: 'warn' }, isConsult: true },
+          { k: 'phq9',  title: 'PHQ-9', max: 27, unit: '/27', cut: { value: 10, label: 'Corte (10)', color: 'warn' } }
+        ]
+      },
+      {
+        title: 'Ansiedad',
+        items: [
+          { k: 'gad7',    title: 'GAD-7', max: 21, unit: '/21', cut: { value: 10, label: 'Corte (10)', color: 'warn' } },
+          { k: 'spin',    title: 'SPIN', max: 68, unit: '/68', cut: { value: 19, label: 'Tamiz. (19)', color: 'warn' } },
+          { k: 'pdss_sr', title: 'PDSS-SR', max: 28, unit: '/28', cut: { value: 6, label: 'Corte (6)', color: 'warn' } }
+        ]
+      },
+      {
+        title: 'TOC (Obsesiones y compulsiones)',
+        items: [
+          { k: 'ybocs', title: 'Y-BOCS (En consulta)', max: 40, unit: '/40', cut: { value: 16, label: 'Mod. (16)', color: 'warn' }, isConsult: true },
+          { k: 'ocir',  title: 'OCI-R', max: 72, unit: '/72', cut: { value: 21, label: 'Corte (21)', color: 'warn' } }
+        ]
+      },
+      {
+        title: 'Sueño y cronotipo',
+        items: [
+          { k: 'isi', title: 'ISI — Insomnio', max: 28, unit: '/28', cut: { value: 15, label: 'Clín. (15)', color: 'alert' } },
+          { k: 'ess', title: 'Epworth (ESS)', max: 24, unit: '/24', cut: { value: 11, label: 'Leve (11)', color: 'warn' } }
+        ]
+      },
+      {
+        title: 'Trauma y regulación emocional',
+        items: [
+          { k: 'pcl5',    title: 'PCL-5 (TEPT)', max: 80, unit: '/80', cut: { value: 33, label: 'Corte (33)', color: 'alert' } },
+          { k: 'ders_sf', title: 'DERS-SF', max: 90, unit: '/90', cut: { value: 55, label: 'Marc. (55)', color: 'warn' } }
+        ]
+      },
+      {
+        title: 'Tamizajes diferenciales y alimentación',
+        items: [
+          { k: 'msi_bpd', title: 'MSI-BPD', max: 10, unit: '/10', cut: { value: 7, label: 'Corte (7)', color: 'alert' } },
+          { k: 'audit',   title: 'AUDIT (Alcohol)', max: 40, unit: '/40', cut: { value: 8, label: 'Riesgo (8)', color: 'warn' } },
+          { k: 'bes',     title: 'BES (Atracones)', max: 46, unit: '/46', cut: { value: 18, label: 'Mod. (18)', color: 'warn' } }
+        ]
+      },
+      {
+        title: 'Seguimiento psicofarmacológico y bienestar',
+        items: [
+          { k: 'who5_pct',      title: 'WHO-5 — Bienestar OMS', max: 100, unit: '%', cut: { value: 50, label: 'Umbral (50%)', color: 'warn' } },
+          { k: 'fibser_burden', title: 'FIBSER — Interferencia efectos adversos', max: 6, unit: '/6', cut: { value: 3, label: 'Revisar (3)', color: 'warn' } }
+        ]
+      },
+      {
+        title: 'Evaluación clínica global (CGI)',
+        items: [
+          { k: 'cgi_s', title: 'CGI-S — Gravedad Clínica Global', max: 7, unit: '/7', cut: null, isConsult: true }
+        ]
+      }
     ];
-    const curM = metrics.find(m => m.k === state.longMetric) || metrics[0];
-    const pts = S.buildLongitudinalSeries(subs, cgis, ents, curM.k);
+
+    const sectionsHtml = [];
+    groups.forEach(grp => {
+      const accs = [];
+      grp.items.forEach(item => {
+        if (item.type === 'baars_combo') {
+          const pInat = S.buildLongitudinalSeries(subs, cgis, ents, 'baars_act_inat');
+          const pHi   = S.buildLongitudinalSeries(subs, cgis, ents, 'baars_act_hi');
+          const pSct  = S.buildLongitudinalSeries(subs, cgis, ents, 'baars_act_sct');
+          if (pInat.length < 2) return;
+          const summaryTxt = `Inat. ${pInat[0].value}→${pInat[pInat.length - 1].value} · H/I ${pHi[0].value}→${pHi[pHi.length - 1].value} · SCT ${pSct[0].value}→${pSct[pSct.length - 1].value}`;
+          const chart = C.svgMultiLineChart([
+            { idx: 0, label: 'Inatención', points: pInat },
+            { idx: 1, label: 'Hiperact./Imp.', points: pHi },
+            { idx: 2, label: 'SCT / CDS', points: pSct }
+          ], item.max, item.unit, item.cut);
+          accs.push(`
+            <details class="long-scale-acc">
+              <summary>
+                <div class="long-acc-left"><strong>${esc(item.title)}</strong></div>
+                <div class="long-acc-right">
+                  <span class="long-trend-pill">${esc(summaryTxt)}</span>
+                  <span class="small muted">${pInat.length} fechas</span>
+                  <span class="disorder-chevron">▼</span>
+                </div>
+              </summary>
+              <div class="long-acc-body"><div class="chart-scroll-wrap"><div class="chart-scroll-inner">${chart}</div></div></div>
+            </details>`);
+          return;
+        }
+        const pts = S.buildLongitudinalSeries(subs, cgis, ents, item.k);
+        if (pts.length < 2) return;
+        const firstVal = pts[0].value, lastVal = pts[pts.length - 1].value;
+        const trendTxt = `${fmtVal(firstVal, item.unit)} → ${fmtVal(lastVal, item.unit)}`;
+        const chart = C.svgLineChart(pts, item.max, item.unit, item.cut);
+        accs.push(`
+          <details class="long-scale-acc">
+            <summary>
+              <div class="long-acc-left">
+                <strong>${esc(item.title)}</strong>
+                ${item.isConsult ? '<span class="badge-consult">En consulta</span>' : ''}
+              </div>
+              <div class="long-acc-right">
+                <span class="long-trend-pill">${esc(trendTxt)}</span>
+                <span class="small muted">${pts.length} fechas</span>
+                <span class="disorder-chevron">▼</span>
+              </div>
+            </summary>
+            <div class="long-acc-body"><div class="chart-scroll-wrap"><div class="chart-scroll-inner">${chart}</div></div></div>
+          </details>`);
+      });
+
+      if (accs.length) {
+        sectionsHtml.push(`
+          <div class="long-path-group">
+            <h4 class="long-path-title">${esc(grp.title)}</h4>
+            <div class="long-acc-list">${accs.join('')}</div>
+          </div>`);
+      }
+    });
 
     return `
       <div class="card">
-        <div class="card-header">
-          <div><h3 class="card-title">Evolución longitudinal</h3><p class="card-desc">Seguimiento cronológico con línea de corte.</p></div>
-          <select id="sel-long-metric" class="select toolbar-select">${metrics.map(m => `<option value="${m.k}" ${m.k === curM.k ? 'selected' : ''}>${esc(m.l)}</option>`).join('')}</select>
+        <div style="margin-bottom:10px;">
+          <h3 class="card-title">Evolución longitudinal</h3>
+          <p class="card-desc">Se muestran únicamente las escalas con 2 o más fechas registradas, agrupadas por patología. Tocá cualquiera para desplegar su curva.</p>
         </div>
-        ${C.svgLineChart(pts, curM.max, curM.unit, curM.cut)}
+        ${sectionsHtml.length ? sectionsHtml.join('') : '<p class="small muted" style="padding:10px 0;">Todavía no hay escalas con más de una fecha registrada para graficar evolución.</p>'}
       </div>
 
       <div class="card">
@@ -654,7 +797,7 @@ window.ClinicianUI = (function () {
   function renderTabAsignaciones(p, asigs, allRespRows) {
     const S = window.AppScoring, catMap = {};
     (state.data.catalogo || []).forEach(c => { catMap[c.scale_id] = c; });
-    if (!asigs.length) return '<div class="card"><p class="muted">Todavía no hay escalas asignadas. Tocá <strong>+ Asignar escalas</strong> arriba.</p></div>';
+    if (!asigs.length) return '<div class="card"><p class="muted">Todavía no hay escalas asignadas. Tocá <strong>Asignar escalas</strong> arriba.</p></div>';
 
     const enriched = asigs.map(a => ({ a, prog: computeAssignmentProgress(a, allRespRows, catMap) }));
     const counts = {
@@ -1162,7 +1305,7 @@ window.ClinicianUI = (function () {
       const prevSub = idxCur >= 0 && pacSubs[idxCur + 1] ? pacSubs[idxCur + 1] : null;
       const cgis = (state.data.evaluaciones_clinicas || []).filter(e => e.paciente_id === p.paciente_id).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
       const ents = (state.data.entrevistas_clinicas || []).filter(e => e.paciente_id === p.paciente_id).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
-      window.AppReports.openExportModal({ patient: p, submission: sel, prevSubmission: prevSub, informantSubmissions: infSubs, cgis, interviews: ents, displayName: displayPatientName(p.paciente_id), vaultUnlocked: state.vaultUnlocked, fullData: state.data, windowDays: window.AppAPI.getPrefs().windowDays, includeAllDates: state.includeAllDates }, showToast);
+      window.AppReports.openExportModal({ patient: p, submission: sel, allPacSubs: pacSubs, prevSubmission: prevSub, informantSubmissions: infSubs, cgis, interviews: ents, displayName: displayPatientName(p.paciente_id), vaultUnlocked: state.vaultUnlocked, reportConfig: window.AppAPI.getReportConfig(), signatureImg: (state.data && state.data.signature_img) || window.AppAPI.getSignatureLocal(), windowDays: window.AppAPI.getPrefs().windowDays, includeAllDates: state.includeAllDates }, showToast);
     });
 
     document.querySelectorAll('[data-open-interview]').forEach(btn => btn.addEventListener('click', () => {

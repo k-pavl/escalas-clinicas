@@ -1,14 +1,29 @@
 /**
- * Escalas Clínicas — Pestaña Configuración (v1.6.0)
- * - Chequeo simultáneo de versión Frontend / Backend con aviso de desfasaje.
- * - Botón "Cerrar sesión" reubicado acá desde la barra superior.
- * - Ventana temporal configurable para emparejamiento con allegados (defecto ±30 días).
- * - Mensaje editable de contención y urgencias sincronizado al backend (llega a los pacientes).
- * - Exportación selectiva (todos / solo reales sin TEST-* / grupo / individual) en .JSON,
- *   .CSV Resumen y .CSV Detalle ítem por ítem + restauración .JSON sin duplicados.
+ * Escalas Clínicas — Pestaña Configuración organizada en 5 subpestañas (v1.7.0)
+ * 1. General (tema, ventana temporal con allegados)
+ * 2. Informes y PDF (encabezado, matrícula, firma/sello digital, textos base y orden de escalas)
+ * 3. Mensajes (invitaciones predeterminadas y contención/urgencias)
+ * 4. Privacidad y sesión (nombres protegidos, recordar clave, versiones, forzar actualización y cerrar sesión)
+ * 5. Respaldos (exportación selectiva .JSON / .CSV resumen / .CSV ítem por ítem y restauración .JSON)
  */
 window.SettingsUI = (function () {
   'use strict';
+
+  const SCALE_LABELS = {
+    diva5: 'DIVA-5 (En consulta)', asrs_v11: 'ASRS v1.1 (Tamizaje TDAH)', wurs25: 'WURS-25 (Infancia)',
+    baars_infancia: 'BAARS-IV Infancia', baars_actual: 'BAARS-IV Actual + SCT', aci_cds: 'ACI (CDS)',
+    bdefs_lf: 'BDEFS-LF (Funciones Ejecutivas)', bfis_lf: 'BFIS-LF (Impacto Funcional)',
+    raads14: 'RAADS-14 Screen', aq50: 'AQ-50', raads_r: 'RAADS-R', cat_q: 'CAT-Q', gsq: 'GSQ (Sensorial)',
+    bipolarity_index: 'Bipolarity Index (En consulta)', ymrs: 'YMRS (En consulta)', fast: 'FAST (En consulta)',
+    mdq: 'MDQ', hcl32: 'HCL-32', bsds: 'BSDS',
+    cssrs: 'C-SSRS (En consulta)', madrs: 'MADRS (En consulta)', phq9: 'PHQ-9',
+    gad7: 'GAD-7', spin: 'SPIN', pdss_sr: 'PDSS-SR',
+    ybocs: 'Y-BOCS (En consulta)', ocir: 'OCI-R',
+    isi: 'ISI (Insomnio)', rmeq: 'rMEQ (Cronotipo)', ess: 'Epworth (ESS)',
+    pcl5: 'PCL-5', itq: 'ITQ', ders_sf: 'DERS-SF',
+    msi_bpd: 'MSI-BPD', audit: 'AUDIT', dast10: 'DAST-10', bes: 'BES',
+    who5: 'WHO-5', fibser: 'FIBSER', salsex: 'PRSexDQ-SALSEX'
+  };
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function applyTheme(theme) {
@@ -101,33 +116,62 @@ window.SettingsUI = (function () {
     downloadFile('escalas-respaldo-' + makeSuffix(ids, allPacs.length) + '.json', JSON.stringify(payload, null, 2), 'application/json');
   }
 
+  function resizeSignatureImage(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Formato de imagen no soportado.'));
+        img.onload = () => {
+          const maxW = 420, maxH = 160;
+          let w = img.width, h = img.height;
+          const ratio = Math.min(1, maxW / w, maxH / h);
+          w = Math.max(1, Math.round(w * ratio));
+          h = Math.max(1, Math.round(h * ratio));
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          let out = canvas.toDataURL('image/png');
+          if (out.length > 44000) {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            out = canvas.toDataURL('image/jpeg', 0.82);
+          }
+          if (out.length > 46000) {
+            reject(new Error('La imagen sigue siendo muy pesada; recortala o reducí el tamaño.'));
+            return;
+          }
+          resolve(out);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   function exportCsv(state) { exportSummaryCsvForIds(state, null); }
   function exportJson(state) { exportJsonForIds(state, null); }
 
   function renderPage(state) {
     const API = window.AppAPI, prefs = API.getPrefs(), isDark = prefs.theme === 'dark';
-    const hasRemoteVault = !!(state.data && state.data.vault && state.data.vault.payload_cifrado), unlocked = !!state.vaultUnlocked;
-    const sessExp = API.getSessionExpiresAt();
-    const vf = String(window.APP_CONFIG.APP_VERSION || ''), vb = String((state.data && state.data.version_backend) || '');
-    const isDemo = API.isDemoMode(), versionMismatch = !isDemo && vb && vf && vb !== vf;
-    const windowDays = Number(prefs.windowDays) > 0 ? Number(prefs.windowDays) : 30;
-    const crisisMsg = (state.data && state.data.crisis_msg) || prefs.crisisMsg || API.DEFAULT_CRISIS_MSG;
-    const allPacs = state.data.pacientes || [];
-    if (!state._exportSelectedIds) state._exportSelectedIds = allPacs.map(p => p.paciente_id);
-    const selSet = new Set(state._exportSelectedIds), expQ = String(state._exportSearch || '').trim().toLowerCase();
-    const filteredPacs = allPacs.filter(p => {
-      if (!expQ) return true;
-      const dn = (state.vaultUnlocked && state.vaultNames[p.paciente_id] ? API.formatVaultDisplay(state.vaultNames[p.paciente_id], 'comma') : '').toLowerCase();
-      return String(p.paciente_id).toLowerCase().indexOf(expQ) !== -1 || dn.indexOf(expQ) !== -1;
-    }).slice().sort((a, b) => {
-      const ka = state.vaultUnlocked ? API.formatVaultSortKey(state.vaultNames[a.paciente_id], a.paciente_id) : String(a.paciente_id).toLowerCase();
-      const kb = state.vaultUnlocked ? API.formatVaultSortKey(state.vaultNames[b.paciente_id], b.paciente_id) : String(b.paciente_id).toLowerCase();
-      return ka.localeCompare(kb, 'es', { sensitivity: 'base', numeric: true });
-    });
+    const subTab = state.configSubTab || 'general';
+    const TABS = [
+      { id: 'general',    label: 'General' },
+      { id: 'informes',   label: 'Informes y PDF' },
+      { id: 'mensajes',   label: 'Mensajes' },
+      { id: 'privacidad', label: 'Privacidad y sesión' },
+      { id: 'respaldos',  label: 'Respaldos' }
+    ];
 
-    return `
-      <main class="container-wide">
-        <div class="card"><h2 class="card-title">Configuración</h2><p class="card-desc">Apariencia, nombres protegidos, ventana temporal, urgencias, sesión y respaldos.</p></div>
+    let bodyHtml = '';
+
+    if (subTab === 'general') {
+      const windowDays = Number(prefs.windowDays) > 0 ? Number(prefs.windowDays) : 30;
+      bodyHtml = `
         <div class="settings-grid">
           <section class="card">
             <h3 class="card-title">Apariencia</h3>
@@ -136,16 +180,127 @@ window.SettingsUI = (function () {
               <button type="button" class="btn ${!isDark ? 'btn-primary' : ''}" id="set-theme-light" style="flex:1;">Tema claro</button>
               <button type="button" class="btn ${isDark ? 'btn-primary' : ''}" id="set-theme-dark" style="flex:1;">Tema oscuro</button>
             </div>
-            <hr class="divider">
-            <h3 class="card-title" style="font-size:0.96rem;">Ventana de coincidencia con allegados</h3>
+          </section>
+          <section class="card">
+            <h3 class="card-title">Ventana de coincidencia con allegados</h3>
             <p class="card-desc">Define cuántos días de diferencia se permiten entre la toma del paciente y los heteroinformes actuales (<code>BAARS-IV Infancia</code> siempre muestra todos).</p>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;">
               <input type="number" min="1" max="365" id="set-window-days" class="input" style="max-width:100px;" value="${windowDays}">
               <span class="small muted">días (±)</span>
               <div class="window-presets">${[30, 45, 60, 90].map(d => `<button type="button" class="btn btn-sm ${windowDays === d ? 'btn-primary' : ''}" data-win-preset="${d}">${d}</button>`).join('')}</div>
             </div>
           </section>
+        </div>`;
+    } else if (subTab === 'informes') {
+      const rcfg = API.getReportConfig();
+      const sigImg = (state.data && state.data.signature_img !== undefined && state.data.signature_img !== '') ? state.data.signature_img : API.getSignatureLocal();
+      const orderList = rcfg.scaleOrder || API.DEFAULT_SCALE_ORDER;
+      bodyHtml = `
+        <div class="settings-grid">
+          <section class="card">
+            <h3 class="card-title">Encabezado profesional</h3>
+            <p class="card-desc">Estos datos se muestran en el encabezado y al pie de firma de ambos PDF (sin sigla "Dr." salvo que vos la escribas).</p>
+            <div class="field" style="margin-top:10px;"><label>Nombre profesional</label><input type="text" id="set-rep-name" class="input" value="${esc(rcfg.clinicianName)}" placeholder="Pablo Fleitas Rumak"></div>
+            <div class="form-grid">
+              <div class="field"><label>Especialidad / título</label><input type="text" id="set-rep-sub" class="input" value="${esc(rcfg.clinicianSubtitle)}" placeholder="Médico psiquiatra"></div>
+              <div class="field"><label>Matrícula profesional (opcional)</label><input type="text" id="set-rep-mat" class="input" value="${esc(rcfg.matricula || '')}" placeholder="Ej.: M.N. 123456"></div>
+            </div>
+            <div class="form-grid">
+              <div class="field"><label>Título informe Historia Clínica</label><input type="text" id="set-rep-hctitle" class="input" value="${esc(rcfg.hcTitle)}"></div>
+              <div class="field"><label>Título informe Paciente</label><input type="text" id="set-rep-pactitle" class="input" value="${esc(rcfg.pacTitle)}"></div>
+            </div>
+          </section>
 
+          <section class="card">
+            <h3 class="card-title">Firma y sello en el PDF</h3>
+            <p class="card-desc">Subí una imagen de tu firma y sello (PNG con fondo transparente o JPG con fondo blanco). Se sincroniza en tu planilla.</p>
+            <div class="sig-preview-box" id="set-sig-preview">
+              ${sigImg ? `<img src="${sigImg}" alt="Firma y sello" class="sig-preview-img">` : '<span class="small muted">Sin imagen cargada (se dejará espacio amplio de ~4 cm para firma y sello manuscritos).</span>'}
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+              <label class="btn btn-sm btn-primary" style="cursor:pointer;">Subir imagen de firma/sello<input type="file" id="set-sig-file" accept="image/png,image/jpeg,image/webp" style="display:none;"></label>
+              ${sigImg ? `<button type="button" class="btn btn-sm btn-danger" id="set-sig-clear">Quitar imagen</button>` : ''}
+            </div>
+            <label class="remember-vault-label" style="margin-top:12px;">
+              <input type="checkbox" id="set-rep-usesig" ${rcfg.useSignatureImage !== false ? 'checked' : ''}>
+              <span>Insertar imagen de firma y sello en los PDF (destildado deja espacio amplio para firmar en papel)</span>
+            </label>
+          </section>
+
+          <section class="card" style="grid-column: 1 / -1;">
+            <h3 class="card-title">Textos base editables de los informes</h3>
+            <p class="card-desc">Se usan como punto de partida cada vez que generás un informe (y podés seguir editándolos puntualmente antes de imprimir).</p>
+            <div class="form-grid" style="margin-top:10px;">
+              <div class="field"><label>Apertura predeterminada — Historia Clínica</label><textarea id="set-rep-hcintro" class="textarea" rows="3">${esc(rcfg.hcIntroBase || '')}</textarea></div>
+              <div class="field"><label>Apertura predeterminada — Devolución al Paciente</label><textarea id="set-rep-pacintro" class="textarea" rows="3">${esc(rcfg.pacIntroBase || '')}</textarea></div>
+            </div>
+            <div class="field"><label>Nota metodológica de cierre (siempre en párrafo aparte)</label><textarea id="set-rep-method" class="textarea" rows="2">${esc(rcfg.methodNote || '')}</textarea></div>
+            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-ghost" id="set-rep-reset">Restaurar textos y encabezado</button>
+              <button type="button" class="btn btn-primary" id="set-rep-save">Guardar configuración de informes</button>
+            </div>
+          </section>
+
+          <section class="card" style="grid-column: 1 / -1;">
+            <div class="card-header" style="margin-bottom:8px;">
+              <div><h3 class="card-title">Orden clínico predeterminado de escalas en informes</h3><p class="card-desc">Usá <strong>↑</strong> y <strong>↓</strong> para definir el orden con el que aparecen las escalas en el texto y las tablas de los informes.</p></div>
+              <button type="button" class="btn btn-sm btn-ghost" id="set-ord-reset">Restaurar orden clínico</button>
+            </div>
+            <details class="manual-card">
+              <summary><span>Ver y reordenar las ${orderList.length} escalas / entrevistas</span><span class="small muted">Tocá para desplegar</span></summary>
+              <div style="padding:10px 12px;border-top:1px solid var(--border);">
+                <div class="order-editor-list">
+                  ${orderList.map((sid, idx) => `
+                    <div class="order-editor-row">
+                      <span class="order-idx">${idx + 1}.</span>
+                      <span class="order-label">${esc(SCALE_LABELS[sid] || sid)}</span>
+                      <div style="display:flex;gap:4px;">
+                        <button type="button" class="btn btn-sm" data-ord-move="${idx}" data-ord-dir="-1" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                        <button type="button" class="btn btn-sm" data-ord-move="${idx}" data-ord-dir="1" ${idx === orderList.length - 1 ? 'disabled' : ''}>↓</button>
+                      </div>
+                    </div>`).join('')}
+                </div>
+                <div style="display:flex;justify-content:flex-end;margin-top:10px;">
+                  <button type="button" class="btn btn-sm btn-primary" id="set-ord-save">Guardar orden</button>
+                </div>
+              </div>
+            </details>
+          </section>
+        </div>`;
+    } else if (subTab === 'mensajes') {
+      const crisisMsg = (state.data && state.data.crisis_msg) || prefs.crisisMsg || API.DEFAULT_CRISIS_MSG;
+      bodyHtml = `
+        <div class="settings-grid">
+          <section class="card" style="grid-column: 1 / -1;">
+            <h3 class="card-title">Invitaciones predeterminadas</h3>
+            <p class="card-desc">Mantené la marca <code>{ENLACE}</code> donde se inserta el link.</p>
+            <div class="form-grid" style="margin-top:10px;">
+              <div class="field"><label>Invitación para Paciente</label><textarea id="set-inv-pac" class="textarea" rows="4">${esc(prefs.invitePatient)}</textarea></div>
+              <div class="field"><label>Invitación para Allegados (enlace compartido)</label><textarea id="set-inv-inf" class="textarea" rows="4">${esc(prefs.inviteInformant)}</textarea></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-ghost" id="set-inv-reset">Restaurar</button>
+              <button type="button" class="btn btn-sm btn-primary" id="set-inv-save">Guardar invitaciones</button>
+            </div>
+          </section>
+
+          <section class="card" style="grid-column: 1 / -1;">
+            <h3 class="card-title">Contención y urgencias (vista paciente)</h3>
+            <p class="card-desc">Se muestra automáticamente al cierre si se marcan ítems de riesgo (<code>PHQ-9</code> ítem 9, <code>MSI-BPD</code> ítem 2 o <code>BSDS</code> frase 6). Se guarda en Apps Script para llegar al celular de cada paciente.</p>
+            <div class="field" style="margin-top:10px;"><textarea id="set-crisis-msg" class="textarea" rows="5">${esc(crisisMsg)}</textarea></div>
+            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-ghost" id="set-crisis-reset">Restaurar Argentina</button>
+              <button type="button" class="btn btn-sm btn-primary" id="set-crisis-save">Guardar mensaje</button>
+            </div>
+          </section>
+        </div>`;
+    } else if (subTab === 'privacidad') {
+      const hasRemoteVault = !!(state.data && state.data.vault && state.data.vault.payload_cifrado), unlocked = !!state.vaultUnlocked;
+      const sessExp = API.getSessionExpiresAt();
+      const vf = String(window.APP_CONFIG.APP_VERSION || ''), vb = String((state.data && state.data.version_backend) || '');
+      const isDemo = API.isDemoMode(), versionMismatch = !isDemo && vb && vf && vb !== vf;
+      bodyHtml = `
+        <div class="settings-grid">
           <section class="card">
             <div class="card-header" style="margin-bottom:6px;">
               <div><h3 class="card-title">${unlocked ? 'Nombres visibles' : 'Nombres protegidos'}</h3><p class="card-desc">Cifrado local AES-GCM 256-bit para nombres reales sincronizados.</p></div>
@@ -175,63 +330,78 @@ window.SettingsUI = (function () {
               <div class="version-chip"><span class="small muted">Frontend</span><strong>v${esc(vf)}</strong></div>
               <div class="version-chip"><span class="small muted">Backend</span><strong>${vb ? 'v' + esc(vb) : '—'}</strong></div>
             </div>
-            ${versionMismatch ? `<div class="alert-banner alert-warn" style="margin-top:10px;margin-bottom:0;font-size:0.83rem;"><strong>Desfasaje detectado:</strong> Frontend (<code>v${esc(vf)}</code>) y Backend (<code>v${esc(vb)}</code>) no coinciden. Actualizá ambos (GitHub Pages y nueva versión en Apps Script).</div>` : ''}
-            ${!isDemo ? `<div style="margin-top:14px;"><button type="button" class="btn btn-danger" id="set-logout-btn" style="width:100%;">Cerrar sesión en este dispositivo</button></div>` : ''}
+            ${versionMismatch ? `<div class="alert-banner alert-warn" style="margin-top:10px;margin-bottom:0;font-size:0.83rem;"><strong>Desfasaje detectado:</strong> Frontend (<code>v${esc(vf)}</code>) y Backend (<code>v${esc(vb)}</code>) no coinciden. Actualizá ambos o tocá <strong>Forzar actualización</strong>.</div>` : ''}
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">
+              <button type="button" class="btn btn-primary" id="set-force-update">Forzar actualización de la app</button>
+              <p class="small muted" style="margin:0;">Limpia la caché vieja del navegador y descarga la última versión publicada sin borrar tu sesión ni la clave de nombres.</p>
+              ${!isDemo ? `<hr class="divider" style="margin:6px 0;"><button type="button" class="btn btn-danger" id="set-logout-btn">Cerrar sesión en este dispositivo</button>` : ''}
+            </div>
           </section>
+        </div>`;
+    } else {
+      // respaldos
+      const allPacs = state.data.pacientes || [];
+      if (!state._exportSelectedIds) state._exportSelectedIds = allPacs.map(p => p.paciente_id);
+      const selSet = new Set(state._exportSelectedIds), expQ = String(state._exportSearch || '').trim().toLowerCase();
+      const filteredPacs = allPacs.filter(p => {
+        if (!expQ) return true;
+        const dn = (state.vaultUnlocked && state.vaultNames[p.paciente_id] ? API.formatVaultDisplay(state.vaultNames[p.paciente_id], 'comma') : '').toLowerCase();
+        return String(p.paciente_id).toLowerCase().indexOf(expQ) !== -1 || dn.indexOf(expQ) !== -1;
+      }).slice().sort((a, b) => {
+        const ka = state.vaultUnlocked ? API.formatVaultSortKey(state.vaultNames[a.paciente_id], a.paciente_id) : String(a.paciente_id).toLowerCase();
+        const kb = state.vaultUnlocked ? API.formatVaultSortKey(state.vaultNames[b.paciente_id], b.paciente_id) : String(b.paciente_id).toLowerCase();
+        return ka.localeCompare(kb, 'es', { sensitivity: 'base', numeric: true });
+      });
 
-          <section class="card">
-            <h3 class="card-title">Contención y urgencias (vista paciente)</h3>
-            <p class="card-desc">Se muestra automáticamente al cierre si se marcan ítems de riesgo (<code>PHQ-9</code> ítem 9, <code>MSI-BPD</code> ítem 2 o <code>BSDS</code> frase 6). Se guarda en Apps Script para llegar al celular de cada paciente.</p>
-            <div class="field" style="margin-top:10px;"><textarea id="set-crisis-msg" class="textarea" rows="5">${esc(crisisMsg)}</textarea></div>
-            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm btn-ghost" id="set-crisis-reset">Restaurar Argentina</button>
-              <button type="button" class="btn btn-sm btn-primary" id="set-crisis-save">Guardar mensaje</button>
-            </div>
-          </section>
+      bodyHtml = `
+        <section class="card">
+          <div class="card-header" style="margin-bottom:8px;">
+            <div><h3 class="card-title">Respaldos y exportación selectiva</h3><p class="card-desc">Elegí todos los pacientes, solo reales (sin <code>TEST-*</code>), un grupo puntual o uno individual.</p></div>
+            <span class="badge badge-primary" id="exp-sel-count">${selSet.size} / ${allPacs.length} seleccionado(s)</span>
+          </div>
+          <div class="export-picker-toolbar">
+            <input type="search" id="set-exp-search" class="input" placeholder="Filtrar paciente..." value="${esc(state._exportSearch || '')}" style="max-width:240px;">
+            <button type="button" class="btn btn-sm" id="set-exp-all">Todos</button>
+            <button type="button" class="btn btn-sm" id="set-exp-none">Ninguno</button>
+            <button type="button" class="btn btn-sm" id="set-exp-real">Solo reales (sin TEST-*)</button>
+          </div>
+          <div class="export-patient-picker">
+            ${filteredPacs.length ? filteredPacs.map(p => {
+              const pid = p.paciente_id, fmt = state.vaultUnlocked && state.vaultNames[pid] ? API.formatVaultDisplay(state.vaultNames[pid], 'comma') : '', real = fmt ? `${fmt} (${pid})` : pid;
+              return `<label class="export-pac-item"><input type="checkbox" data-exp-pid="${esc(pid)}" ${selSet.has(pid) ? 'checked' : ''}><span>${esc(real)}</span></label>`;
+            }).join('') : '<p class="small muted" style="margin:6px;">No hay pacientes que coincidan con el filtro.</p>'}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+            <button type="button" class="btn btn-primary" id="set-export-json">Respaldo completo (.JSON)</button>
+            <button type="button" class="btn" id="set-export-csv">CSV Resumen de puntajes</button>
+            <button type="button" class="btn" id="set-export-items-csv">CSV Detalle ítem por ítem</button>
+            <label class="btn btn-accent" style="cursor:pointer;">Importar / Restaurar (.JSON)<input type="file" id="set-import-backup" accept=".json" style="display:none;"></label>
+          </div>
+        </section>`;
+    }
 
-          <section class="card" style="grid-column: 1 / -1;">
-            <div class="card-header" style="margin-bottom:8px;">
-              <div><h3 class="card-title">Respaldos y exportación selectiva</h3><p class="card-desc">Elegí todos los pacientes, solo casos reales (sin <code>TEST-*</code>), un grupo puntual o uno individual.</p></div>
-              <span class="badge badge-primary" id="exp-sel-count">${selSet.size} / ${allPacs.length} seleccionado(s)</span>
-            </div>
-            <div class="export-picker-toolbar">
-              <input type="search" id="set-exp-search" class="input" placeholder="Filtrar paciente..." value="${esc(state._exportSearch || '')}" style="max-width:240px;">
-              <button type="button" class="btn btn-sm" id="set-exp-all">Todos</button>
-              <button type="button" class="btn btn-sm" id="set-exp-none">Ninguno</button>
-              <button type="button" class="btn btn-sm" id="set-exp-real">Solo reales (sin TEST-*)</button>
-            </div>
-            <div class="export-patient-picker">
-              ${filteredPacs.length ? filteredPacs.map(p => {
-                const pid = p.paciente_id, fmt = state.vaultUnlocked && state.vaultNames[pid] ? API.formatVaultDisplay(state.vaultNames[pid], 'comma') : '', real = fmt ? `${fmt} (${pid})` : pid;
-                return `<label class="export-pac-item"><input type="checkbox" data-exp-pid="${esc(pid)}" ${selSet.has(pid) ? 'checked' : ''}><span>${esc(real)}</span></label>`;
-              }).join('') : '<p class="small muted" style="margin:6px;">No hay pacientes que coincidan con el filtro.</p>'}
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-              <button type="button" class="btn btn-primary" id="set-export-json">Respaldo completo (.JSON)</button>
-              <button type="button" class="btn" id="set-export-csv">CSV Resumen de puntajes</button>
-              <button type="button" class="btn" id="set-export-items-csv">CSV Detalle ítem por ítem</button>
-              <label class="btn btn-accent" style="cursor:pointer;">Importar / Restaurar (.JSON)<input type="file" id="set-import-backup" accept=".json" style="display:none;"></label>
-            </div>
-          </section>
-
-          <section class="card" style="grid-column: 1 / -1;">
-            <h3 class="card-title">Invitaciones predeterminadas</h3>
-            <p class="card-desc">Mantené la marca <code>{ENLACE}</code> donde se inserta el link.</p>
-            <div class="form-grid" style="margin-top:10px;">
-              <div class="field"><label>Invitación para Paciente</label><textarea id="set-inv-pac" class="textarea" rows="3">${esc(prefs.invitePatient)}</textarea></div>
-              <div class="field"><label>Invitación para Allegados (enlace compartido)</label><textarea id="set-inv-inf" class="textarea" rows="3">${esc(prefs.inviteInformant)}</textarea></div>
-            </div>
-            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm btn-ghost" id="set-inv-reset">Restaurar</button>
-              <button type="button" class="btn btn-sm btn-primary" id="set-inv-save">Guardar</button>
-            </div>
-          </section>
+    return `
+      <main class="container-wide">
+        <div class="card" style="padding-bottom:12px;">
+          <h2 class="card-title">Configuración</h2>
+          <p class="card-desc">Organizada por área temática.</p>
+          <div class="subtabs-bar" style="margin-top:12px;" role="tablist">
+            ${TABS.map(t => `<button type="button" class="subtab-btn ${subTab === t.id ? 'active' : ''}" data-cfg-tab="${esc(t.id)}">${esc(t.label)}</button>`).join('')}
+          </div>
         </div>
+        ${bodyHtml}
       </main>`;
   }
 
   function bindEvents(state, callbacks) {
     const API = window.AppAPI, { showToast, rerender, reloadAll, onLogout } = callbacks;
+
+    document.querySelectorAll('[data-cfg-tab]').forEach(btn => btn.addEventListener('click', () => {
+      state.configSubTab = btn.getAttribute('data-cfg-tab');
+      rerender();
+    }));
+
+    // General
     const bL = document.getElementById('set-theme-light'), bD = document.getElementById('set-theme-dark');
     if (bL) bL.addEventListener('click', () => { API.savePrefs({ theme: 'light' }); applyTheme('light'); rerender(); });
     if (bD) bD.addEventListener('click', () => { API.savePrefs({ theme: 'dark' });  applyTheme('dark');  rerender(); });
@@ -241,9 +411,95 @@ window.SettingsUI = (function () {
     if (wInp) wInp.addEventListener('change', () => saveWin(wInp.value));
     document.querySelectorAll('[data-win-preset]').forEach(btn => btn.addEventListener('click', () => saveWin(btn.getAttribute('data-win-preset'))));
 
-    const logoutBtn = document.getElementById('set-logout-btn');
-    if (logoutBtn && onLogout) logoutBtn.addEventListener('click', () => onLogout());
+    // Informes y PDF
+    const bRepSave = document.getElementById('set-rep-save');
+    if (bRepSave) bRepSave.addEventListener('click', async () => {
+      const cur = API.getReportConfig();
+      const nextCfg = {
+        ...cur,
+        clinicianName: document.getElementById('set-rep-name').value.trim() || API.DEFAULT_REPORT_CONFIG.clinicianName,
+        clinicianSubtitle: document.getElementById('set-rep-sub').value.trim(),
+        matricula: document.getElementById('set-rep-mat').value.trim(),
+        hcTitle: document.getElementById('set-rep-hctitle').value.trim() || API.DEFAULT_REPORT_CONFIG.hcTitle,
+        pacTitle: document.getElementById('set-rep-pactitle').value.trim() || API.DEFAULT_REPORT_CONFIG.pacTitle,
+        hcIntroBase: document.getElementById('set-rep-hcintro').value.trim(),
+        pacIntroBase: document.getElementById('set-rep-pacintro').value.trim(),
+        methodNote: document.getElementById('set-rep-method').value.trim() || API.DEFAULT_REPORT_CONFIG.methodNote,
+        useSignatureImage: !!document.getElementById('set-rep-usesig').checked
+      };
+      bRepSave.disabled = true; bRepSave.textContent = 'Guardando...';
+      try {
+        await API.clinicianSaveReportConfig(nextCfg);
+        if (state.data) state.data.report_config = nextCfg;
+        showToast('Configuración de informes guardada.');
+      } catch (e) { showToast('Guardado local (error al sincronizar: ' + e.message + ')'); }
+      finally { bRepSave.disabled = false; bRepSave.textContent = 'Guardar configuración de informes'; }
+    });
 
+    const bRepReset = document.getElementById('set-rep-reset');
+    if (bRepReset) bRepReset.addEventListener('click', async () => {
+      const cur = API.getReportConfig();
+      const resetCfg = { ...API.DEFAULT_REPORT_CONFIG, scaleOrder: cur.scaleOrder || API.DEFAULT_SCALE_ORDER.slice() };
+      try { await API.clinicianSaveReportConfig(resetCfg); if (state.data) state.data.report_config = resetCfg; showToast('Textos y encabezado restaurados.'); rerender(); }
+      catch (e) { showToast('Restaurado localmente.'); rerender(); }
+    });
+
+    const iSig = document.getElementById('set-sig-file');
+    if (iSig) iSig.addEventListener('change', async ev => {
+      const f = ev.target.files[0]; if (!f) return;
+      try {
+        const dataUrl = await resizeSignatureImage(f);
+        const cur = API.getReportConfig();
+        cur.useSignatureImage = true;
+        await API.clinicianSaveReportConfig(cur, dataUrl);
+        if (state.data) { state.data.signature_img = dataUrl; state.data.report_config = cur; }
+        showToast('Imagen de firma y sello guardada.');
+        rerender();
+      } catch (e) { showToast(e.message || 'No se pudo procesar la imagen.'); }
+      finally { ev.target.value = ''; }
+    });
+
+    const bSigClr = document.getElementById('set-sig-clear');
+    if (bSigClr) bSigClr.addEventListener('click', async () => {
+      try {
+        await API.clinicianSaveReportConfig(null, '');
+        if (state.data) state.data.signature_img = '';
+        showToast('Imagen de firma eliminada.'); rerender();
+      } catch (e) { showToast('Error: ' + e.message); }
+    });
+
+    document.querySelectorAll('[data-ord-move]').forEach(btn => btn.addEventListener('click', () => {
+      const idx = Number(btn.getAttribute('data-ord-move')), dir = Number(btn.getAttribute('data-ord-dir'));
+      const cur = API.getReportConfig();
+      const arr = (cur.scaleOrder || API.DEFAULT_SCALE_ORDER).slice();
+      const target = idx + dir;
+      if (target < 0 || target >= arr.length) return;
+      const tmp = arr[idx]; arr[idx] = arr[target]; arr[target] = tmp;
+      API.saveReportConfigLocal({ scaleOrder: arr });
+      if (state.data) state.data.report_config = API.getReportConfig();
+      rerender();
+      // Keep the order details open after move
+      const det = document.querySelector('.order-editor-list');
+      if (det && det.closest('details')) det.closest('details').open = true;
+    }));
+
+    const bOrdSave = document.getElementById('set-ord-save');
+    if (bOrdSave) bOrdSave.addEventListener('click', async () => {
+      const cur = API.getReportConfig();
+      bOrdSave.disabled = true;
+      try { await API.clinicianSaveReportConfig(cur); if (state.data) state.data.report_config = cur; showToast('Orden de escalas guardado.'); }
+      catch (e) { showToast('Guardado localmente (' + e.message + ')'); }
+      finally { bOrdSave.disabled = false; }
+    });
+
+    const bOrdReset = document.getElementById('set-ord-reset');
+    if (bOrdReset) bOrdReset.addEventListener('click', async () => {
+      const cur = API.saveReportConfigLocal({ scaleOrder: API.DEFAULT_SCALE_ORDER.slice() });
+      try { await API.clinicianSaveReportConfig(cur); if (state.data) state.data.report_config = cur; } catch (e) {}
+      showToast('Orden clínico restaurado.'); rerender();
+    });
+
+    // Mensajes
     const bCrSave = document.getElementById('set-crisis-save'), bCrReset = document.getElementById('set-crisis-reset');
     if (bCrSave) bCrSave.addEventListener('click', async () => {
       const txt = document.getElementById('set-crisis-msg').value.trim() || API.DEFAULT_CRISIS_MSG;
@@ -257,6 +513,20 @@ window.SettingsUI = (function () {
       try { const res = await API.clinicianSaveCrisisMsg(API.DEFAULT_CRISIS_MSG); if (state.data) state.data.crisis_msg = res.crisis_msg || API.DEFAULT_CRISIS_MSG; showToast('Mensaje restaurado (Argentina).'); }
       catch (e) { showToast('No se pudo restaurar: ' + e.message); }
     });
+
+    const bIs = document.getElementById('set-inv-save'), bIr = document.getElementById('set-inv-reset');
+    if (bIs) bIs.addEventListener('click', () => { API.savePrefs({ invitePatient: document.getElementById('set-inv-pac').value.trim() || API.DEFAULT_PREFS.invitePatient, inviteInformant: document.getElementById('set-inv-inf').value.trim() || API.DEFAULT_PREFS.inviteInformant }); showToast('Invitaciones guardadas.'); });
+    if (bIr) bIr.addEventListener('click', () => { API.savePrefs({ invitePatient: API.DEFAULT_PREFS.invitePatient, inviteInformant: API.DEFAULT_PREFS.inviteInformant }); showToast('Invitaciones restauradas.'); rerender(); });
+
+    // Privacidad y sesión
+    const bForceUpd = document.getElementById('set-force-update');
+    if (bForceUpd) bForceUpd.addEventListener('click', () => {
+      bForceUpd.disabled = true; bForceUpd.textContent = 'Actualizando aplicación...';
+      API.forceAppUpdate();
+    });
+
+    const logoutBtn = document.getElementById('set-logout-btn');
+    if (logoutBtn && onLogout) logoutBtn.addEventListener('click', () => onLogout());
 
     const bU = document.getElementById('set-vault-unlock');
     if (bU) bU.addEventListener('click', async () => {
@@ -286,6 +556,7 @@ window.SettingsUI = (function () {
       const c = await API.VaultCrypto.encryptObject(state.vaultNames, np); await API.clinicianSaveVault(c); if (API.getRememberedVaultPass()) API.setRememberedVaultPass(np); state.vaultPassphrase = np; state.data.vault = { payload_cifrado: c, actualizado_en: new Date().toISOString() }; showToast('Frase clave actualizada.'); rerender();
     });
 
+    // Respaldos
     const allPacs = state.data.pacientes || [];
     const syncCounter = () => { const el = document.getElementById('exp-sel-count'); if (el) el.textContent = `${(state._exportSelectedIds || []).length} / ${allPacs.length} seleccionado(s)`; };
     document.querySelectorAll('[data-exp-pid]').forEach(cb => cb.addEventListener('change', () => {
@@ -323,11 +594,7 @@ window.SettingsUI = (function () {
       } catch (e) { showToast('Error al importar respaldo: ' + e.message); }
       finally { ev.target.value = ''; }
     });
-
-    const bIs = document.getElementById('set-inv-save'), bIr = document.getElementById('set-inv-reset');
-    if (bIs) bIs.addEventListener('click', () => { API.savePrefs({ invitePatient: document.getElementById('set-inv-pac').value.trim() || API.DEFAULT_PREFS.invitePatient, inviteInformant: document.getElementById('set-inv-inf').value.trim() || API.DEFAULT_PREFS.inviteInformant }); showToast('Invitaciones guardadas.'); });
-    if (bIr) bIr.addEventListener('click', () => { API.savePrefs({ invitePatient: API.DEFAULT_PREFS.invitePatient, inviteInformant: API.DEFAULT_PREFS.inviteInformant }); showToast('Invitaciones restauradas.'); rerender(); });
   }
 
-  return { applyTheme, renderPage, bindEvents, exportCsv, exportJson, exportSummaryCsvForIds, exportItemsCsvForIds, exportJsonForIds };
+  return { applyTheme, renderPage, bindEvents, exportCsv, exportJson, exportSummaryCsvForIds, exportItemsCsvForIds, exportJsonForIds, SCALE_LABELS };
 })();

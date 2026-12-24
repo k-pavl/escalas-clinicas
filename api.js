@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.6.0)
+ * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.7.0)
  */
 window.AppAPI = (function () {
   'use strict';
@@ -7,6 +7,7 @@ window.AppAPI = (function () {
   const DB_NAME = 'EscalasClinicasDB', DB_VERSION = 1, PREFS_KEY = 'ec_prefs_v120';
   const SESSION_KEY = 'ec_session_token_v12', SESSION_EXP_KEY = 'ec_session_exp_v12', INF_SESSIONS_KEY = 'ec_inf_local_sessions_v12';
   const VAULT_PASS_KEY = 'ec_vault_pass_v16', PATIENT_FONT_KEY = 'ec_patient_font_v16';
+  const REPORT_CFG_KEY = 'ec_report_cfg_v17', SIG_IMG_KEY = 'ec_sig_img_v17';
 
   let idToken = (function () { try { return sessionStorage.getItem('ec_id_token') || ''; } catch (e) { return ''; } })();
   let sessionToken = (function () {
@@ -33,6 +34,86 @@ window.AppAPI = (function () {
     invitePatient: 'Hola. Te comparto el enlace para completar las escalas de evaluación clínica antes de la consulta.\n\nNo hace falta hacerlas todas de una vez: al finalizar cada bloque tocás "Guardar y continuar" y podés pausar cuando quieras. Podés empezar en el celular y seguir en la computadora con este mismo link:\n{ENLACE}',
     inviteInformant: 'Hola. Te comparto este enlace para que uno o más allegados (pareja, familia, amistades o colegas) puedan completar un cuestionario breve para la evaluación clínica.\n\nPodés reenviar este mismo link a todas las personas que elijas: cada una indica su vínculo al abrirlo y sus respuestas se guardan por separado y de forma privada:\n{ENLACE}'
   };
+
+
+  const DEFAULT_SCALE_ORDER = [
+    'diva5', 'asrs_v11', 'wurs25', 'baars_infancia', 'baars_actual', 'aci_cds', 'bdefs_lf', 'bfis_lf',
+    'raads14', 'aq50', 'raads_r', 'cat_q', 'gsq',
+    'bipolarity_index', 'ymrs', 'fast', 'mdq', 'hcl32', 'bsds',
+    'cssrs', 'madrs', 'phq9',
+    'gad7', 'spin', 'pdss_sr',
+    'ybocs', 'ocir',
+    'isi', 'rmeq', 'ess',
+    'pcl5', 'itq', 'ders_sf',
+    'msi_bpd', 'audit', 'dast10', 'bes',
+    'who5', 'fibser', 'salsex'
+  ];
+
+  const DEFAULT_REPORT_CONFIG = {
+    clinicianName: (window.APP_CONFIG && window.APP_CONFIG.CLINICIAN_NAME) || 'Pablo Fleitas Rumak',
+    clinicianSubtitle: (window.APP_CONFIG && window.APP_CONFIG.CLINICIAN_SUBTITLE) || 'Médico psiquiatra',
+    matricula: '',
+    hcTitle: 'Informe de Evaluación Psicométrica',
+    pacTitle: 'Informe de Devolución Clínica',
+    hcIntroBase: 'Se presenta el resumen cuantitativo y evolutivo de las evaluaciones psicométricas administradas como complemento del proceso diagnóstico y de seguimiento clínico.',
+    pacIntroBase: 'Este informe resume de manera clara los cuestionarios completados como parte de tu evaluación y seguimiento clínico, para ordenar qué áreas hoy demandan mayor esfuerzo y cómo fueron evolucionando.',
+    methodNote: 'Las escalas psicométricas constituyen herramientas cuantitativas de apoyo y seguimiento; sus hallazgos no establecen un diagnóstico nosológico por sí solos y se interpretan integrados a la anamnesis longitudinal y el examen semiológico.',
+    useSignatureImage: true,
+    scaleOrder: DEFAULT_SCALE_ORDER.slice()
+  };
+
+  function getReportConfig() {
+    try {
+      const raw = localStorage.getItem(REPORT_CFG_KEY);
+      if (!raw) return { ...DEFAULT_REPORT_CONFIG, scaleOrder: DEFAULT_SCALE_ORDER.slice() };
+      const parsed = JSON.parse(raw);
+      const merged = { ...DEFAULT_REPORT_CONFIG, ...parsed };
+      if (!Array.isArray(merged.scaleOrder) || !merged.scaleOrder.length) {
+        merged.scaleOrder = DEFAULT_SCALE_ORDER.slice();
+      } else {
+        // Ensure any new scale IDs are appended
+        DEFAULT_SCALE_ORDER.forEach(id => { if (merged.scaleOrder.indexOf(id) === -1) merged.scaleOrder.push(id); });
+      }
+      return merged;
+    } catch (e) {
+      return { ...DEFAULT_REPORT_CONFIG, scaleOrder: DEFAULT_SCALE_ORDER.slice() };
+    }
+  }
+
+  function saveReportConfigLocal(partial) {
+    const next = { ...getReportConfig(), ...(partial || {}) };
+    try { localStorage.setItem(REPORT_CFG_KEY, JSON.stringify(next)); } catch (e) {}
+    return next;
+  }
+
+  function getSignatureLocal() {
+    try { return localStorage.getItem(SIG_IMG_KEY) || ''; } catch (e) { return ''; }
+  }
+
+  function saveSignatureLocal(dataUrl) {
+    try {
+      if (dataUrl) localStorage.setItem(SIG_IMG_KEY, String(dataUrl));
+      else localStorage.removeItem(SIG_IMG_KEY);
+    } catch (e) {}
+  }
+
+  async function forceAppUpdate() {
+    try {
+      if ('caches' in window && window.caches && window.caches.keys) {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.map(k => window.caches.delete(k)));
+      }
+    } catch (e) {}
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+      }
+    } catch (e) {}
+    const url = new URL(window.location.href);
+    url.searchParams.set('_upd', String(Date.now()));
+    window.location.replace(url.toString());
+  }
 
   function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -337,6 +418,7 @@ window.AppAPI = (function () {
     isDemoMode, setIdToken, setSessionToken, clearAllAuth, hasStoredAuth, getSessionExpiresAt,
     getLocalInformantSessions, saveLocalInformantSession, VaultCrypto, DEFAULT_PREFS, DEFAULT_CRISIS_MSG, getPrefs, savePrefs, formatInvitation, copyText,
     getRememberedVaultPass, setRememberedVaultPass, getPatientFontStep, setPatientFontStep, parseVaultEntry, formatVaultDisplay, formatVaultSortKey,
+    DEFAULT_SCALE_ORDER, DEFAULT_REPORT_CONFIG, getReportConfig, saveReportConfigLocal, getSignatureLocal, saveSignatureLocal, forceAppUpdate,
     idbGet, idbPut, idbDelete,
 
     async patientLoad(token, subToken) {
@@ -409,7 +491,7 @@ window.AppAPI = (function () {
     },
 
     async clinicianBootstrap() {
-      if (isDemoMode()) { const st = await getDemoStore(); return { ok: true, version_backend: window.APP_CONFIG.APP_VERSION, crisis_msg: getPrefs().crisisMsg, ...st, catalogo: buildDemoCatalog(), entrevistas_catalogo: buildDemoInterviews() }; }
+      if (isDemoMode()) { const st = await getDemoStore(); return { ok: true, version_backend: window.APP_CONFIG.APP_VERSION, crisis_msg: getPrefs().crisisMsg, report_config: getReportConfig(), signature_img: getSignatureLocal(), ...st, catalogo: buildDemoCatalog(), entrevistas_catalogo: buildDemoInterviews() }; }
       return postGas({ action: 'clinician_bootstrap', ...clinicianAuthPayload() });
     },
     async clinicianUpsertPatient(paciente) {
@@ -515,6 +597,15 @@ window.AppAPI = (function () {
         return { ok: true, updated, revisado_en: nowIso };
       }
       return postGas({ action: 'clinician_mark_reviewed', ...clinicianAuthPayload(), sub_tokens: list, unmark: !!unmark });
+    },
+    async clinicianSaveReportConfig(report_config, signature_img) {
+      if (report_config) saveReportConfigLocal(report_config);
+      if (signature_img !== undefined) saveSignatureLocal(signature_img);
+      if (isDemoMode()) return { ok: true, report_config: getReportConfig(), signature_img: getSignatureLocal() };
+      const payload = { action: 'clinician_save_report_config', ...clinicianAuthPayload() };
+      if (report_config) payload.report_config = report_config;
+      if (signature_img !== undefined) payload.signature_img = signature_img;
+      return postGas(payload);
     }
   };
 })();
