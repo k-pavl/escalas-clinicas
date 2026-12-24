@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Pestaña Configuración (v1.5.1)
+ * Escalas Clínicas — Pestaña Configuración (v1.6.0)
  * - Chequeo simultáneo de versión Frontend / Backend con aviso de desfasaje.
  * - Botón "Cerrar sesión" reubicado acá desde la barra superior.
  * - Ventana temporal configurable para emparejamiento con allegados (defecto ±30 días).
@@ -117,8 +117,12 @@ window.SettingsUI = (function () {
     const selSet = new Set(state._exportSelectedIds), expQ = String(state._exportSearch || '').trim().toLowerCase();
     const filteredPacs = allPacs.filter(p => {
       if (!expQ) return true;
-      const dn = (state.vaultUnlocked && state.vaultNames[p.paciente_id] ? state.vaultNames[p.paciente_id] : '').toLowerCase();
+      const dn = (state.vaultUnlocked && state.vaultNames[p.paciente_id] ? API.formatVaultDisplay(state.vaultNames[p.paciente_id], 'comma') : '').toLowerCase();
       return String(p.paciente_id).toLowerCase().indexOf(expQ) !== -1 || dn.indexOf(expQ) !== -1;
+    }).slice().sort((a, b) => {
+      const ka = state.vaultUnlocked ? API.formatVaultSortKey(state.vaultNames[a.paciente_id], a.paciente_id) : String(a.paciente_id).toLowerCase();
+      const kb = state.vaultUnlocked ? API.formatVaultSortKey(state.vaultNames[b.paciente_id], b.paciente_id) : String(b.paciente_id).toLowerCase();
+      return ka.localeCompare(kb, 'es', { sensitivity: 'base', numeric: true });
     });
 
     return `
@@ -148,7 +152,7 @@ window.SettingsUI = (function () {
               <span class="badge ${unlocked ? 'badge-ok' : 'badge-warn'}">${unlocked ? 'Activos' : 'Ocultos'}</span>
             </div>
             ${unlocked ? `
-              <p class="small muted"><strong>${Object.keys(state.vaultNames || {}).length}</strong> nombre(s) cargado(s).</p>
+              <p class="small muted"><strong>${Object.keys(state.vaultNames || {}).length}</strong> nombre(s) cargado(s).${API.getRememberedVaultPass() ? ' <span class="badge badge-ok" style="margin-left:4px;">Recordada en este dispositivo</span>' : ''}</p>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
                 <button type="button" class="btn btn-sm" id="set-vault-lock">Ocultar nombres</button>
                 <button type="button" class="btn btn-sm" id="set-vault-export">Respaldo JSON</button>
@@ -159,6 +163,7 @@ window.SettingsUI = (function () {
             ` : `
               <p class="small muted" style="margin-bottom:10px;">${hasRemoteVault ? 'Ingresá tu frase clave para mostrar nombres reales.' : 'Creá una frase clave personal (mín. 6 caracteres).'}</p>
               <div style="display:flex;gap:8px;"><input type="password" id="set-vault-pass" class="input" placeholder="Frase clave"><button type="button" class="btn btn-primary" id="set-vault-unlock">${hasRemoteVault ? 'Mostrar' : 'Activar'}</button></div>
+              <label class="remember-vault-label"><input type="checkbox" id="set-vault-remember" checked><span>Recordar en este dispositivo (no volver a pedirla al abrir la app)</span></label>
               <p id="set-vault-err" class="small" style="color:var(--alert-text);margin-top:6px;"></p>
             `}
           </section>
@@ -197,7 +202,7 @@ window.SettingsUI = (function () {
             </div>
             <div class="export-patient-picker">
               ${filteredPacs.length ? filteredPacs.map(p => {
-                const pid = p.paciente_id, real = state.vaultUnlocked && state.vaultNames[pid] ? `${state.vaultNames[pid]} (${pid})` : pid;
+                const pid = p.paciente_id, fmt = state.vaultUnlocked && state.vaultNames[pid] ? API.formatVaultDisplay(state.vaultNames[pid], 'comma') : '', real = fmt ? `${fmt} (${pid})` : pid;
                 return `<label class="export-pac-item"><input type="checkbox" data-exp-pid="${esc(pid)}" ${selSet.has(pid) ? 'checked' : ''}><span>${esc(real)}</span></label>`;
               }).join('') : '<p class="small muted" style="margin:6px;">No hay pacientes que coincidan con el filtro.</p>'}
             </div>
@@ -260,11 +265,13 @@ window.SettingsUI = (function () {
       try {
         if (state.data.vault && state.data.vault.payload_cifrado) { state.vaultNames = await API.VaultCrypto.decryptObject(state.data.vault.payload_cifrado, pass); }
         else { state.vaultNames = {}; const c = await API.VaultCrypto.encryptObject({}, pass); await API.clinicianSaveVault(c); state.data.vault = { payload_cifrado: c, actualizado_en: new Date().toISOString() }; }
-        state.vaultPassphrase = pass; state.vaultUnlocked = true; showToast('Nombres visibles en esta sesión.'); rerender();
+        const remEl = document.getElementById('set-vault-remember');
+        if (remEl && remEl.checked) API.setRememberedVaultPass(pass); else API.setRememberedVaultPass('');
+        state.vaultPassphrase = pass; state.vaultUnlocked = true; showToast(remEl && remEl.checked ? 'Nombres visibles y clave recordada en este dispositivo.' : 'Nombres visibles en esta sesión.'); rerender();
       } catch (e) { errEl.textContent = 'Frase clave incorrecta.'; }
     });
     const bLk = document.getElementById('set-vault-lock');
-    if (bLk) bLk.addEventListener('click', () => { state.vaultUnlocked = false; state.vaultPassphrase = ''; state.vaultNames = {}; showToast('Nombres ocultos.'); rerender(); });
+    if (bLk) bLk.addEventListener('click', () => { API.setRememberedVaultPass(''); state.vaultUnlocked = false; state.vaultPassphrase = ''; state.vaultNames = {}; showToast('Nombres ocultos y clave borrada de este dispositivo.'); rerender(); });
     const bVe = document.getElementById('set-vault-export');
     if (bVe) bVe.addEventListener('click', async () => { downloadFile('nombres-protegidos-' + new Date().toISOString().slice(0, 10) + '.json', await API.VaultCrypto.encryptObject(state.vaultNames, state.vaultPassphrase), 'application/json'); showToast('Respaldo descargado.'); });
     const iVi = document.getElementById('set-vault-import');
@@ -276,7 +283,7 @@ window.SettingsUI = (function () {
     const bCp = document.getElementById('set-vault-changepass');
     if (bCp) bCp.addEventListener('click', async () => {
       const np = document.getElementById('set-vault-newpass').value; if (!np || np.length < 6) { showToast('Mínimo 6 caracteres.'); return; }
-      const c = await API.VaultCrypto.encryptObject(state.vaultNames, np); await API.clinicianSaveVault(c); state.vaultPassphrase = np; state.data.vault = { payload_cifrado: c, actualizado_en: new Date().toISOString() }; showToast('Frase clave actualizada.'); rerender();
+      const c = await API.VaultCrypto.encryptObject(state.vaultNames, np); await API.clinicianSaveVault(c); if (API.getRememberedVaultPass()) API.setRememberedVaultPass(np); state.vaultPassphrase = np; state.data.vault = { payload_cifrado: c, actualizado_en: new Date().toISOString() }; showToast('Frase clave actualizada.'); rerender();
     });
 
     const allPacs = state.data.pacientes || [];

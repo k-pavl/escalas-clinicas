@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Vista Paciente y Enlace Multi-Allegado (v1.5.1)
+ * Escalas Clínicas — Vista Paciente y Enlace Multi-Allegado (v1.6.0)
  * - Pantalla de bienvenida diferenciada (Cuestionario personal vs. Familiar / allegado).
  * - Títulos neutros descriptivos para evitar sesgos de respuesta o etiquetas diagnósticas crudas.
  * - Marco temporal explícito en las 37 escalas + barra fija compactable al desplazarse.
@@ -142,6 +142,40 @@ window.PatientUI = (function () {
     syncStatus: 'Listo', isSaving: false, isSubmitting: false, crisisMsg: '',
     showWelcome: false, checkOptionsCache: {}, scrollListenerAttached: false
   };
+
+  const FONT_SCALES = { '-1': 0.9, '0': 1, '1': 1.12, '2': 1.24 };
+
+  function applyPatientFontScale() {
+    const step = window.AppAPI.getPatientFontStep();
+    const scale = FONT_SCALES[String(step)] || 1;
+    document.documentElement.style.setProperty('--pt-scale', String(scale));
+    document.querySelectorAll('[data-pt-font]').forEach(btn => {
+      const dir = btn.getAttribute('data-pt-font');
+      btn.disabled = (dir === 'dec' && step <= -1) || (dir === 'inc' && step >= 2);
+    });
+  }
+
+  function renderFontControlsHtml() {
+    const step = window.AppAPI.getPatientFontStep();
+    return `<div class="pt-font-controls" role="group" aria-label="Tamaño de letra">
+      <button type="button" class="btn btn-sm pt-font-btn" data-pt-font="dec" title="Achicar letra" ${step <= -1 ? 'disabled' : ''}>A−</button>
+      <button type="button" class="btn btn-sm pt-font-btn" data-pt-font="inc" title="Agrandar letra" ${step >= 2 ? 'disabled' : ''}>A+</button>
+    </div>`;
+  }
+
+  function bindFontControls() {
+    applyPatientFontScale();
+    document.querySelectorAll('[data-pt-font]').forEach(btn => {
+      if (btn.dataset.fontBound) return;
+      btn.dataset.fontBound = '1';
+      btn.addEventListener('click', () => {
+        const cur = window.AppAPI.getPatientFontStep();
+        const delta = btn.getAttribute('data-pt-font') === 'inc' ? 1 : -1;
+        window.AppAPI.setPatientFontStep(cur + delta);
+        applyPatientFontScale();
+      });
+    });
+  }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -399,7 +433,7 @@ window.PatientUI = (function () {
             <p class="brand-sub">${esc(window.APP_CONFIG.CLINICIAN_NAME)}</p>
           </div>
         </div>
-        <span class="badge badge-primary">Cuestionario personal</span>
+        <div style="display:flex;gap:6px;align-items:center;">${renderFontControlsHtml()}<span class="badge badge-primary">Cuestionario personal</span></div>
       </div></header>
       <main class="container">
         <div class="welcome-role-banner role-patient"><strong>Cuestionario personal</strong> · Destinado únicamente a vos</div>
@@ -416,6 +450,7 @@ window.PatientUI = (function () {
           <div style="margin-top:18px;"><button type="button" class="btn btn-primary" id="pw-start-btn" style="width:100%;min-height:44px;">${isResume ? `Continuar mi cuestionario (${prog.pct}%) →` : 'Comenzar cuestionario →'}</button></div>
         </div>
       </main>`;
+    bindFontControls();
     document.getElementById('pw-start-btn').addEventListener('click', () => {
       if (!state.draft.metadatos) state.draft.metadatos = {};
       state.draft.metadatos.welcome_done = true; state.showWelcome = false;
@@ -436,7 +471,7 @@ window.PatientUI = (function () {
             <p class="brand-sub">${esc(window.APP_CONFIG.CLINICIAN_NAME)}</p>
           </div>
         </div>
-        <span class="badge badge-accent">Allegado</span>
+        <div style="display:flex;gap:6px;align-items:center;">${renderFontControlsHtml()}<span class="badge badge-accent">Allegado</span></div>
       </div></header>
       <main class="container">
         <div class="welcome-role-banner role-informant"><strong>Cuestionario para familiar / allegado</strong> · Si sos el paciente, no respondas este enlace</div>
@@ -483,6 +518,7 @@ window.PatientUI = (function () {
         </div>
       </main>`;
 
+    bindFontControls();
     document.querySelectorAll('[data-resume-sub]').forEach(btn => btn.addEventListener('click', () => init(state.token, btn.getAttribute('data-resume-sub'))));
     const relSel = document.getElementById('onb-rel-sel'), otherWrap = document.getElementById('onb-rel-other-wrap');
     relSel.addEventListener('change', () => { otherWrap.classList.toggle('hidden', relSel.value !== 'Otro'); });
@@ -542,6 +578,7 @@ window.PatientUI = (function () {
             <p class="brand-sub">${rol === 'Allegado' ? 'Cuestionario para familiar / allegado' : 'Cuestionario personal'}</p>
           </div>
         </div>
+        ${renderFontControlsHtml()}
       </div></header>
       <main class="container">
         <div class="card" style="text-align:center;padding:30px 22px;">
@@ -551,6 +588,7 @@ window.PatientUI = (function () {
         </div>
         ${showCrisis ? `<div class="crisis-box"><h3 class="crisis-title">Recursos de acompañamiento y guardia</h3><p class="crisis-text">${esc(crisisText)}</p></div>` : ''}
       </main>`;
+    bindFontControls();
   }
 
   function renderErrorScreen(msg) {
@@ -657,7 +695,7 @@ window.PatientUI = (function () {
           </div>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
-          ${isInformant ? `<button type="button" class="btn btn-sm" id="pt-copy-personal" title="Para continuar en otra computadora o dispositivo">Copiar mi link</button>` : ''}
+          ${renderFontControlsHtml()}${isInformant ? `<button type="button" class="btn btn-sm" id="pt-copy-personal" title="Para continuar en otra computadora o dispositivo">Copiar mi link</button>` : ''}
           <span class="badge ${isInformant ? 'badge-accent' : 'badge-primary'}">${isInformant ? 'Allegado' : `${state.scales.length} sección(es)`}</span>
         </div>
       </div></header>
@@ -687,7 +725,7 @@ window.PatientUI = (function () {
         </div>
       </div></footer>`;
 
-    updateFooterUI(); attachStickyCompactScroll(); bindFormEvents();
+    updateFooterUI(); attachStickyCompactScroll(); bindFontControls(); bindFormEvents();
   }
 
   function jumpToItem(scaleId, blockKey, itemId) {
@@ -853,6 +891,7 @@ window.PatientUI = (function () {
   }
 
   async function init(token, subToken) {
+    applyPatientFontScale();
     state.token = token; state.subToken = subToken || '';
     try {
       const res = await window.AppAPI.patientLoad(token, subToken || '');

@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Panel Profesional Núcleo (v1.5.1)
+ * Escalas Clínicas — Panel Profesional Núcleo (v1.6.0)
  * - Módulo liviano: delega Resultados a results-ui.js y Respuestas a responses-ui.js.
  * - Escalas asignadas con estados claros (Sin empezar · En proceso · Finalizada),
  *   filtros rápidos y desglose de avance por cada escala incluida.
@@ -37,7 +37,9 @@ window.ClinicianUI = (function () {
     searchQuery: '',
     vaultUnlocked: false,
     vaultPassphrase: '',
-    vaultNames: {}
+    vaultNames: {},
+    lastSyncAt: '',
+    isSyncing: false
   };
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -48,10 +50,56 @@ window.ClinicianUI = (function () {
   }
 
   function displayPatientName(pid) {
-    if (state.vaultUnlocked && state.vaultNames[pid] && String(state.vaultNames[pid]).trim()) return String(state.vaultNames[pid]).trim();
+    if (state.vaultUnlocked && state.vaultNames[pid]) {
+      const s = window.AppAPI.formatVaultDisplay(state.vaultNames[pid], 'natural');
+      if (s) return s;
+    }
     return pid;
   }
-  function hasVisibleRealName(pid) { return state.vaultUnlocked && !!(state.vaultNames[pid] && String(state.vaultNames[pid]).trim()); }
+  function displayPatientListName(pid) {
+    if (state.vaultUnlocked && state.vaultNames[pid]) {
+      const s = window.AppAPI.formatVaultDisplay(state.vaultNames[pid], 'comma');
+      if (s) return s;
+    }
+    return pid;
+  }
+  function hasVisibleRealName(pid) {
+    return state.vaultUnlocked && !!(state.vaultNames[pid] && window.AppAPI.formatVaultDisplay(state.vaultNames[pid], 'natural'));
+  }
+  function formatSyncTime(iso) {
+    if (!iso) return '';
+    try {
+      const dt = new Date(iso), now = new Date();
+      const hhmm = dt.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+      const sameDay = dt.getFullYear() === now.getFullYear() && dt.getMonth() === now.getMonth() && dt.getDate() === now.getDate();
+      if (sameDay) return `hoy ${hhmm}`;
+      const dd = String(dt.getDate()).padStart(2, '0'), mm = String(dt.getMonth() + 1).padStart(2, '0');
+      return `${dd}/${mm} ${hhmm}`;
+    } catch (e) { return ''; }
+  }
+  function getUnreviewedSubmissions(pidOrNull) {
+    const hideTests = !!window.AppAPI.getPrefs().hideTestCases;
+    return (state.data && state.data.respuestas || [])
+      .filter(r => {
+        if (!r.fecha_envio || String(r.revisado_en || '').trim() !== '') return false;
+        if (pidOrNull) return r.paciente_id === pidOrNull;
+        if (hideTests && String(r.paciente_id || '').indexOf('TEST-') === 0) return false;
+        return true;
+      })
+      .sort((a, b) => String(b.fecha_envio).localeCompare(String(a.fecha_envio)));
+  }
+  async function tryAutoUnlockVault() {
+    if (state.vaultUnlocked) return;
+    const savedPass = window.AppAPI.getRememberedVaultPass();
+    if (!savedPass || !state.data || !state.data.vault || !state.data.vault.payload_cifrado) return;
+    try {
+      state.vaultNames = await window.AppAPI.VaultCrypto.decryptObject(state.data.vault.payload_cifrado, savedPass);
+      state.vaultPassphrase = savedPass;
+      state.vaultUnlocked = true;
+    } catch (e) {
+      window.AppAPI.setRememberedVaultPass('');
+    }
+  }
   function getPatientLink(token) { return window.location.origin + window.location.pathname + '?t=' + encodeURIComponent(token); }
 
   function getPatientSafetyAlerts(pid) {
@@ -181,13 +229,49 @@ window.ClinicianUI = (function () {
     isAuthenticating = false;
     state.data = res;
     state.authenticated = true;
+    state.lastSyncAt = new Date().toISOString();
+    await tryAutoUnlockVault();
     if (!state._exportSelectedIds && res.pacientes) state._exportSelectedIds = res.pacientes.map(p => p.paciente_id);
-    if (!state.selectedPatientId && res.pacientes && res.pacientes.length) state.selectedPatientId = res.pacientes[0].paciente_id;
+    if (!state.selectedPatientId && res.pacientes && res.pacientes.length) {
+      const sortedInit = res.pacientes.slice().sort((a, b) => {
+        const ka = state.vaultUnlocked ? window.AppAPI.formatVaultSortKey(state.vaultNames[a.paciente_id], a.paciente_id) : String(a.paciente_id).toLowerCase();
+        const kb = state.vaultUnlocked ? window.AppAPI.formatVaultSortKey(state.vaultNames[b.paciente_id], b.paciente_id) : String(b.paciente_id).toLowerCase();
+        return ka.localeCompare(kb, 'es', { sensitivity: 'base', numeric: true });
+      });
+      state.selectedPatientId = sortedInit[0].paciente_id;
+    }
     try {
       renderApp();
     } catch (renderErr) {
       console.error('Error al renderizar panel clínico:', renderErr);
       renderRenderErrorScreen(renderErr);
+    }
+  }
+
+  async function syncInPlace() {
+    if (state.isSyncing) return;
+    state.isSyncing = true;
+    const btn = document.getElementById('btn-refresh');
+    if (btn) { btn.disabled = true; btn.classList.add('is-syncing'); const lbl = btn.querySelector('.sync-btn-label'); if (lbl) lbl.textContent = 'Sincronizando...'; }
+    const prevSubKeys = new Set((state.data && state.data.respuestas || []).filter(r => r.fecha_envio).map(r => String(r.sub_token || r.token)));
+    try {
+      const res = await window.AppAPI.clinicianBootstrap();
+      state.data = res;
+      state.lastSyncAt = new Date().toISOString();
+      await tryAutoUnlockVault();
+      const newSubs = (res.respuestas || []).filter(r => r.fecha_envio && !prevSubKeys.has(String(r.sub_token || r.token)));
+      state.isSyncing = false;
+      renderApp();
+      showToast(newSubs.length ? `Sincronizado · ${newSubs.length} escala(s) nueva(s).` : `Al día · actualizado ${formatSyncTime(state.lastSyncAt)}.`);
+    } catch (err) {
+      state.isSyncing = false;
+      if (err && err.code === 'UNAUTHORIZED') {
+        window.AppAPI.clearAllAuth();
+        renderAuthScreen(err.message);
+        return;
+      }
+      renderApp();
+      showToast('No se pudo sincronizar: ' + (err && err.message ? err.message : 'revisá tu conexión'));
     }
   }
 
@@ -212,9 +296,13 @@ window.ClinicianUI = (function () {
             <button type="button" class="top-nav-btn ${state.activeNav === 'config' ? 'active' : ''}" data-nav="config">Configuración</button>
           </nav>
           <div class="topbar-actions">
-            <button type="button" class="btn btn-icon-topbar" id="btn-refresh" title="Actualizar datos" aria-label="Actualizar datos">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-            </button>
+            <div class="sync-wrap">
+              <button type="button" class="btn btn-sm btn-sync-topbar ${state.isSyncing ? 'is-syncing' : ''}" id="btn-refresh" ${state.isSyncing ? 'disabled' : ''}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                <span class="sync-btn-label"><span class="sync-lbl-full">Sincronizar escalas</span><span class="sync-lbl-short">Sincronizar</span></span>
+              </button>
+              ${state.lastSyncAt ? `<span class="sync-time-label">Últ. act.: ${esc(formatSyncTime(state.lastSyncAt))}</span>` : ''}
+            </div>
           </div>
         </div>
       </header>`;
@@ -271,7 +359,7 @@ window.ClinicianUI = (function () {
       window.scrollTo({ top: 0 });
     }));
     const refBtn = document.getElementById('btn-refresh');
-    if (refBtn) refBtn.addEventListener('click', () => loadBootstrap());
+    if (refBtn) refBtn.addEventListener('click', () => syncInPlace());
 
     document.querySelectorAll('[data-help-key]').forEach(btn => btn.addEventListener('click', e => {
       e.stopPropagation(); e.preventDefault();
@@ -290,30 +378,63 @@ window.ClinicianUI = (function () {
     const pacientes = allPacs.filter(p => {
       if (hideTests && String(p.paciente_id).indexOf('TEST-') === 0) return false;
       if (!q) return true;
-      const dn = displayPatientName(p.paciente_id).toLowerCase();
-      return dn.indexOf(q) !== -1 || String(p.paciente_id).toLowerCase().indexOf(q) !== -1 || String(p.notas_clinicas || '').toLowerCase().indexOf(q) !== -1;
+      const dn = displayPatientListName(p.paciente_id).toLowerCase();
+      const dnNat = displayPatientName(p.paciente_id).toLowerCase();
+      return dn.indexOf(q) !== -1 || dnNat.indexOf(q) !== -1 || String(p.paciente_id).toLowerCase().indexOf(q) !== -1 || String(p.notas_clinicas || '').toLowerCase().indexOf(q) !== -1;
+    }).sort((a, b) => {
+      const ka = state.vaultUnlocked ? window.AppAPI.formatVaultSortKey(state.vaultNames[a.paciente_id], a.paciente_id) : String(a.paciente_id).toLowerCase();
+      const kb = state.vaultUnlocked ? window.AppAPI.formatVaultSortKey(state.vaultNames[b.paciente_id], b.paciente_id) : String(b.paciente_id).toLowerCase();
+      return ka.localeCompare(kb, 'es', { sensitivity: 'base', numeric: true });
     });
     const current = (state.data.pacientes || []).find(p => p.paciente_id === state.selectedPatientId) || null;
+    const unrevAll = getUnreviewedSubmissions(null);
+    const S = window.AppScoring;
+
+    const novedadesHtml = unrevAll.length ? `
+      <div class="card novedades-card">
+        <div class="novedades-head">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge badge-accent">Novedades</span>
+            <strong style="font-size:0.92rem;">${unrevAll.length} escala(s) completada(s) sin revisar</strong>
+          </div>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-mark-all-reviewed">Marcar todas como revisadas</button>
+        </div>
+        <div class="novedades-list">
+          ${unrevAll.slice(0, 8).map(r => {
+            const pLabel = displayPatientListName(r.paciente_id);
+            const who = r.rol === 'Allegado' ? (r.vinculo || 'Allegado') : 'Paciente';
+            return `<button type="button" class="novedad-chip" data-open-novedad-pid="${esc(r.paciente_id)}" data-open-novedad-tok="${esc(r.rol === 'Paciente' ? r.token : '')}">
+              <strong>${esc(pLabel)}</strong> · ${esc(who)} <span class="muted">(${S.formatDateAR(r.fecha_envio)})</span>
+            </button>`;
+          }).join('')}
+          ${unrevAll.length > 8 ? `<span class="small muted" style="align-self:center;">+${unrevAll.length - 8} más</span>` : ''}
+        </div>
+      </div>` : '';
 
     return `
       <main class="container-wide">
+        ${novedadesHtml}
         <div class="clinician-layout">
           <aside class="card sidebar-card">
             <div class="card-header" style="margin-bottom:8px;">
               <h2 class="card-title">Pacientes (${pacientes.length})</h2>
               <button type="button" class="btn btn-sm btn-primary" id="btn-new-patient">+ Nuevo</button>
             </div>
-            <input type="search" id="inp-search-patient" class="input" placeholder="Buscar por nombre o código..." value="${esc(state.searchQuery)}">${hasTests ? `<label class="hide-tests-toggle"><input type="checkbox" id="chk-hide-tests" ${hideTests ? 'checked' : ''}><span>Ocultar casos de prueba (TEST-*)</span></label>` : ''}
+            <input type="search" id="inp-search-patient" class="input" placeholder="Buscar por apellido, nombre o código..." value="${esc(state.searchQuery)}">${hasTests ? `<label class="hide-tests-toggle"><input type="checkbox" id="chk-hide-tests" ${hideTests ? 'checked' : ''}><span>Ocultar casos de prueba (TEST-*)</span></label>` : ''}
             <div class="patient-list">
               ${pacientes.length === 0 ? '<p class="small muted" style="padding:10px 4px;">No hay pacientes registrados.</p>' : pacientes.map(p => {
-                const pid = p.paciente_id, dn = displayPatientName(pid);
+                const pid = p.paciente_id, dn = displayPatientListName(pid);
                 const pacSubs = (state.data.respuestas || []).filter(r => r.paciente_id === pid && r.fecha_envio && r.rol === 'Paciente').length;
                 const infSubs = (state.data.respuestas || []).filter(r => r.paciente_id === pid && r.fecha_envio && r.rol === 'Allegado').length;
                 const entCount = (state.data.entrevistas_clinicas || []).filter(e => e.paciente_id === pid).length;
                 const alerts = getPatientSafetyAlerts(pid);
+                const unrevCount = getUnreviewedSubmissions(pid).length;
                 return `
                   <button type="button" class="patient-item ${pid === state.selectedPatientId ? 'active' : ''}" data-select-patient="${esc(pid)}">
-                    <span class="patient-item-name">${esc(dn)}</span>
+                    <div class="patient-item-top">
+                      <span class="patient-item-name">${esc(dn)}</span>
+                      ${unrevCount ? `<span class="badge badge-accent" style="padding:1px 7px;font-size:0.7rem;">${unrevCount === 1 ? 'Nueva' : unrevCount + ' nuevas'}</span>` : ''}
+                    </div>
                     <span class="patient-item-meta">
                       ${hasVisibleRealName(pid) ? `<span>${esc(pid)}</span>` : ''}
                       <span>${pacSubs} toma(s)</span>
@@ -377,6 +498,16 @@ window.ClinicianUI = (function () {
           </div>
         </div>
       </div>
+
+      ${(() => {
+        const unrev = getUnreviewedSubmissions(pid);
+        if (!unrev.length) return '';
+        const listTxt = unrev.map(r => `${r.rol === 'Allegado' ? (r.vinculo || 'Allegado') : 'Paciente'} (${S.formatDateAR(r.fecha_envio)})`).join(' · ');
+        return `<div class="patient-new-banner">
+          <div><strong>${unrev.length === 1 ? 'Escala nueva sin revisar:' : `${unrev.length} escalas nuevas sin revisar:`}</strong> <span class="small">${esc(listTxt)}</span></div>
+          <button type="button" class="btn btn-sm btn-accent" id="btn-mark-patient-reviewed">${unrev.length === 1 ? 'Marcar como revisada' : 'Marcar como revisadas'}</button>
+        </div>`;
+      })()}
 
       <div class="tabs-bar" role="tablist">
         <button type="button" class="tab-btn ${state.activeTab === 'resumen' ? 'active' : ''}" data-tab="resumen">Resultados y gráficos</button>
@@ -622,21 +753,40 @@ window.ClinicianUI = (function () {
       const p = selectedIso.split('-').map(Number); curYear = p[0]; curMonth = p[1] - 1;
       displayInpEl.value = `${String(p[2]).padStart(2, '0')}/${String(p[1]).padStart(2, '0')}/${p[0]}`;
     }
-    const updAge = () => { const a = window.AppScoring.calcExactAge(hiddenIsoEl.value, ''); agePreviewEl.textContent = a !== null ? `Edad calculada: ${a} años` : 'Ingresá DD/MM/AAAA o elegí en el calendario'; };
+    const updAge = () => { const a = window.AppScoring.calcExactAge(hiddenIsoEl.value, ''); agePreviewEl.textContent = a !== null ? `Edad calculada: ${a} años` : 'Tocá para abrir el calendario o escribí DD/MM/AAAA'; };
     updAge();
 
+    const pop = wrapEl.querySelector('.dob-popover');
+    function openCal() {
+      if (!pop.classList.contains('hidden')) return;
+      view = selectedIso ? 'days' : 'decades';
+      pop.classList.remove('hidden');
+      renderCal();
+    }
+    function closeCal() { pop.classList.add('hidden'); }
+
+    displayInpEl.addEventListener('focus', openCal);
+    displayInpEl.addEventListener('click', openCal);
     displayInpEl.addEventListener('input', () => {
       const m = displayInpEl.value.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
       if (m) {
         const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3]), dt = new Date(y, mo - 1, d);
         if (dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d && y >= 1900 && y <= new Date().getFullYear()) {
-          selectedIso = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`; hiddenIsoEl.value = selectedIso; curYear = y; curMonth = mo - 1; updAge(); return;
+          selectedIso = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          hiddenIsoEl.value = selectedIso; curYear = y; curMonth = mo - 1; updAge();
+          if (!pop.classList.contains('hidden')) { view = 'days'; renderCal(); }
+          return;
         }
       }
       hiddenIsoEl.value = ''; updAge();
     });
 
-    const pop = wrapEl.querySelector('.dob-popover'), toggleBtn = wrapEl.querySelector('.dob-toggle-btn');
+    const onOutsideClick = (ev) => {
+      if (!document.body.contains(wrapEl)) { document.removeEventListener('mousedown', onOutsideClick); return; }
+      if (!wrapEl.contains(ev.target)) closeCal();
+    };
+    document.addEventListener('mousedown', onOutsideClick);
+
     function renderCal() {
       let html = '';
       if (view === 'decades') {
@@ -654,7 +804,7 @@ window.ClinicianUI = (function () {
         html = `<div class="dob-head"><button type="button" class="dob-nav-btn" data-dob-prev>‹</button><button type="button" class="dob-title-btn" data-dob-up>${MONTHS_FULL_ES[curMonth]} ${curYear}</button><button type="button" class="dob-nav-btn" data-dob-next>›</button></div><div class="dob-weekdays"><span>Lu</span><span>Ma</span><span>Mi</span><span>Ju</span><span>Vi</span><span>Sá</span><span>Do</span></div><div class="dob-grid-days">${cells.join('')}</div>`;
       }
       pop.innerHTML = html;
-      const cls = pop.querySelector('[data-dob-close]'); if (cls) cls.addEventListener('click', () => pop.classList.add('hidden'));
+      const cls = pop.querySelector('[data-dob-close]'); if (cls) cls.addEventListener('click', closeCal);
       const up = pop.querySelector('[data-dob-up]'); if (up) up.addEventListener('click', () => { view = view === 'days' ? 'months' : (view === 'months' ? 'years' : 'decades'); renderCal(); });
       const prev = pop.querySelector('[data-dob-prev]'); if (prev) prev.addEventListener('click', () => { if (view === 'years') curYear -= 10; else if (view === 'months') curYear--; else { curMonth--; if (curMonth < 0) { curMonth = 11; curYear--; } } renderCal(); });
       const next = pop.querySelector('[data-dob-next]'); if (next) next.addEventListener('click', () => { if (view === 'years') curYear += 10; else if (view === 'months') curYear++; else { curMonth++; if (curMonth > 11) { curMonth = 0; curYear++; } } renderCal(); });
@@ -663,60 +813,96 @@ window.ClinicianUI = (function () {
       pop.querySelectorAll('[data-pick-month]').forEach(b => b.addEventListener('click', () => { curMonth = Number(b.getAttribute('data-pick-month')); view = 'days'; renderCal(); }));
       pop.querySelectorAll('[data-pick-day]').forEach(b => b.addEventListener('click', () => {
         const d = Number(b.getAttribute('data-pick-day')); selectedIso = `${curYear}-${String(curMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        hiddenIsoEl.value = selectedIso; displayInpEl.value = `${String(d).padStart(2, '0')}/${String(curMonth + 1).padStart(2, '0')}/${curYear}`; updAge(); pop.classList.add('hidden');
+        hiddenIsoEl.value = selectedIso; displayInpEl.value = `${String(d).padStart(2, '0')}/${String(curMonth + 1).padStart(2, '0')}/${curYear}`; updAge(); closeCal();
       }));
     }
-    toggleBtn.addEventListener('click', () => { if (pop.classList.contains('hidden')) { view = selectedIso ? 'days' : 'decades'; pop.classList.remove('hidden'); renderCal(); } else pop.classList.add('hidden'); });
+    return () => document.removeEventListener('mousedown', onOutsideClick);
   }
 
   function openPatientModal(existing) {
     const curYear = new Date().getFullYear(), nextNum = String((state.data.pacientes || []).length + 1).padStart(3, '0');
     const pid = existing ? existing.paciente_id : `${window.APP_CONFIG.PATIENT_CODE_PREFIX || 'P'}-${curYear}-${nextNum}`;
-    const realName = existing && state.vaultUnlocked ? (state.vaultNames[pid] || '') : '';
+    const parsedName = (existing && state.vaultUnlocked) ? window.AppAPI.parseVaultEntry(state.vaultNames[pid]) : { nombre: '', apellido: '' };
     const initDob = existing && existing.fecha_nacimiento ? String(existing.fecha_nacimiento).slice(0, 10) : '';
     const initBaremo = existing ? (existing.baremo_bdefs || existing.sexo || '') : '';
     const initPron = existing ? window.AppScoring.inferPronouns(existing) : 'X';
+    const lockedAttr = state.vaultUnlocked ? '' : 'disabled';
 
     const modal = document.createElement('div'); modal.className = 'modal-backdrop';
     modal.innerHTML = `
-      <div class="modal-card">
+      <div class="modal-card" style="max-width:600px;">
         <h3 class="card-title">${existing ? 'Editar ficha de paciente' : 'Nuevo paciente'}</h3>
-        <div class="form-grid" style="margin-top:12px;">
+
+        <div class="modal-section-label">1. Identificación</div>
+        <div class="form-grid-3">
           <div class="field"><label>Código interno *</label><input type="text" id="mp-code" class="input" value="${esc(pid)}" ${existing ? 'readonly' : ''}></div>
-          <div class="field"><label>Baremo de referencia (BDEFS) *</label><select id="mp-baremo" class="select"><option value="">Seleccionar...</option><option value="Combinado" ${initBaremo === 'Combinado' ? 'selected' : ''}>Combinado (general)</option><option value="Femenino" ${initBaremo === 'Femenino' ? 'selected' : ''}>Femenino</option><option value="Masculino" ${initBaremo === 'Masculino' ? 'selected' : ''}>Masculino</option></select></div>
+          <div class="field"><label>Apellido${state.vaultUnlocked ? '' : ' (cifrado)'}</label><input type="text" id="mp-apellido" class="input ${state.vaultUnlocked ? '' : 'input-locked'}" value="${esc(parsedName.apellido)}" placeholder="${state.vaultUnlocked ? 'Ej.: García' : 'Bloqueado'}" ${lockedAttr}></div>
+          <div class="field"><label>Nombre${state.vaultUnlocked ? '' : ' (cifrado)'}</label><input type="text" id="mp-nombre" class="input ${state.vaultUnlocked ? '' : 'input-locked'}" value="${esc(parsedName.nombre)}" placeholder="${state.vaultUnlocked ? 'Ej.: Lucía' : 'Bloqueado'}" ${lockedAttr}></div>
         </div>
+        ${!state.vaultUnlocked ? `<p class="small muted" style="margin:-6px 0 10px;">Para habilitar Apellido y Nombre cifrados, activá <strong>Nombres visibles</strong> en <em>Configuración</em>.</p>` : ''}
+
+        <div class="modal-section-label">2. Datos clínicos y reportes</div>
         <div class="field dob-picker-wrap" id="mp-dob-wrap">
           <label>Fecha de nacimiento * (DD/MM/AAAA)</label>
           <input type="hidden" id="mp-dob-iso" value="${esc(initDob)}">
-          <div class="dob-input-row"><input type="text" id="mp-dob-display" class="input" placeholder="Ej.: 18/04/1991" autocomplete="off"><button type="button" class="btn dob-toggle-btn">Calendario</button></div>
+          <input type="text" id="mp-dob-display" class="input" placeholder="DD/MM/AAAA — tocá para calendario o escribí a mano" autocomplete="off">
           <div class="small muted" id="mp-dob-age"></div>
           <div class="dob-popover hidden"></div>
         </div>
-        <div class="form-grid"><div class="field"><label>Pronombres para informes *</label><select id="mp-pronombres" class="select"><option value="M" ${initPron === 'M' ? 'selected' : ''}>Masculino (el paciente)</option><option value="F" ${initPron === 'F' ? 'selected' : ''}>Femenino (la paciente)</option><option value="X" ${initPron === 'X' ? 'selected' : ''}>Neutro (le paciente)</option></select></div><div class="field"><label>Identidad de género (opcional)</label><input type="text" id="mp-identidad" class="input" value="${esc(existing ? (existing.identidad_genero || '') : '')}" placeholder="Ej.: Mujer, Varón, No binarie..."></div></div>
-        ${state.vaultUnlocked ? `<div class="field"><label>Nombre y apellido real (cifrado)</label><input type="text" id="mp-realname" class="input" value="${esc(realName)}"></div>` : `<p class="small muted" style="margin-bottom:10px;">Para asociar un nombre real cifrado, activá <strong>Nombres visibles</strong> en <em>Configuración</em>.</p>`}
-        <div class="field"><label>Notas clínicas de cabecera (sin datos identificatorios)</label><textarea id="mp-notes" class="textarea" rows="2">${esc(existing ? (existing.notas_clinicas || '') : '')}</textarea></div>
+        <div class="form-grid">
+          <div class="field"><label>Baremo de referencia (BDEFS) *</label><select id="mp-baremo" class="select"><option value="">Seleccionar...</option><option value="Combinado" ${initBaremo === 'Combinado' ? 'selected' : ''}>Combinado (general)</option><option value="Femenino" ${initBaremo === 'Femenino' ? 'selected' : ''}>Femenino</option><option value="Masculino" ${initBaremo === 'Masculino' ? 'selected' : ''}>Masculino</option></select></div>
+          <div class="field"><label>Pronombre *</label><select id="mp-pronombres" class="select"><option value="M" ${initPron === 'M' ? 'selected' : ''}>Él</option><option value="F" ${initPron === 'F' ? 'selected' : ''}>Ella</option><option value="X" ${initPron === 'X' ? 'selected' : ''}>Elle</option></select></div>
+        </div>
+
+        <div class="modal-section-label">3. Dato complementario</div>
+        <div class="field"><label>Identidad de género (opcional)</label><input type="text" id="mp-identidad" class="input" value="${esc(existing ? (existing.identidad_genero || '') : '')}" placeholder="Ej.: Mujer, Varón, No binarie..."></div>
+
+        <div class="modal-section-label">4. Cabecera clínica</div>
+        <div class="field" style="margin-bottom:4px;"><label>Notas clínicas de cabecera (sin datos identificatorios)</label><textarea id="mp-notes" class="textarea" rows="2">${esc(existing ? (existing.notas_clinicas || '') : '')}</textarea></div>
+
         <p id="mp-err" class="small" style="color:var(--alert-text);"></p>
         <div class="modal-actions"><button type="button" class="btn" id="mp-cancel">Cancelar</button><button type="button" class="btn btn-primary" id="mp-save">Guardar paciente</button></div>
       </div>`;
     document.body.appendChild(modal);
-    attachDobCalendar(modal.querySelector('#mp-dob-wrap'), modal.querySelector('#mp-dob-iso'), modal.querySelector('#mp-dob-display'), modal.querySelector('#mp-dob-age'));
-    modal.querySelector('#mp-cancel').addEventListener('click', () => modal.remove());
+    const cleanupCal = attachDobCalendar(modal.querySelector('#mp-dob-wrap'), modal.querySelector('#mp-dob-iso'), modal.querySelector('#mp-dob-display'), modal.querySelector('#mp-dob-age'));
+    const closeModal = () => { if (cleanupCal) cleanupCal(); modal.remove(); };
+    modal.querySelector('#mp-cancel').addEventListener('click', closeModal);
     modal.querySelector('#mp-save').addEventListener('click', async ev => {
       const errEl = modal.querySelector('#mp-err'); errEl.textContent = '';
       const code = modal.querySelector('#mp-code').value.trim(), dobIso = modal.querySelector('#mp-dob-iso').value.trim(), baremo = modal.querySelector('#mp-baremo').value.trim();
       if (!code) { errEl.textContent = 'Ingresá un código.'; return; }
       if (!dobIso) { errEl.textContent = 'La fecha de nacimiento es obligatoria.'; return; }
       if (!baremo) { errEl.textContent = 'Seleccioná el baremo de referencia.'; return; }
-      ev.target.disabled = true;
+      ev.target.disabled = true; ev.target.textContent = 'Guardando...';
+      const pacPayload = {
+        paciente_id: code, fecha_nacimiento: dobIso, anio_nacimiento: Number(dobIso.slice(0, 4)),
+        sexo: baremo, baremo_bdefs: baremo, pronombres: modal.querySelector('#mp-pronombres').value,
+        identidad_genero: modal.querySelector('#mp-identidad').value.trim(),
+        notas_clinicas: modal.querySelector('#mp-notes').value.trim(), activo: true
+      };
       try {
-        await window.AppAPI.clinicianUpsertPatient({ paciente_id: code, fecha_nacimiento: dobIso, anio_nacimiento: Number(dobIso.slice(0, 4)), sexo: baremo, baremo_bdefs: baremo, pronombres: modal.querySelector('#mp-pronombres').value, identidad_genero: modal.querySelector('#mp-identidad').value.trim(), notas_clinicas: modal.querySelector('#mp-notes').value.trim(), activo: true });
+        const res = await window.AppAPI.clinicianUpsertPatient(pacPayload);
+        const savedRec = (res && res.paciente) ? res.paciente : { ...pacPayload, activo: 'TRUE', creado_en: existing ? existing.creado_en : new Date().toISOString() };
         if (state.vaultUnlocked) {
-          const rn = modal.querySelector('#mp-realname').value.trim();
-          if (rn) state.vaultNames[code] = rn; else delete state.vaultNames[code];
-          await window.AppAPI.clinicianSaveVault(await window.AppAPI.VaultCrypto.encryptObject(state.vaultNames, state.vaultPassphrase));
+          const ap = modal.querySelector('#mp-apellido').value.trim();
+          const nm = modal.querySelector('#mp-nombre').value.trim();
+          if (ap || nm) state.vaultNames[code] = { nombre: nm, apellido: ap };
+          else delete state.vaultNames[code];
+          const encVault = await window.AppAPI.VaultCrypto.encryptObject(state.vaultNames, state.vaultPassphrase);
+          await window.AppAPI.clinicianSaveVault(encVault);
+          state.data.vault = { payload_cifrado: encVault, actualizado_en: new Date().toISOString() };
         }
-        state.selectedPatientId = code; state.mobileDetailOpen = true; modal.remove(); await loadBootstrap(); showToast('Ficha guardada.');
-      } catch (e) { errEl.textContent = e.message; ev.target.disabled = false; }
+        // Actualización directa en memoria (sin recargar toda la app)
+        if (!state.data.pacientes) state.data.pacientes = [];
+        const pIdx = state.data.pacientes.findIndex(x => x.paciente_id === code);
+        if (pIdx >= 0) state.data.pacientes[pIdx] = { ...state.data.pacientes[pIdx], ...savedRec };
+        else {
+          state.data.pacientes.push(savedRec);
+          if (Array.isArray(state._exportSelectedIds) && state._exportSelectedIds.indexOf(code) === -1) state._exportSelectedIds.push(code);
+        }
+        state.selectedPatientId = code; state.mobileDetailOpen = true;
+        closeModal(); renderApp(); showToast('Ficha guardada.');
+      } catch (e) { errEl.textContent = e.message; ev.target.disabled = false; ev.target.textContent = 'Guardar paciente'; }
     });
   }
 
@@ -726,10 +912,10 @@ window.ClinicianUI = (function () {
     modal.innerHTML = `
       <div class="modal-card">
         <div class="card-header" style="margin-bottom:8px;">
-          <div><h3 class="card-title">Invitación lista para enviar</h3><p class="card-desc">${rol === 'Allegado' ? 'Podés enviar este mismo enlace a varios allegados: cada uno indica su vínculo y sus respuestas se guardan por separado.' : 'Copiá este mensaje y pegalo en WhatsApp o correo.'}</p></div>
+          <div><h3 class="card-title">Invitación lista para enviar</h3><p class="card-desc">${rol === 'Allegado' ? 'Podés reenviar este mismo enlace a todas las personas que elijas: cada una indica su vínculo y sus respuestas se guardan por separado.' : 'Copiá este mensaje y pegalo en WhatsApp o correo.'}</p></div>
           <button type="button" class="btn btn-sm btn-ghost" id="inv-x">✕</button>
         </div>
-        <textarea id="inv-msg-box" class="textarea" rows="5" readonly>${esc(msg)}</textarea>
+        <textarea id="inv-msg-box" class="textarea" rows="6" readonly>${esc(msg)}</textarea>
         <div class="modal-actions"><button type="button" class="btn" id="inv-close">Cerrar</button><button type="button" class="btn btn-primary" id="inv-copy">Copiar invitación</button></div>
       </div>`;
     document.body.appendChild(modal);
@@ -740,14 +926,19 @@ window.ClinicianUI = (function () {
   }
 
   function openAssignModal(p) {
-    const cat = state.data.catalogo || []; let rol = 'Paciente';
+    const cat = state.data.catalogo || [];
+    let rol = 'Paciente';
+    const checkedMap = {};
     const modal = document.createElement('div'); modal.className = 'modal-backdrop';
+
     function renderModal() {
       const filtered = cat.filter(c => c.rol_destinatario === rol);
-      const groups = DISORDER_ORDER.filter(g => filtered.some(c => c.grupo === g));
-      filtered.forEach(c => { if (groups.indexOf(c.grupo) === -1) groups.push(c.grupo); });
+      const groupSet = new Set();
+      filtered.forEach(c => groupSet.add(c.grupo || 'Otras'));
+      const groups = Array.from(groupSet).sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+
       modal.innerHTML = `
-        <div class="modal-card" style="max-width:600px;">
+        <div class="modal-card" style="max-width:620px;">
           <h3 class="card-title">Asignar escalas — ${esc(displayPatientName(p.paciente_id))}</h3>
           <div class="form-grid" style="margin-top:10px;">
             <div class="field"><label>Destinatario</label><select id="ma-rol" class="select"><option value="Paciente" ${rol === 'Paciente' ? 'selected' : ''}>Paciente</option><option value="Allegado" ${rol === 'Allegado' ? 'selected' : ''}>Allegados (enlace único compartido)</option></select></div>
@@ -758,24 +949,93 @@ window.ClinicianUI = (function () {
             `}
           </div>
           ${rol === 'Allegado' ? `<div class="alert-banner alert-info" style="font-size:0.82rem;margin-top:0;">Cada allegado que abra el enlace completará su vínculo y etapa de conocimiento (ocultando automáticamente Infancia si solo lo conoce en la adultez).</div>` : ''}
-          <div style="margin-top:6px;">
-            ${groups.map(g => `<div class="scale-check-group"><h4 class="scale-check-group-title">${esc(g)}</h4>${filtered.filter(c => c.grupo === g).map(c => `<label class="scale-check-item"><input type="checkbox" name="ma-scale" value="${esc(c.scale_id)}"><div><strong>${esc(c.titulo_corto)}</strong><div class="small muted">${esc(c.titulo)}</div></div></label>`).join('')}</div>`).join('')}
+          <div class="field" style="margin-bottom:10px;">
+            <input type="search" id="ma-search" class="input" placeholder="Buscar escala por sigla, nombre o patología..." autocomplete="off">
+          </div>
+          <div id="ma-groups-list" style="display:flex;flex-direction:column;gap:8px;">
+            ${groups.map(g => {
+              const items = filtered.filter(c => (c.grupo || 'Otras') === g);
+              const selCnt = items.filter(c => !!checkedMap[c.scale_id]).length;
+              return `<details class="assign-group-acc" data-assign-group="${esc(g)}" ${selCnt > 0 ? 'open' : ''}>
+                <summary>
+                  <span>${esc(g)} <span class="small muted">(${items.length})</span></span>
+                  <span class="assign-group-badge ${selCnt > 0 ? '' : 'hidden'}" data-group-count="${esc(g)}">${selCnt} selec.</span>
+                </summary>
+                <div class="assign-group-body">
+                  ${items.map(c => {
+                    const sTxt = (c.titulo_corto + ' ' + c.titulo + ' ' + g).toLowerCase();
+                    return `<label class="scale-check-item" data-scale-search="${esc(sTxt)}"><input type="checkbox" name="ma-scale" value="${esc(c.scale_id)}" data-scale-group="${esc(g)}" ${checkedMap[c.scale_id] ? 'checked' : ''}><div><strong>${esc(c.titulo_corto)}</strong><div class="small muted">${esc(c.titulo)}</div></div></label>`;
+                  }).join('')}
+                </div>
+              </details>`;
+            }).join('')}
           </div>
           <p id="ma-err" class="small" style="color:var(--alert-text);"></p>
-          <div class="modal-actions"><button type="button" class="btn" id="ma-cancel">Cancelar</button><button type="button" class="btn btn-primary" id="ma-submit">Generar enlace</button></div>
+          <div class="modal-actions">
+            <span class="small muted" id="ma-total-sel" style="margin-right:auto;align-self:center;">0 seleccionada(s)</span>
+            <button type="button" class="btn" id="ma-cancel">Cancelar</button>
+            <button type="button" class="btn btn-primary" id="ma-submit">Generar enlace</button>
+          </div>
         </div>`;
-      modal.querySelector('#ma-rol').addEventListener('change', e => { rol = e.target.value; renderModal(); });
+
+      const updateCounters = () => {
+        const total = Object.keys(checkedMap).filter(k => checkedMap[k]).length;
+        const totEl = modal.querySelector('#ma-total-sel');
+        if (totEl) totEl.textContent = `${total} seleccionada(s)`;
+        groups.forEach(g => {
+          const items = filtered.filter(c => (c.grupo || 'Otras') === g);
+          const cnt = items.filter(c => !!checkedMap[c.scale_id]).length;
+          const b = modal.querySelector(`[data-group-count="${CSS.escape ? CSS.escape(g) : g.replace(/"/g, '\\"')}"]`);
+          if (b) { b.textContent = `${cnt} selec.`; b.classList.toggle('hidden', cnt === 0); }
+        });
+      };
+      updateCounters();
+
+      modal.querySelectorAll('input[name="ma-scale"]').forEach(cb => cb.addEventListener('change', () => {
+        checkedMap[cb.value] = cb.checked;
+        updateCounters();
+      }));
+
+      const sInp = modal.querySelector('#ma-search');
+      if (sInp) sInp.addEventListener('input', () => {
+        const q = sInp.value.trim().toLowerCase();
+        modal.querySelectorAll('.assign-group-acc').forEach(det => {
+          const labels = Array.from(det.querySelectorAll('.scale-check-item'));
+          let anyMatch = false;
+          labels.forEach(lbl => {
+            const ok = !q || lbl.getAttribute('data-scale-search').indexOf(q) !== -1;
+            lbl.style.display = ok ? '' : 'none';
+            if (ok) anyMatch = true;
+          });
+          det.style.display = anyMatch ? '' : 'none';
+          if (q && anyMatch) det.open = true;
+          else if (!q) {
+            const hasChecked = labels.some(lbl => lbl.querySelector('input').checked);
+            det.open = hasChecked;
+          }
+        });
+      });
+
+      modal.querySelector('#ma-rol').addEventListener('change', e => {
+        rol = e.target.value;
+        Object.keys(checkedMap).forEach(k => delete checkedMap[k]);
+        renderModal();
+      });
       modal.querySelector('#ma-cancel').addEventListener('click', () => modal.remove());
       modal.querySelector('#ma-submit').addEventListener('click', async ev => {
-        const escalas = Array.from(modal.querySelectorAll('input[name="ma-scale"]:checked')).map(el => el.value);
+        const escalas = Object.keys(checkedMap).filter(k => checkedMap[k]);
         if (!escalas.length) { modal.querySelector('#ma-err').textContent = 'Seleccioná al menos una escala.'; return; }
         const maxEl = modal.querySelector('#ma-max'), notasEl = modal.querySelector('#ma-notas');
-        ev.target.disabled = true;
+        ev.target.disabled = true; ev.target.textContent = 'Generando enlace...';
         try {
           const res = await window.AppAPI.clinicianCreateAssignment({ paciente_id: p.paciente_id, rol, vinculo: '', escalas, max_respuestas: maxEl && maxEl.value ? Number(maxEl.value) : '', notas_asignacion: notasEl ? notasEl.value.trim() : '' });
-          modal.remove(); state.activeTab = 'asignaciones'; state.asigFilter = 'todas'; await loadBootstrap();
+          // Actualización directa en memoria (sin recargar toda la app)
+          if (!state.data.asignaciones) state.data.asignaciones = [];
+          if (res && res.asignacion) state.data.asignaciones.unshift(res.asignacion);
+          modal.remove(); state.activeTab = 'asignaciones'; state.asigFilter = 'todas';
+          renderApp();
           openInvitationConfirmModal(rol, getPatientLink(res.asignacion.token));
-        } catch (e) { modal.querySelector('#ma-err').textContent = e.message; ev.target.disabled = false; }
+        } catch (e) { modal.querySelector('#ma-err').textContent = e.message; ev.target.disabled = false; ev.target.textContent = 'Generar enlace'; }
       });
     }
     document.body.appendChild(modal); renderModal();
@@ -816,7 +1076,13 @@ window.ClinicianUI = (function () {
   function launchInterview(p, def, existing) {
     window.InterviewUI.open({
       patient: p, displayName: displayPatientName(p.paciente_id), def, entrevista: existing || null, showToast,
-      onSaved: async () => { try { state.data = await window.AppAPI.clinicianBootstrap(); } catch (e) {} },
+      onSaved: (savedEnt) => {
+        if (!savedEnt) return;
+        if (!state.data.entrevistas_clinicas) state.data.entrevistas_clinicas = [];
+        const idx = state.data.entrevistas_clinicas.findIndex(x => x.entrevista_id === savedEnt.entrevista_id);
+        if (idx >= 0) state.data.entrevistas_clinicas[idx] = savedEnt;
+        else state.data.entrevistas_clinicas.unshift(savedEnt);
+      },
       onClose: () => { renderApp(); }
     });
   }
@@ -825,6 +1091,27 @@ window.ClinicianUI = (function () {
   // EVENTOS DEL ÁREA DE TRABAJO
   // ===========================================================================
   function bindWorkspaceEvents() {
+    const btnMarkAllRev = document.getElementById('btn-mark-all-reviewed');
+    if (btnMarkAllRev) btnMarkAllRev.addEventListener('click', async () => {
+      const unrev = getUnreviewedSubmissions(null);
+      if (!unrev.length) return;
+      btnMarkAllRev.disabled = true; btnMarkAllRev.textContent = 'Guardando...';
+      try {
+        const res = await window.AppAPI.clinicianMarkReviewed(unrev.map(r => String(r.sub_token || r.token)));
+        const nowIso = (res && res.revisado_en) || new Date().toISOString();
+        unrev.forEach(r => { r.revisado_en = nowIso; });
+        renderApp(); showToast('Todas las escalas marcadas como revisadas.');
+      } catch (e) { btnMarkAllRev.disabled = false; btnMarkAllRev.textContent = 'Marcar todas como revisadas'; showToast('No se pudo guardar: ' + e.message); }
+    });
+    document.querySelectorAll('[data-open-novedad-pid]').forEach(btn => btn.addEventListener('click', () => {
+      const pid = btn.getAttribute('data-open-novedad-pid'), tok = btn.getAttribute('data-open-novedad-tok');
+      state.selectedPatientId = pid;
+      state.selectedPacSubToken = tok || '';
+      state.activeTab = 'resumen';
+      state.includeAllDates = false;
+      state.mobileDetailOpen = true;
+      renderApp(); window.scrollTo({ top: 0 });
+    }));
     const newBtn = document.getElementById('btn-new-patient'), emptyNew = document.getElementById('btn-empty-new');
     if (newBtn) newBtn.addEventListener('click', () => openPatientModal(null));
     if (emptyNew) emptyNew.addEventListener('click', () => openPatientModal(null));
@@ -883,33 +1170,82 @@ window.ClinicianUI = (function () {
       const def = ev && (state.data.entrevistas_catalogo || []).find(x => x.instrumento_id === ev.instrumento_id);
       if (ev && def) launchInterview(p, def, ev);
     }));
+    const btnMarkPat = document.getElementById('btn-mark-patient-reviewed');
+    if (btnMarkPat) btnMarkPat.addEventListener('click', async () => {
+      const unrev = getUnreviewedSubmissions(p.paciente_id);
+      if (!unrev.length) return;
+      btnMarkPat.disabled = true; btnMarkPat.textContent = 'Guardando...';
+      const keys = unrev.map(r => String(r.sub_token || r.token));
+      try {
+        const res = await window.AppAPI.clinicianMarkReviewed(keys);
+        const nowIso = (res && res.revisado_en) || new Date().toISOString();
+        unrev.forEach(r => { r.revisado_en = nowIso; });
+        renderApp(); showToast(unrev.length === 1 ? 'Escala marcada como revisada.' : 'Escalas marcadas como revisadas.');
+      } catch (e) { btnMarkPat.disabled = false; btnMarkPat.textContent = 'Marcar como revisada'; showToast('No se pudo guardar: ' + e.message); }
+    });
+
     document.querySelectorAll('[data-del-interview]').forEach(btn => btn.addEventListener('click', async () => {
       if (!confirm('¿Eliminar esta evaluación en consulta?')) return;
-      await window.AppAPI.clinicianDeleteInterview(btn.getAttribute('data-del-interview'));
-      await loadBootstrap(); showToast('Evaluación eliminada.');
+      const eid = btn.getAttribute('data-del-interview');
+      await window.AppAPI.clinicianDeleteInterview(eid);
+      state.data.entrevistas_clinicas = (state.data.entrevistas_clinicas || []).filter(x => x.entrevista_id !== eid);
+      renderApp(); showToast('Evaluación eliminada.');
     }));
 
     const btnCgi = document.getElementById('btn-save-cgi');
     if (btnCgi) btnCgi.addEventListener('click', async () => {
       const cgi_s = document.getElementById('cgi-s').value, cgi_i = document.getElementById('cgi-i').value;
       if (!cgi_s && !cgi_i) { showToast('Elegí al menos CGI-S o CGI-I.'); return; }
-      await window.AppAPI.clinicianSaveCgi({ paciente_id: p.paciente_id, fecha: document.getElementById('cgi-fecha').value, cgi_s, cgi_i, notas: document.getElementById('cgi-notas').value.trim() });
-      await loadBootstrap(); showToast('Registro CGI guardado.');
+      btnCgi.disabled = true;
+      try {
+        const res = await window.AppAPI.clinicianSaveCgi({ paciente_id: p.paciente_id, fecha: document.getElementById('cgi-fecha').value, cgi_s, cgi_i, notas: document.getElementById('cgi-notas').value.trim() });
+        if (!state.data.evaluaciones_clinicas) state.data.evaluaciones_clinicas = [];
+        if (res && res.evaluacion) state.data.evaluaciones_clinicas.unshift(res.evaluacion);
+        renderApp(); showToast('Registro CGI guardado.');
+      } catch (e) { btnCgi.disabled = false; showToast('Error: ' + e.message); }
     });
-    document.querySelectorAll('[data-del-cgi]').forEach(btn => btn.addEventListener('click', async () => { await window.AppAPI.clinicianDeleteCgi(btn.getAttribute('data-del-cgi')); await loadBootstrap(); showToast('CGI eliminado.'); }));
+    document.querySelectorAll('[data-del-cgi]').forEach(btn => btn.addEventListener('click', async () => {
+      const cid = btn.getAttribute('data-del-cgi');
+      await window.AppAPI.clinicianDeleteCgi(cid);
+      state.data.evaluaciones_clinicas = (state.data.evaluaciones_clinicas || []).filter(x => x.eval_id !== cid);
+      renderApp(); showToast('CGI eliminado.');
+    }));
 
     document.querySelectorAll('[data-copy-inv]').forEach(btn => btn.addEventListener('click', () => {
       window.AppAPI.copyText(window.AppAPI.formatInvitation(btn.getAttribute('data-inv-rol'), btn.getAttribute('data-copy-inv'))).then(() => showToast('Invitación copiada.'));
     }));
     document.querySelectorAll('[data-view-sub]').forEach(btn => btn.addEventListener('click', () => { state.selectedPacSubToken = btn.getAttribute('data-view-sub'); state.activeTab = 'resumen'; renderApp(); }));
-    document.querySelectorAll('[data-reopen-asig]').forEach(btn => btn.addEventListener('click', async () => { if (!confirm('¿Reabrir esta asignación?')) return; await window.AppAPI.clinicianReopenAssignment(btn.getAttribute('data-reopen-asig')); await loadBootstrap(); showToast('Asignación reabierta.'); }));
-    document.querySelectorAll('[data-toggle-closed]').forEach(btn => btn.addEventListener('click', async () => {
-      const next = btn.getAttribute('data-next-closed') === '1';
-      await window.AppAPI.clinicianToggleAssignmentClosed(btn.getAttribute('data-toggle-closed'), next);
-      await loadBootstrap(); showToast(next ? 'Enlace de allegados cerrado.' : 'Enlace de allegados reabierto.');
+    document.querySelectorAll('[data-reopen-asig]').forEach(btn => btn.addEventListener('click', async () => {
+      if (!confirm('¿Reabrir esta asignación?')) return;
+      const tok = btn.getAttribute('data-reopen-asig');
+      await window.AppAPI.clinicianReopenAssignment(tok);
+      const a = (state.data.asignaciones || []).find(x => x.token === tok);
+      if (a) { a.estado = 'Borrador'; a.actualizado_en = new Date().toISOString(); }
+      renderApp(); showToast('Asignación reabierta.');
     }));
-    document.querySelectorAll('[data-del-asig]').forEach(btn => btn.addEventListener('click', async () => { if (!confirm('¿Eliminar esta asignación y todas sus respuestas asociadas?')) return; await window.AppAPI.clinicianDeleteAssignment(btn.getAttribute('data-del-asig')); await loadBootstrap(); showToast('Asignación eliminada.'); }));
-    document.querySelectorAll('[data-del-resp]').forEach(btn => btn.addEventListener('click', async e => { e.stopPropagation(); if (!confirm('¿Eliminar únicamente la respuesta de este allegado?')) return; await window.AppAPI.clinicianDeleteResponse(btn.getAttribute('data-del-resp')); await loadBootstrap(); showToast('Respuesta de allegado eliminada.'); }));
+    document.querySelectorAll('[data-toggle-closed]').forEach(btn => btn.addEventListener('click', async () => {
+      const tok = btn.getAttribute('data-toggle-closed'), next = btn.getAttribute('data-next-closed') === '1';
+      await window.AppAPI.clinicianToggleAssignmentClosed(tok, next);
+      const a = (state.data.asignaciones || []).find(x => x.token === tok);
+      if (a) a.cerrada = next;
+      renderApp(); showToast(next ? 'Enlace de allegados cerrado.' : 'Enlace de allegados reabierto.');
+    }));
+    document.querySelectorAll('[data-del-asig]').forEach(btn => btn.addEventListener('click', async () => {
+      if (!confirm('¿Eliminar esta asignación y todas sus respuestas asociadas?')) return;
+      const tok = btn.getAttribute('data-del-asig');
+      await window.AppAPI.clinicianDeleteAssignment(tok);
+      state.data.asignaciones = (state.data.asignaciones || []).filter(x => x.token !== tok);
+      state.data.respuestas = (state.data.respuestas || []).filter(x => x.token !== tok);
+      renderApp(); showToast('Asignación eliminada.');
+    }));
+    document.querySelectorAll('[data-del-resp]').forEach(btn => btn.addEventListener('click', async e => {
+      e.stopPropagation();
+      if (!confirm('¿Eliminar únicamente la respuesta de este allegado?')) return;
+      const sub = btn.getAttribute('data-del-resp');
+      await window.AppAPI.clinicianDeleteResponse(sub);
+      state.data.respuestas = (state.data.respuestas || []).filter(x => x.sub_token !== sub);
+      renderApp(); showToast('Respuesta de allegado eliminada.');
+    }));
   }
 
   async function init() {

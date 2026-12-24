@@ -1,6 +1,6 @@
 /**
- * Escalas Clínicas — Motor Unificado de Escalas Heteroadministradas en Consulta (v1.5.1)
- * Soporta: DIVA-5, C-SSRS, MADRS, YMRS y Bipolarity Index (BI).
+ * Escalas Clínicas — Motor Unificado de Escalas Heteroadministradas en Consulta (v1.6.0)
+ * Soporta: DIVA-5, C-SSRS, MADRS, YMRS, Bipolarity Index (BI), Y-BOCS y FAST.
  */
 window.InterviewUI = (function () {
   'use strict';
@@ -57,10 +57,18 @@ window.InterviewUI = (function () {
   function renderRubricBody() {
     const itemsMap = ctx.entrevista.datos.items || (ctx.entrevista.datos.items = {});
     return `${ctx.def.items.map(it => {
-      const cur = itemsMap[it.id], vals = Array.from({ length: it.max + 1 }, (_, n) => n);
-      return `<div class="card"><h3 class="card-title">${it.num}. ${esc(it.titulo)}</h3><p class="card-desc">${esc(it.desc)}</p>
+      const cur = itemsMap[it.id];
+      const hasOpts = Array.isArray(it.opciones) && it.opciones.length > 0;
+      const vals = hasOpts ? it.opciones.map(o => o.v) : Array.from({ length: (it.max || 4) + 1 }, (_, n) => n);
+      const rawTitle = String(it.titulo || '');
+      const cleanTitle = rawTitle.indexOf(it.num + '.') === 0 ? rawTitle : `${it.num}. ${rawTitle}`;
+      const descText = it.desc || it.descripcion || '';
+      const anchorsHtml = hasOpts
+        ? it.opciones.map(o => `<div>${esc(o.l)}</div>`).join('')
+        : Object.entries(it.anchors || {}).map(([k, txt]) => `<div><strong>${esc(k)}:</strong> ${esc(txt)}</div>`).join('');
+      return `<div class="card"><h3 class="card-title">${esc(cleanTitle)}</h3>${descText ? `<p class="card-desc">${esc(descText)}</p>` : ''}
         <div class="rubric-opt-grid">${vals.map(v => `<button type="button" class="rubric-btn ${cur === v ? 'selected' : ''}" data-rubric-item="${esc(it.id)}" data-rubric-val="${v}">${v}</button>`).join('')}</div>
-        <div class="rubric-anchors">${Object.entries(it.anchors || {}).map(([k, txt]) => `<div><strong>${esc(k)}:</strong> ${esc(txt)}</div>`).join('')}</div>
+        <div class="rubric-anchors">${anchorsHtml}</div>
       </div>`;
     }).join('')}<div class="card"><div class="field" style="margin-bottom:0;"><label>Observaciones clínicas</label><textarea id="int-notes" class="textarea" rows="3">${esc(ctx.entrevista.datos.notas || '')}</textarea></div></div>`;
   }
@@ -101,7 +109,7 @@ window.InterviewUI = (function () {
     let body = '';
     if (inst === 'diva5') body = renderDivaBody();
     else if (inst === 'cssrs') body = renderCssrsBody();
-    else if (inst === 'madrs' || inst === 'ymrs') body = renderRubricBody();
+    else if (inst === 'madrs' || inst === 'ymrs' || inst === 'ybocs' || inst === 'fast') body = renderRubricBody();
     else if (inst === 'bipolarity_index') body = renderBiBody();
 
     document.getElementById('app').innerHTML = `

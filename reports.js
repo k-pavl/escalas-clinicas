@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Motor de Informes Clínicos Dobles (v1.5.1)
+ * Escalas Clínicas — Motor de Informes Clínicos Dobles (v1.6.0)
  * 1) Historia Clínica (PDF adjunto + texto editable): lenguaje médico formal, encuadre
  *    de fechas e informantes, síntesis de dominios afectados («sintomatología compatible con...»),
  *    tabla completa y gráficos SVG con puntos de corte (incluyendo Paciente y allegados).
@@ -611,7 +611,7 @@ window.AppReports = (function () {
     const modal = document.createElement('div'); modal.className = 'modal-backdrop';
 
     function render() {
-      const pronounSelectHtml = `<div class="field"><label>Pronombres en el informe</label><select id="exp-pronoun" class="select"><option value="M" ${pronounCode === 'M' ? 'selected' : ''}>Masculino (el paciente)</option><option value="F" ${pronounCode === 'F' ? 'selected' : ''}>Femenino (la paciente)</option><option value="X" ${pronounCode === 'X' ? 'selected' : ''}>Neutro (le paciente)</option></select></div>`;
+      const pronounSelectHtml = `<div class="field"><label>Pronombres en el informe</label><select id="exp-pronoun" class="select"><option value="M" ${pronounCode === 'M' ? 'selected' : ''}>Él</option><option value="F" ${pronounCode === 'F' ? 'selected' : ''}>Ella</option><option value="X" ${pronounCode === 'X' ? 'selected' : ''}>Elle</option></select></div>`;
       modal.innerHTML = `<div class="modal-card" style="max-width:740px;">
         <div class="card-header" style="margin-bottom:10px;">
           <div><h3 class="card-title">Exportar — ${esc(displayName)}</h3><p class="card-desc">Podés ajustar los pronombres, editar el texto antes de imprimir o descargar los datos crudos de este paciente.</p></div>

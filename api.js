@@ -1,11 +1,12 @@
 /**
- * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.5.1)
+ * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.6.0)
  */
 window.AppAPI = (function () {
   'use strict';
 
   const DB_NAME = 'EscalasClinicasDB', DB_VERSION = 1, PREFS_KEY = 'ec_prefs_v120';
   const SESSION_KEY = 'ec_session_token_v12', SESSION_EXP_KEY = 'ec_session_exp_v12', INF_SESSIONS_KEY = 'ec_inf_local_sessions_v12';
+  const VAULT_PASS_KEY = 'ec_vault_pass_v16', PATIENT_FONT_KEY = 'ec_patient_font_v16';
 
   let idToken = (function () { try { return sessionStorage.getItem('ec_id_token') || ''; } catch (e) { return ''; } })();
   let sessionToken = (function () {
@@ -29,8 +30,8 @@ window.AppAPI = (function () {
     windowDays: 30,
     hideTestCases: false,
     crisisMsg: DEFAULT_CRISIS_MSG,
-    invitePatient: 'Hola, te comparto el enlace para completar las escalas de evaluación clínica antes de la consulta. No hace falta hacerlo todo de una vez: al finalizar cada bloque tocás "Guardar y continuar" y podés empezar en el celular y seguir en la computadora con este mismo link:\n{ENLACE}',
-    inviteInformant: 'Hola, te comparto este enlace para que uno o más allegados (pareja, padres, hermanos, compañeros de trabajo o amigos cercanos) puedan completar un cuestionario breve para la evaluación clínica. Podés reenviar este mismo link a las personas que elijas: cada una indica su vínculo al abrirlo y sus respuestas se guardan por separado:\n{ENLACE}'
+    invitePatient: 'Hola. Te comparto el enlace para completar las escalas de evaluación clínica antes de la consulta.\n\nNo hace falta hacerlas todas de una vez: al finalizar cada bloque tocás "Guardar y continuar" y podés pausar cuando quieras. Podés empezar en el celular y seguir en la computadora con este mismo link:\n{ENLACE}',
+    inviteInformant: 'Hola. Te comparto este enlace para que uno o más allegados (pareja, familia, amistades o colegas) puedan completar un cuestionario breve para la evaluación clínica.\n\nPodés reenviar este mismo link a todas las personas que elijas: cada una indica su vínculo al abrirlo y sus respuestas se guardan por separado y de forma privada:\n{ENLACE}'
   };
 
   function copyText(text) {
@@ -55,9 +56,78 @@ window.AppAPI = (function () {
     });
   }
 
+  const LEGACY_INVITES_PAC = [
+    'Hola, te comparto el enlace para completar las escalas de evaluación clínica antes de la consulta. No hace falta hacerlo todo de una vez: al finalizar cada bloque tocás "Guardar y continuar" y podés empezar en el celular y seguir en la computadora con este mismo link:\n{ENLACE}'
+  ];
+  const LEGACY_INVITES_INF = [
+    'Hola, te comparto este enlace para que uno o más allegados (pareja, padres, hermanos o amigos cercanos) puedan completar un cuestionario breve para la evaluación clínica. Podés reenviar este mismo link a las personas que elijas: cada una indica su vínculo al abrirlo y sus respuestas se guardan por separado:\n{ENLACE}',
+    'Hola, te comparto este enlace para que uno o más allegados (pareja, padres, hermanos, compañeros de trabajo o amigos cercanos) puedan completar un cuestionario breve para la evaluación clínica. Podés reenviar este mismo link a las personas que elijas: cada una indica su vínculo al abrirlo y sus respuestas se guardan por separado:\n{ENLACE}'
+  ];
+
   function getPrefs() {
-    try { const raw = localStorage.getItem(PREFS_KEY) || localStorage.getItem('ec_prefs_v110'); return raw ? { ...DEFAULT_PREFS, ...JSON.parse(raw) } : { ...DEFAULT_PREFS }; }
-    catch (e) { return { ...DEFAULT_PREFS }; }
+    try {
+      const raw = localStorage.getItem(PREFS_KEY) || localStorage.getItem('ec_prefs_v110');
+      if (!raw) return { ...DEFAULT_PREFS };
+      const parsed = { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+      if (LEGACY_INVITES_PAC.indexOf(parsed.invitePatient) !== -1) parsed.invitePatient = DEFAULT_PREFS.invitePatient;
+      if (LEGACY_INVITES_INF.indexOf(parsed.inviteInformant) !== -1) parsed.inviteInformant = DEFAULT_PREFS.inviteInformant;
+      return parsed;
+    } catch (e) { return { ...DEFAULT_PREFS }; }
+  }
+
+  function getRememberedVaultPass() {
+    try { return localStorage.getItem(VAULT_PASS_KEY) || ''; } catch (e) { return ''; }
+  }
+  function setRememberedVaultPass(pass) {
+    try {
+      if (pass && String(pass).length >= 6) localStorage.setItem(VAULT_PASS_KEY, String(pass));
+      else localStorage.removeItem(VAULT_PASS_KEY);
+    } catch (e) {}
+  }
+
+  function getPatientFontStep() {
+    try {
+      const n = Number(localStorage.getItem(PATIENT_FONT_KEY));
+      return Number.isFinite(n) ? Math.max(-1, Math.min(2, Math.round(n))) : 0;
+    } catch (e) { return 0; }
+  }
+  function setPatientFontStep(step) {
+    const n = Math.max(-1, Math.min(2, Math.round(Number(step) || 0)));
+    try { localStorage.setItem(PATIENT_FONT_KEY, String(n)); } catch (e) {}
+    return n;
+  }
+
+  function parseVaultEntry(val) {
+    if (!val) return { nombre: '', apellido: '' };
+    if (typeof val === 'object') {
+      return { nombre: String(val.nombre || '').trim(), apellido: String(val.apellido || '').trim() };
+    }
+    const s = String(val).trim();
+    if (!s) return { nombre: '', apellido: '' };
+    if (s.indexOf(',') !== -1) {
+      const parts = s.split(',');
+      return { apellido: parts[0].trim(), nombre: parts.slice(1).join(',').trim() };
+    }
+    const tokens = s.split(/\s+/);
+    if (tokens.length === 1) return { nombre: tokens[0], apellido: '' };
+    return { nombre: tokens.slice(0, -1).join(' '), apellido: tokens[tokens.length - 1] };
+  }
+
+  function formatVaultDisplay(val, style) {
+    const { nombre, apellido } = parseVaultEntry(val);
+    if (!nombre && !apellido) return '';
+    if (style === 'comma') {
+      if (apellido && nombre) return `${apellido}, ${nombre}`;
+      return apellido || nombre;
+    }
+    if (nombre && apellido) return `${nombre} ${apellido}`;
+    return nombre || apellido;
+  }
+
+  function formatVaultSortKey(val, fallbackId) {
+    const { nombre, apellido } = parseVaultEntry(val);
+    if (apellido || nombre) return `${apellido} ${nombre}`.trim().toLowerCase();
+    return String(fallbackId || '').toLowerCase();
   }
   function savePrefs(partial) { const next = { ...getPrefs(), ...(partial || {}) }; try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch (e) {} return next; }
   function formatInvitation(rol, link) { const p = getPrefs(), t = rol === 'Allegado' ? p.inviteInformant : p.invitePatient; return t.indexOf('{ENLACE}') !== -1 ? t.replace(/\{ENLACE\}/g, link) : (t.trim() + '\n' + link); }
@@ -71,7 +141,7 @@ window.AppAPI = (function () {
       else { localStorage.removeItem(SESSION_KEY); localStorage.removeItem(SESSION_EXP_KEY); }
     } catch (e) {}
   }
-  function clearAllAuth() { setIdToken(''); setSessionToken('', ''); }
+  function clearAllAuth() { setIdToken(''); setSessionToken('', ''); setRememberedVaultPass(''); }
   function hasStoredAuth() { return !!(sessionToken || idToken); }
   function getSessionExpiresAt() { try { return localStorage.getItem(SESSION_EXP_KEY) || ''; } catch (e) { return ''; } }
 
@@ -266,6 +336,7 @@ window.AppAPI = (function () {
   return {
     isDemoMode, setIdToken, setSessionToken, clearAllAuth, hasStoredAuth, getSessionExpiresAt,
     getLocalInformantSessions, saveLocalInformantSession, VaultCrypto, DEFAULT_PREFS, DEFAULT_CRISIS_MSG, getPrefs, savePrefs, formatInvitation, copyText,
+    getRememberedVaultPass, setRememberedVaultPass, getPatientFontStep, setPatientFontStep, parseVaultEntry, formatVaultDisplay, formatVaultSortKey,
     idbGet, idbPut, idbDelete,
 
     async patientLoad(token, subToken) {
@@ -429,6 +500,21 @@ window.AppAPI = (function () {
         return { ok: true, inserted, skipped };
       }
       return postGas({ action: 'clinician_import_backup', ...clinicianAuthPayload(), backup });
+    },
+    async clinicianMarkReviewed(sub_tokens, unmark) {
+      const list = Array.isArray(sub_tokens) ? sub_tokens : [sub_tokens];
+      if (isDemoMode()) {
+        const st = await getDemoStore(), nowIso = unmark ? '' : new Date().toISOString();
+        const set = new Set(list.map(x => String(x || '').trim()));
+        let updated = 0;
+        (st.respuestas || []).forEach(r => {
+          const k = String(r.sub_token || r.token || '').trim();
+          if (set.has(k) || set.has(String(r.token || '').trim())) { r.revisado_en = nowIso; updated++; }
+        });
+        await saveDemoStore(st);
+        return { ok: true, updated, revisado_en: nowIso };
+      }
+      return postGas({ action: 'clinician_mark_reviewed', ...clinicianAuthPayload(), sub_tokens: list, unmark: !!unmark });
     }
   };
 })();
