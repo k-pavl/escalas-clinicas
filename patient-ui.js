@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Vista Paciente y Enlace Multi-Allegado (v1.8.0)
+ * Escalas Clínicas — Vista Paciente y Enlace Multi-Allegado (v1.9.0)
  * - Un cuestionario por pantalla (Opción 1) con botón «Ver lista» e índice de progreso.
  * - Sin instrucciones duplicadas: barra fija compacta visible únicamente al desplazarse.
  * - Avance inteligente (Opción A): scroll suave a la siguiente pregunta en respuestas bajas
@@ -178,7 +178,7 @@ window.PatientUI = (function () {
     showWelcome: false, checkOptionsCache: {}, scrollListenerAttached: false,
     langVariant: 'rioplatense',
     patientConfig: { languageVariant: 'rioplatense', researchConsentEnabled: false, researchConsentScope: 'patient' },
-    urlHintVariant: '', urlHintResearch: false,
+    dirtyRemote: false, lifecycleAttached: false,
     autoSaveTimer: null
   };
 
@@ -216,14 +216,8 @@ window.PatientUI = (function () {
     });
   }
 
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-  function showToast(msg) {
-    const box = document.getElementById('toast-container'); if (!box) return;
-    const el = document.createElement('div'); el.className = 'toast'; el.innerHTML = `<span>${esc(localizeText(msg))}</span>`;
-    box.appendChild(el); setTimeout(() => { if (el.parentNode) el.remove(); }, 3600);
-  }
+  const esc = s => window.AppRegistry.esc(s);
+  const showToast = msg => window.AppRegistry.showToast(localizeText(msg));
   function getNeutralTitle(sc) {
     if (!sc) return '';
     return localizeText(NEUTRAL_TITLES[sc.scale_id] || String(sc.titulo || '').replace(/\(.*apagada.*\)/i, '').trim());
@@ -253,27 +247,29 @@ window.PatientUI = (function () {
     if (state.assignment && state.assignment.rol === 'Allegado' && state.subToken && state.subToken !== state.token) {
       params.push(`s=${encodeURIComponent(state.subToken)}`);
     }
-    if (state.langVariant === 'estandar') params.push('v=est');
-    if (state.urlHintResearch) params.push('rc=1');
     return `${base}?${params.join('&')}`;
   }
   function updateBrowserUrl() {
     try {
       if (state.assignment && state.assignment.rol === 'Allegado' && state.subToken && state.subToken !== state.token) {
-        const params = [`t=${encodeURIComponent(state.token)}`, `s=${encodeURIComponent(state.subToken)}`];
-        if (state.langVariant === 'estandar') params.push('v=est');
-        if (state.urlHintResearch) params.push('rc=1');
-        window.history.replaceState({}, '', `${window.location.pathname}?${params.join('&')}`);
+        window.history.replaceState({}, '', `${window.location.pathname}?t=${encodeURIComponent(state.token)}&s=${encodeURIComponent(state.subToken)}`);
       }
     } catch (e) {}
+  }
+  function getScaleLegend(sc) {
+    if (!sc) return '';
+    return localizeText(sc.legend_text || sc.escala_referencia || '');
   }
   function getScaleOptions(sc) {
     if (Array.isArray(sc.option_labels) && sc.option_labels.length) {
       const startVal = (sc.scale_type && sc.scale_type.indexOf('likert_1_') === 0) ? 1 : 0;
       return sc.option_labels.map((l, idx) => ({ v: idx + startVal, l: localizeText(l) }));
     }
-    if (sc.scale_id === 'aci_cds') return [{ v: 0, l: 'Nunca' }, { v: 1, l: 'A veces' }, { v: 2, l: 'A menudo' }, { v: 3, l: 'Muy a menudo' }];
-    if (sc.scale_id === 'phq9' || sc.scale_id === 'gad7') return [{ v: 0, l: 'Nunca' }, { v: 1, l: 'Varios días' }, { v: 2, l: 'Más de la mitad' }, { v: 3, l: 'Casi todos los días' }];
+    if (Array.isArray(sc.options) && sc.options.length) {
+      return sc.options.map(o => ({ v: o.v, l: localizeText(o.d || o.l || String(o.v)) }));
+    }
+    if (sc.scale_id === 'aci_cds') return [{ v: 0, l: 'Para nada' }, { v: 1, l: 'A veces' }, { v: 2, l: 'A menudo' }, { v: 3, l: 'Muy a menudo' }];
+    if (sc.scale_id === 'phq9' || sc.scale_id === 'gad7') return [{ v: 0, l: 'Ningún día' }, { v: 1, l: 'Varios días' }, { v: 2, l: 'Más de la mitad de los días' }, { v: 3, l: 'Casi todos los días' }];
     return SCALE_OPTIONS[sc.scale_type] || SCALE_OPTIONS.likert_1_4;
   }
   function isHighScore(sc, val) {
@@ -295,6 +291,23 @@ window.PatientUI = (function () {
   function ensureScaleResp(scaleId) {
     if (!state.draft.respuestas[scaleId]) state.draft.respuestas[scaleId] = {};
     return state.draft.respuestas[scaleId];
+  }
+  function stampItem(scaleId, itemId) {
+    if (!state.draft.metadatos) state.draft.metadatos = {};
+    if (!state.draft.metadatos.item_ts || typeof state.draft.metadatos.item_ts !== 'object') state.draft.metadatos.item_ts = {};
+    state.draft.metadatos.item_ts[scaleId + '.' + itemId] = Date.now();
+    state.dirtyRemote = true;
+  }
+  function attachLifecycleSave() {
+    if (state.lifecycleAttached) return;
+    state.lifecycleAttached = true;
+    const flushNow = () => {
+      if (state.dirtyRemote && !state.isSubmitting && state.token) {
+        saveDraft(true, true, { keepalive: true, timeoutMs: 8000 });
+      }
+    };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });
+    window.addEventListener('pagehide', flushNow);
   }
   function ensureVerifiedMap() {
     if (!state.draft.metadatos) state.draft.metadatos = {};
@@ -352,7 +365,7 @@ window.PatientUI = (function () {
       if (p.isChecklist) {
         total += 1;
         const r = state.draft.respuestas[scale.scale_id] || {};
-        if (r.ajuste_global || p.answered > 0) answered += 1;
+        if (r.ajuste_global) answered += 1;
       } else { answered += p.answered; total += p.total; }
     });
     return { answered, total };
@@ -363,7 +376,7 @@ window.PatientUI = (function () {
       if (fb.scale.scale_type === 'bsds_narrative') {
         total += 1;
         const r = state.draft.respuestas[fb.scale.scale_id] || {};
-        if (r.ajuste_global || fb.block.items.some(it => Number(r[it.id]) === 1)) answered += 1;
+        if (r.ajuste_global) answered += 1;
       } else {
         const p = countBlockProgress(fb.scale, fb.block);
         answered += p.answered; total += p.total;
@@ -465,7 +478,7 @@ window.PatientUI = (function () {
       if (!state.isSubmitting) saveDraft(true, true);
     }, 15000);
   }
-  async function saveDraft(remote, silent) {
+  async function saveDraft(remote, silent, opts) {
     if (remote && state.isSaving) return null;
     if (remote && state.autoSaveTimer) { clearTimeout(state.autoSaveTimer); state.autoSaveTimer = null; }
     if (remote) {
@@ -476,8 +489,9 @@ window.PatientUI = (function () {
       if (!state.draft.metadatos) state.draft.metadatos = {};
       state.draft.metadatos.language_variant = state.langVariant;
       const payload = { ...state.draft, vinculo: state.assignment ? state.assignment.vinculo : '', etapa_conocimiento: state.assignment ? state.assignment.etapa_conocimiento : 'ambas' };
-      const res = await window.AppAPI.patientSaveDraft(state.token, state.subToken, payload, !remote);
+      const res = await window.AppAPI.patientSaveDraft(state.token, state.subToken, payload, !remote, opts);
       if (remote) {
+        state.dirtyRemote = false;
         const hhmm = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
         state.syncStatus = `Guardado en la nube (${hhmm})`;
       } else {
@@ -495,12 +509,9 @@ window.PatientUI = (function () {
   }
 
   function shouldShowResearchConsent() {
+    if (!state.patientConfig || !state.patientConfig.researchConsentEnabled) return false;
     const isInformant = state.assignment && state.assignment.rol === 'Allegado';
-    if (state.patientConfig && state.patientConfig.researchConsentEnabled) {
-      if (state.patientConfig.researchConsentScope === 'all') return true;
-      return !isInformant;
-    }
-    return !!state.urlHintResearch;
+    return state.patientConfig.researchConsentScope === 'all' ? true : !isInformant;
   }
 
   function renderPatientWelcome() {
@@ -788,7 +799,7 @@ window.PatientUI = (function () {
                 const curVal = scaleResp[it.id], isAns = curVal !== undefined && curVal !== null && String(curVal).trim() !== '';
                 const commKey = sc.scale_id + '.' + it.id, commVal = state.draft.comentarios[commKey] || '';
                 const high = isHighScore(sc, curVal), isMissingWarn = warnMissing.indexOf(it.id) !== -1 && !isAns;
-                const itemText = localizeText(it.text);
+                const itemText = sc.applied_variant ? it.text : localizeText(it.text);
                 if (isBsds) {
                   const checked = Number(curVal) === 1;
                   return `<div class="q-item ${checked ? 'answered' : ''}" data-q-item="${esc(sc.scale_id)}__${esc(it.id)}">
@@ -838,7 +849,7 @@ window.PatientUI = (function () {
         <div id="patient-sticky-legend" class="patient-sticky-legend is-compact is-hidden-top">
           <div class="patient-sticky-row">
             <span class="timeframe-badge timeframe-badge-sticky">PERÍODO: ${esc(tf.period.toUpperCase())}</span>
-            ${sc.legend_text ? `<span class="patient-sticky-scale-inline">${esc(localizeText(sc.legend_text))}</span>` : ''}
+            ${getScaleLegend(sc) ? `<span class="patient-sticky-scale-inline">${esc(getScaleLegend(sc))}</span>` : ''}
           </div>
         </div>
 
@@ -858,7 +869,7 @@ window.PatientUI = (function () {
             </div>
             <div class="timeframe-badge">PERÍODO A EVALUAR: ${esc(tf.period.toUpperCase())}</div>
             <p class="card-desc" style="margin-top:8px;">${esc(getEffectiveInstructions(sc))}</p>
-            ${sc.legend_text ? `<div class="scale-ref">${esc(localizeText(sc.legend_text))}</div>` : ''}
+            ${getScaleLegend(sc) ? `<div class="scale-ref">${esc(getScaleLegend(sc))}</div>` : ''}
           </div>
           ${blocksHtml}
         </section>
@@ -881,7 +892,7 @@ window.PatientUI = (function () {
         </div>
       </div></footer>`;
 
-    updateFooterUI(); attachStickyCompactScroll(); bindFontControls(); bindFormEvents();
+    updateFooterUI(); attachStickyCompactScroll(); attachLifecycleSave(); bindFontControls(); bindFormEvents();
   }
 
   function jumpToItem(scaleId, blockKey, itemId) {
@@ -1054,7 +1065,7 @@ window.PatientUI = (function () {
 
     document.querySelectorAll('[data-bsds-toggle]').forEach(btn => btn.addEventListener('click', () => {
       const sid = btn.getAttribute('data-bsds-toggle'), iid = btn.getAttribute('data-bsds-item'), bKey = btn.getAttribute('data-bsds-block');
-      const r = ensureScaleResp(sid), next = Number(r[iid]) === 1 ? 0 : 1; r[iid] = next;
+      const r = ensureScaleResp(sid), next = Number(r[iid]) === 1 ? 0 : 1; r[iid] = next; stampItem(sid, iid);
       btn.classList.toggle('checked', next === 1); btn.querySelector('.bsds-check-box').textContent = next === 1 ? '✓' : '';
       btn.closest('.q-item').classList.toggle('answered', next === 1);
       const fb = state.flatBlocks.find(x => x.key === bKey);
@@ -1070,7 +1081,7 @@ window.PatientUI = (function () {
     document.querySelectorAll('[data-ans-scale]').forEach(btn => btn.addEventListener('click', () => {
       const sid = btn.getAttribute('data-ans-scale'), iid = btn.getAttribute('data-ans-item'), rawVal = btn.getAttribute('data-ans-val'), bKey = btn.getAttribute('data-ans-block');
       const val = (rawVal === 'Sí' || rawVal === 'No' || rawVal === 'NO') ? rawVal : Number(rawVal);
-      ensureScaleResp(sid)[iid] = val;
+      ensureScaleResp(sid)[iid] = val; stampItem(sid, iid);
       if (state.missingWarnBlocks[bKey]) state.missingWarnBlocks[bKey] = state.missingWarnBlocks[bKey].filter(x => x !== iid);
       const qCard = btn.closest('.q-item'); qCard.classList.add('answered'); qCard.classList.remove('missing-gentle');
       qCard.querySelectorAll('.opt-btn').forEach(b => b.classList.remove('selected')); btn.classList.add('selected');
@@ -1098,12 +1109,12 @@ window.PatientUI = (function () {
       }
     }));
 
-    document.querySelectorAll('[data-comm-key]').forEach(ta => ta.addEventListener('input', () => { state.draft.comentarios[ta.getAttribute('data-comm-key')] = ta.value; saveDraft(false); scheduleRemoteAutoSave(); }));
-    const gc = document.getElementById('pt-general-comment'); if (gc) gc.addEventListener('input', () => { state.draft.comentarios._general = gc.value; saveDraft(false); scheduleRemoteAutoSave(); });
-    document.querySelectorAll('[data-extra-cb]').forEach(cb => cb.addEventListener('change', () => { const r = ensureScaleResp(cb.getAttribute('data-extra-cb')), f = cb.getAttribute('data-field'), cur = Array.isArray(r[f]) ? r[f] : (r[f] ? [r[f]] : []); r[f] = cb.checked ? Array.from(new Set([...cur, cb.value])) : cur.filter(x => x !== cb.value); saveDraft(false); scheduleRemoteAutoSave(); }));
-    document.querySelectorAll('[data-extra-age]').forEach(inp => inp.addEventListener('input', () => { ensureScaleResp(inp.getAttribute('data-extra-age'))[inp.getAttribute('data-field')] = inp.value; saveDraft(false); scheduleRemoteAutoSave(); }));
+    document.querySelectorAll('[data-comm-key]').forEach(ta => ta.addEventListener('input', () => { state.draft.comentarios[ta.getAttribute('data-comm-key')] = ta.value; state.dirtyRemote = true; saveDraft(false); scheduleRemoteAutoSave(); }));
+    const gc = document.getElementById('pt-general-comment'); if (gc) gc.addEventListener('input', () => { state.draft.comentarios._general = gc.value; state.dirtyRemote = true; saveDraft(false); scheduleRemoteAutoSave(); });
+    document.querySelectorAll('[data-extra-cb]').forEach(cb => cb.addEventListener('change', () => { const r = ensureScaleResp(cb.getAttribute('data-extra-cb')), f = cb.getAttribute('data-field'), cur = Array.isArray(r[f]) ? r[f] : (r[f] ? [r[f]] : []); r[f] = cb.checked ? Array.from(new Set([...cur, cb.value])) : cur.filter(x => x !== cb.value); stampItem(cb.getAttribute('data-extra-cb'), f); saveDraft(false); scheduleRemoteAutoSave(); }));
+    document.querySelectorAll('[data-extra-age]').forEach(inp => inp.addEventListener('input', () => { ensureScaleResp(inp.getAttribute('data-extra-age'))[inp.getAttribute('data-field')] = inp.value; stampItem(inp.getAttribute('data-extra-age'), inp.getAttribute('data-field')); saveDraft(false); scheduleRemoteAutoSave(); }));
     document.querySelectorAll('[data-extra-age-unk]').forEach(cb => cb.addEventListener('change', () => { const s = cb.getAttribute('data-extra-age-unk'), f = cb.getAttribute('data-field'), inp = document.querySelector(`[data-extra-age="${s}"][data-field="${f}"]`); if (cb.checked) { ensureScaleResp(s)[f] = 'No sé'; if (inp) { inp.value = ''; inp.disabled = true; } } else { ensureScaleResp(s)[f] = ''; if (inp) inp.disabled = false; } saveDraft(false); scheduleRemoteAutoSave(); }));
-    document.querySelectorAll('[data-extra-sel]').forEach(sel => sel.addEventListener('change', () => { ensureScaleResp(sel.getAttribute('data-extra-sel'))[sel.getAttribute('data-field')] = sel.value; saveDraft(false); scheduleRemoteAutoSave(); updateFooterUI(); }));
+    document.querySelectorAll('[data-extra-sel]').forEach(sel => sel.addEventListener('change', () => { ensureScaleResp(sel.getAttribute('data-extra-sel'))[sel.getAttribute('data-field')] = sel.value; stampItem(sel.getAttribute('data-extra-sel'), sel.getAttribute('data-field')); saveDraft(false); scheduleRemoteAutoSave(); updateFooterUI(); }));
     document.querySelectorAll('[data-next-block]').forEach(btn => btn.addEventListener('click', () => advanceFromBlock(btn.getAttribute('data-next-block'), false)));
     document.querySelectorAll('[data-skip-block]').forEach(btn => btn.addEventListener('click', () => advanceFromBlock(btn.getAttribute('data-skip-block'), true)));
     document.getElementById('pt-btn-pause').addEventListener('click', handlePauseAndConfirm);
@@ -1112,17 +1123,12 @@ window.PatientUI = (function () {
 
   async function init(token, subToken) {
     applyPatientFontScale();
-    const params = new URLSearchParams(window.location.search);
-    const urlV = (params.get('v') || '').trim().toLowerCase();
-    state.urlHintVariant = (urlV === 'est' || urlV === 'estandar') ? 'estandar' : ((urlV === 'rio' || urlV === 'rioplatense') ? 'rioplatense' : '');
-    state.urlHintResearch = params.get('rc') === '1';
-
     state.token = token; state.subToken = subToken || '';
     try {
       const res = await window.AppAPI.patientLoad(token, subToken || '');
       if (res.patient_config) state.patientConfig = { ...state.patientConfig, ...res.patient_config };
       const asigVar = (res.assignment && res.assignment.variante_idioma) || '';
-      state.langVariant = state.urlHintVariant || (asigVar === 'estandar' ? 'estandar' : (asigVar === 'rioplatense' ? 'rioplatense' : (state.patientConfig.languageVariant || 'rioplatense')));
+      state.langVariant = (asigVar === 'estandar' || asigVar === 'rioplatense') ? asigVar : (state.patientConfig.languageVariant || 'rioplatense');
       state.crisisMsg = res.crisis_msg || window.AppAPI.DEFAULT_CRISIS_MSG;
       if (res.locked) { renderLockedScreen(res.enviado_en, res.rol, res.mensaje_cierre || '', false); return; }
       if (res.needs_onboarding) { renderInformantOnboarding(res.assignment); return; }

@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Pestaña Resultados y Gráficos (v1.8.0)
+ * Escalas Clínicas — Pestaña Resultados y Gráficos (v1.9.0)
  * - Acordeones independientes que arrancan siempre colapsados al abrir un paciente.
  * - Mapa rápido clickable de dominios alterados arriba + fila desplegable para escalas negativas.
  * - Cero redundancia: sin subtítulos de período, sin subescalas repetidas arriba del gráfico ni
@@ -21,7 +21,7 @@ window.ResultsUI = (function () {
 
   let interactiveCharts = {};
 
-  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  const esc = s => window.AppRegistry.esc(s);
   function pStyleTag(idx) { const k = idx % 7; return `background:var(--p${k}-bg);color:var(--p${k}-fg);`; }
   function helpBtn(key) { return `<button type="button" class="help-btn" data-help-key="${esc(key)}" title="Ver puntos de corte y ficha técnica" aria-label="Ver puntos de corte">?</button>`; }
   function levelPill(level, label) { return `<span class="level-pill level-${level || 'esperable'}">${esc(label || '')}</span>`; }
@@ -338,7 +338,7 @@ window.ResultsUI = (function () {
       tdahCards.push({ level: aci.level, shortSummary: `ACI (${aci.core10.sum}/30)`, html: renderUniformScaleCard({ title: 'ACI — Desconexión Cognitiva (CDS)', level: aci.level, levelLabel: aci.levelLabel, helpKey: 'aci_cds', metricsHtml: m, chartHtml: chart }) });
     }
 
-    // BDEFS-LF en GRÁFICO HORIZONTAL (v1.8.0)
+    // BDEFS-LF en GRÁFICO HORIZONTAL (v1.9.0)
     const bdInf = winInfList.filter(x => x.sc.bdefs_lf_allegado);
     if (pSc.bdefs_lf || bdInf.length) {
       const rows = [], entries = [], allSeries = [];

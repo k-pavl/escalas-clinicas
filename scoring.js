@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Motor Psicométrico, Semáforo por Ítem y Contraste Multi-Allegado (v1.8.0)
+ * Escalas Clínicas — Motor Psicométrico, Semáforo por Ítem y Contraste Multi-Allegado (v1.9.0)
  * Terminología psiquiátrica estándar (DSM-5-TR / OMS).
  * Incluye 37 escalas autoadministradas + 7 entrevistas heteroadministradas en consulta.
  * Helpers v1.5.0: concordancia de pronombres, orden jerárquico de allegados y ventana temporal.
@@ -25,10 +25,6 @@ window.AppScoring = (function () {
   function formatNum(val, decimals) {
     if (val === null || val === undefined || Number.isNaN(Number(val))) return '—';
     return Number(val).toFixed(decimals !== undefined ? decimals : 2).replace('.', ',');
-  }
-  function formatPct(ratio) {
-    if (ratio === null || ratio === undefined || Number.isNaN(Number(ratio))) return '—';
-    return Math.round(Number(ratio) * 100) + '%';
   }
   function formatDateAR(iso) {
     if (!iso) return '—';
@@ -110,6 +106,7 @@ window.AppScoring = (function () {
   function scoreBaarsInfancia(resp) {
     if (!resp) return null;
     const inat = calcSubscale(resp, 1, 9, 3), hi = calcSubscale(resp, 10, 18, 3), all = calcSubscale(resp, 1, 18, 3);
+    if (!all.answered) return null;
     const maxSym = Math.max(inat.count3, hi.count3);
     let level = 'esperable', levelLabel = 'Negativo (<3)';
     if (maxSym >= 6) { level = 'significativo'; levelLabel = 'Positivo — Umbral infantil completo (≥6)'; }
@@ -121,6 +118,7 @@ window.AppScoring = (function () {
     if (!resp) return null;
     const inat = calcSubscale(resp, 1, 9, 3), hi = calcSubscale(resp, 10, 18, 3), hip = calcSubscale(resp, 10, 14, 3), imp = calcSubscale(resp, 15, 18, 3), sct = calcSubscale(resp, 19, 27, 3);
     const tdahTotal = calcSubscale(resp, 1, 18, 3), totalAll = calcSubscale(resp, 1, 27, 3);
+    if (!totalAll.answered) return null;
     const inatPos = inat.count3 >= 5, hiPos = hi.count3 >= 5, sctPos = sct.count3 >= 5;
     let level = 'esperable', levelLabel = 'Negativo (<5/9)';
     if (inatPos && hiPos) { level = 'significativo'; levelLabel = 'Positivo — Presentación combinada (≥5/9)'; }
@@ -145,6 +143,7 @@ window.AppScoring = (function () {
       if (v !== null && v >= shadedRules[i]) { if (i <= 6) partAShaded++; else partBShaded++; }
     }
     const partA = calcSubscale(resp, 1, 6), partB = calcSubscale(resp, 7, 18), all = calcSubscale(resp, 1, 18);
+    if (!all.answered) return null;
     let level = 'esperable', levelLabel = 'Tamizaje negativo (<4/6)';
     if (partAShaded >= 4) { level = 'significativo'; levelLabel = `Tamizaje positivo (Parte A: ${partAShaded}/6)`; }
     else if (partAShaded === 3 || all.sum >= 36) { level = 'subumbral'; levelLabel = 'Subsindrómico'; }
@@ -154,6 +153,7 @@ window.AppScoring = (function () {
   function scoreWurs25(resp) {
     if (!resp) return null;
     const g = calcSubscale(resp, 1, 25, 3), total = g.sum;
+    if (!g.answered) return null;
     let level = 'esperable', levelLabel = 'Negativo (<36)';
     if (total >= 46)      { level = 'significativo'; levelLabel = 'Positivo — Alta especificidad (≥46)'; }
     else if (total >= 36) { level = 'subumbral';     levelLabel = 'Positivo — Alta sensibilidad (≥36)'; }
@@ -175,6 +175,7 @@ window.AppScoring = (function () {
       return { key: d.key, label: d.label, sum: sub.sum, mean: sub.mean, proratedSum: sub.proratedSum, count3: sub.count3, answered: sub.answered, totalItems: maxVal, missing: sub.missing, caution: sub.caution, max: maxVal * 4, pct: Math.max(0, Math.min(1, pct)) };
     });
     const all = calcSubscale(resp, 1, 89, 3), meanVal = all.mean || 0;
+    if (!all.answered) return null;
     let level = 'esperable', levelLabel = 'Sin déficit ejecutivo significativo';
     if (meanVal >= 2.5)      { level = 'significativo'; levelLabel = 'Déficit ejecutivo marcado'; }
     else if (meanVal >= 2.0) { level = 'subumbral';     levelLabel = 'Déficit ejecutivo moderado'; }
@@ -197,6 +198,7 @@ window.AppScoring = (function () {
       if (isNo) noCount++; else if (num !== null) validNums.push(num); else missingCount++;
       domains.push({ idx: i, name: domainNames[i - 1], raw, isNo, value: num });
     }
+    if (!validNums.length && !noCount) return null;
     const meanVal = avg(validNums), severeCount = validNums.filter(v => v >= 7).length, relCount = validNums.filter(v => v >= 5).length;
     let level = 'esperable', levelLabel = 'Sin deterioro funcional significativo';
     if ((meanVal !== null && meanVal >= 7) || severeCount >= 2) { level = 'significativo'; levelLabel = 'Deterioro funcional grave (≥7)'; }
@@ -208,6 +210,7 @@ window.AppScoring = (function () {
   function scoreAci(resp) {
     if (!resp) return null;
     const all = calcSubscale(resp, 1, 16, 2), coreIdx = [3, 4, 5, 7, 8, 9, 10, 12, 13, 15], coreVals = [];
+    if (!all.answered) return null;
     coreIdx.forEach(i => { const v = parseFlexibleNumber(resp['i' + i]); if (v !== null) coreVals.push(v); });
     const coreSum = sum(coreVals), coreMean = avg(coreVals);
     let level = 'esperable', levelLabel = 'Sin síntomas significativos de CDS';
@@ -224,6 +227,7 @@ window.AppScoring = (function () {
   function scorePhq9(resp) {
     if (!resp) return null;
     const g = calcSubscale(resp, 1, 9), total = g.sum, i9 = parseFlexibleNumber(resp.i9) || 0;
+    if (!g.answered) return null;
     let band = 'Mínima', level = 'esperable';
     if (total >= 20)      { band = 'Grave'; level = 'significativo'; }
     else if (total >= 15) { band = 'Moderadamente grave'; level = 'significativo'; }
@@ -236,6 +240,7 @@ window.AppScoring = (function () {
   function scoreGad7(resp) {
     if (!resp) return null;
     const g = calcSubscale(resp, 1, 7), total = g.sum;
+    if (!g.answered) return null;
     let band = 'Mínima', level = 'esperable';
     if (total >= 15)      { band = 'Grave'; level = 'significativo'; }
     else if (total >= 10) { band = 'Moderada'; level = 'significativo'; }
@@ -246,6 +251,7 @@ window.AppScoring = (function () {
   function scoreIsi(resp) {
     if (!resp) return null;
     const g = calcSubscale(resp, 1, 7), total = g.sum;
+    if (!g.answered) return null;
     let band = 'Sin insomnio clínico (0–7)', level = 'esperable';
     if (total >= 22)      { band = 'Insomnio clínico grave (22–28)'; level = 'significativo'; }
     else if (total >= 15) { band = 'Insomnio clínico moderado (15–21)'; level = 'significativo'; }
@@ -261,6 +267,7 @@ window.AppScoring = (function () {
       if (v) answered++;
       if (v === 'sí' || v === 'si' || v === '1' || v === 'true') { yesCount++; yesItems.push(i); }
     }
+    if (!answered) return null;
     const p2 = String(resp.p2 || '').trim(), p3 = String(resp.p3 || '').trim(), p4 = String(resp.p4 || '').trim(), p5 = String(resp.p5 || '').trim();
     const p2Yes = p2.toLowerCase() === 'sí' || p2.toLowerCase() === 'si', p3ModSev = p3 === 'Problema moderado' || p3 === 'Problema serio';
     const positiveFull = yesCount >= 7 && p2Yes && p3ModSev, positivePartial = !positiveFull && yesCount >= 7 && p2Yes;
@@ -281,6 +288,7 @@ window.AppScoring = (function () {
       if (v) answered++;
       if (v === 'sí' || v === 'si' || v === '1' || v === 'true') { yesCount++; if (f1Idx.indexOf(i) !== -1) f1++; if (f2Idx.indexOf(i) !== -1) f2++; }
     }
+    if (!answered) return null;
     let level = 'esperable', levelLabel = 'Negativo (<14)';
     if (yesCount >= 14)      { level = 'significativo'; levelLabel = 'Positivo para hipomanía (≥14)'; }
     else if (yesCount >= 11) { level = 'subumbral';     levelLabel = 'Subsindrómico (11–13)'; }
@@ -295,6 +303,7 @@ window.AppScoring = (function () {
       if (v === 1 || v === true || s === '1' || s === 'sí' || s === 'si' || s === 'true') checked++;
     }
     const adjStr = String(resp.ajuste_global || '');
+    if (!checked && !adjStr) return null;
     let adjPts = 0;
     if (adjStr.indexOf('+6') !== -1 || adjStr.toLowerCase().indexOf('muy bien') !== -1) adjPts = 6;
     else if (adjStr.indexOf('+4') !== -1 || adjStr.toLowerCase().indexOf('bastante') !== -1) adjPts = 4;
@@ -324,6 +333,7 @@ window.AppScoring = (function () {
       });
       return { ...sd, sum: s, answered: a };
     });
+    if (!answered) return null;
     let level = 'esperable', levelLabel = 'Negativo (<14)';
     if (total >= 14) { level = 'significativo'; levelLabel = 'Tamizaje positivo para TEA (≥14)'; }
     else if (total >= 10) { level = 'subumbral'; levelLabel = 'Subsindrómico (10–13)'; }
@@ -352,6 +362,7 @@ window.AppScoring = (function () {
       });
       return { ...sd, sum: s, answered: a };
     });
+    if (!answered) return null;
     let level = 'esperable', levelLabel = 'Negativo (<26)';
     if (total >= 32) { level = 'significativo'; levelLabel = 'Positivo — Umbral clínico elevado (≥32)'; }
     else if (total >= 26) { level = 'significativo'; levelLabel = 'Tamizaje clínico positivo (≥26)'; }
@@ -376,6 +387,7 @@ window.AppScoring = (function () {
       });
       return { ...sd, sum: s, answered: a, pct: sd.max ? Math.round((s / sd.max) * 100) : 0 };
     });
+    if (!answered) return null;
     let level = 'esperable', levelLabel = 'Negativo (<65)';
     if (total >= 130) { level = 'significativo'; levelLabel = 'Positivo — Alta especificidad (≥130)'; }
     else if (total >= 65) { level = 'significativo'; levelLabel = 'Positivo — Umbral clínico (≥65)'; }
@@ -399,6 +411,7 @@ window.AppScoring = (function () {
       });
       return { ...sd, sum: s, answered: a };
     });
+    if (!answered) return null;
     let level = 'esperable', levelLabel = 'Sin camuflaje elevado (<100)';
     if (total >= 125) { level = 'significativo'; levelLabel = 'Camuflaje autista muy elevado (≥125)'; }
     else if (total >= 100) { level = 'subumbral'; levelLabel = 'Camuflaje autista elevado (100–124)'; }
@@ -414,6 +427,7 @@ window.AppScoring = (function () {
       if (v) answered++;
       if (v === 'sí' || v === 'si' || v === '1' || v === 'true') yesCount++;
     }
+    if (!answered) return null;
     const i2Yes = String(resp.i2 || '').trim().toLowerCase() === 'sí' || String(resp.i2 || '').trim().toLowerCase() === 'si';
     let band = 'Negativo (<5)', level = 'esperable';
     if (yesCount >= 7) { band = 'Tamizaje positivo para TLP (≥7)'; level = 'significativo'; }
@@ -424,7 +438,9 @@ window.AppScoring = (function () {
 
   function scorePcl5(resp) {
     if (!resp) return null;
-    const all = calcSubscale(resp, 1, 20), b = calcSubscale(resp, 1, 5, 2), c = calcSubscale(resp, 6, 7, 2), d = calcSubscale(resp, 8, 14, 2), e = calcSubscale(resp, 15, 20, 2);
+    const all = calcSubscale(resp, 1, 20);
+    if (!all.answered) return null;
+    const b = calcSubscale(resp, 1, 5, 2), c = calcSubscale(resp, 6, 7, 2), d = calcSubscale(resp, 8, 14, 2), e = calcSubscale(resp, 15, 20, 2);
     const meetsClusters = (b.count3 >= 1 && c.count3 >= 1 && d.count3 >= 2 && e.count3 >= 2);
     let level = 'esperable', levelLabel = 'Negativo (<20)';
     if (all.sum >= 33) { level = 'significativo'; levelLabel = meetsClusters ? 'Tamizaje positivo TEPT (≥33 · cumple clusters DSM-5)' : 'Tamizaje positivo TEPT (≥33)'; }
@@ -444,6 +460,7 @@ window.AppScoring = (function () {
   function scoreAudit(resp) {
     if (!resp) return null;
     const all = calcSubscale(resp, 1, 10), cSub = calcSubscale(resp, 1, 3);
+    if (!all.answered) return null;
     const total = all.sum, auditC = cSub.sum;
     let level = 'esperable', levelLabel = 'Consumo de bajo riesgo (Zona I · 0–7)';
     if (total >= 20)      { level = 'significativo'; levelLabel = 'Probable dependencia al alcohol (Zona IV · ≥20)'; }
@@ -470,6 +487,7 @@ window.AppScoring = (function () {
       }
       return { key: m.key, label: m.label, hyper: hy, hypo: ho, sum: hy + ho, max: 24, answered: a };
     });
+    if (!answered) return null;
     let level = 'esperable', levelLabel = 'Perfil sensorial dentro de rango esperado (<55)';
     if (total >= 80) { level = 'significativo'; levelLabel = 'Sensibilidad sensorial atípica marcada (≥80)'; }
     else if (total >= 55) { level = 'subumbral'; levelLabel = 'Sensibilidad sensorial elevada (55–79)'; }
@@ -488,6 +506,7 @@ window.AppScoring = (function () {
       sd.items.forEach(i => { const v = parseFlexibleNumber(resp['i' + i]); if (v !== null) { s += v; a++; total += v; answered++; } });
       return { key: sd.key, label: sd.label, sum: s, max: 12, answered: a };
     });
+    if (!answered) return null;
     let level = 'esperable', levelLabel = 'Negativo (<15)';
     if (total >= 21) { level = 'significativo'; levelLabel = 'Tamizaje positivo para TOC (≥21)'; }
     else if (total >= 15) { level = 'subumbral'; levelLabel = 'Síntomas obsesivo-compulsivos subsindrómicos (15–20)'; }
@@ -496,6 +515,7 @@ window.AppScoring = (function () {
   function scoreSpin(resp) {
     if (!resp) return null;
     const all = calcSubscale(resp, 1, 17);
+    if (!all.answered) return null;
     const subDefs = [
       { key: 'miedo', label: 'Miedo', items: [1,3,5,10,14,15], max: 24 },
       { key: 'evit', label: 'Evitación', items: [4,6,8,9,11,12,16], max: 28 },
@@ -513,6 +533,7 @@ window.AppScoring = (function () {
   function scorePdssSr(resp) {
     if (!resp) return null;
     const all = calcSubscale(resp, 1, 7);
+    if (!all.answered) return null;
     let band = 'Sin síntomas de pánico (0–1)', level = 'esperable';
     if (all.sum >= 16) { band = 'Trastorno de pánico grave (≥16)'; level = 'significativo'; }
     else if (all.sum >= 10) { band = 'Trastorno de pánico marcado (10–15)'; level = 'significativo'; }
@@ -532,6 +553,7 @@ window.AppScoring = (function () {
     const dsoMet  = ge2(ad1,ad2) && ge2(nsc1,nsc2) && ge2(dr1,dr2) && ge2(di1,di2,di3);
     const cptsdMet = ptsdMet && dsoMet;
     const all = calcSubscale(resp, 1, 18);
+    if (!all.answered) return null;
     let level = 'esperable', levelLabel = 'Negativo (no cumple criterios CIE-11)';
     if (cptsdMet) { level = 'significativo'; levelLabel = 'Compatible con TEPT complejo (CIE-11)'; }
     else if (ptsdMet) { level = 'significativo'; levelLabel = 'Compatible con TEPT (CIE-11)'; }
@@ -563,7 +585,8 @@ window.AppScoring = (function () {
       sd.items.forEach(i => { const v = parseFlexibleNumber(resp['i' + i]); if (v !== null) { const eff = DERS_REV.indexOf(i) !== -1 ? (6 - v) : v; s += eff; a++; total += eff; answered++; } });
       return { key: sd.key, label: sd.label, sum: s, mean: a ? s / a : null, max: 15, answered: a };
     });
-    const mean = answered ? total / answered : null;
+    if (!answered) return null;
+    const mean = total / answered;
     let level = 'esperable', levelLabel = 'Regulación emocional dentro de rango esperado (<45)';
     if (total >= 55) { level = 'significativo'; levelLabel = 'Desregulación emocional marcada (≥55)'; }
     else if (total >= 45) { level = 'subumbral'; levelLabel = 'Desregulación emocional moderada (45–54)'; }
@@ -577,6 +600,7 @@ window.AppScoring = (function () {
       const isYes = (s === 'sí' || s === 'si' || s === '1' || s === 'true'), isNo = (s === 'no' || s === '0' || s === 'false');
       if (i === 3) { if (isNo) total++; } else { if (isYes) total++; }
     }
+    if (!answered) return null;
     let band = 'Sin problemas reportados (0)', level = 'esperable';
     if (total >= 9) { band = 'Nivel grave (9–10 · evaluación intensiva)'; level = 'significativo'; }
     else if (total >= 6) { band = 'Nivel sustancial (6–8 · evaluación intensiva)'; level = 'significativo'; }
@@ -587,6 +611,7 @@ window.AppScoring = (function () {
   function scoreRmeq(resp) {
     if (!resp) return null;
     const all = calcSubscale(resp, 1, 5), total = all.sum;
+    if (!all.answered) return null;
     let cat = 'Tipo intermedio (12–17)', level = 'esperable';
     if (total <= 7) { cat = 'Definitivamente vespertino / retraso de fase (4–7)'; level = 'significativo'; }
     else if (total <= 11) { cat = 'Moderadamente vespertino (8–11)'; level = 'subumbral'; }
@@ -597,6 +622,7 @@ window.AppScoring = (function () {
   function scoreEss(resp) {
     if (!resp) return null;
     const all = calcSubscale(resp, 1, 8), total = all.sum;
+    if (!all.answered) return null;
     let band = 'Somnolencia diurna normal (0–10)', level = 'esperable';
     if (total >= 16) { band = 'Somnolencia diurna grave (≥16)'; level = 'significativo'; }
     else if (total >= 13) { band = 'Somnolencia diurna moderada (13–15)'; level = 'significativo'; }
@@ -606,6 +632,7 @@ window.AppScoring = (function () {
   function scoreBes(resp) {
     if (!resp) return null;
     const all = calcSubscale(resp, 1, 16), total = all.sum;
+    if (!all.answered) return null;
     let band = 'Sin conductas de atracón significativas (≤17)', level = 'esperable';
     if (total >= 27) { band = 'Atracones graves (≥27)'; level = 'significativo'; }
     else if (total >= 18) { band = 'Atracones moderados (18–26)'; level = 'subumbral'; }
@@ -615,6 +642,7 @@ window.AppScoring = (function () {
     if (!resp) return null;
     const screenYes = parseFlexibleNumber(resp.i1) === 1, spontaneousNo = parseFlexibleNumber(resp.i2) === 1;
     const sub = calcSubscale(resp, 3, 7), total = sub.sum, i7 = parseFlexibleNumber(resp.i7) || 0;
+    if (!sub.answered && resp.i1 === undefined && resp.i2 === undefined) return null;
     let band = 'Sin disfunción sexual reportada (0)', level = 'esperable';
     if (total >= 11 || i7 === 3) { band = i7 === 3 ? 'Disfunción sexual mal tolerada (riesgo de abandono)' : 'Disfunción sexual grave (11–15)'; level = 'significativo'; }
     else if (total >= 6) { band = 'Disfunción sexual moderada (6–10)'; level = 'significativo'; }
@@ -628,6 +656,8 @@ window.AppScoring = (function () {
   }
   function scoreFibser(resp) {
     if (!resp) return null;
+    const _fbAns = [resp.i1, resp.i2, resp.i3].filter(x => x !== undefined && x !== null && String(x).trim() !== '').length;
+    if (!_fbAns) return null;
     const freq = parseFlexibleNumber(resp.i1) || 0, inten = parseFlexibleNumber(resp.i2) || 0, burden = parseFlexibleNumber(resp.i3) || 0;
     let level = 'esperable', levelLabel = 'Efectos adversos bien tolerados (Interferencia 0–2)';
     if (burden >= 5) { level = 'significativo'; levelLabel = 'Interferencia grave / intolerable (≥5 · revisar esquema)'; }
@@ -637,6 +667,7 @@ window.AppScoring = (function () {
   function scoreWho5(resp) {
     if (!resp) return null;
     const all = calcSubscale(resp, 1, 5), raw = all.sum, pct = raw * 4;
+    if (!all.answered) return null;
     let band = 'Bienestar conservado (>50%)', level = 'esperable';
     if (pct <= 28) { band = 'Bienestar muy bajo / probable depresión (≤28%)'; level = 'significativo'; }
     else if (pct <= 50) { band = 'Bienestar reducido / tamizaje positivo (≤50%)'; level = 'subumbral'; }
@@ -791,27 +822,6 @@ window.AppScoring = (function () {
     const resp = (submission && submission.respuestas) || {}, out = {};
     Object.keys(resp).forEach(sid => { const sc = scoreScale(sid, resp[sid]); if (sc) out[sid] = sc; });
     return out;
-  }
-
-  function buildMultiInformantComparison(pacSub, infSubs) {
-    const p = pacSub ? scoreSubmission(pacSub) : {};
-    const infScored = (infSubs || []).map((sub, idx) => ({
-      sub, label: (sub.vinculo && String(sub.vinculo).trim()) || `Allegado ${idx + 1}`, sc: scoreSubmission(sub)
-    }));
-    const rows = [];
-    const pushRow = (label, max, pVal, getter, unit) => {
-      const infVals = infScored.map(x => getter(x.sc));
-      if ((pVal === null || pVal === undefined) && !infVals.some(v => v !== null && v !== undefined)) return;
-      rows.push({ label, max, unit: unit || '', values: [pVal, ...infVals] });
-    };
-    pushRow('BAARS Infancia — Inatención', 9, p.baars_infancia ? p.baars_infancia.inat.count3 : null, s => s.baars_infancia_allegado ? s.baars_infancia_allegado.inat.count3 : null, '/9');
-    pushRow('BAARS Infancia — Hiperact./Imp.', 9, p.baars_infancia ? p.baars_infancia.hi.count3 : null, s => s.baars_infancia_allegado ? s.baars_infancia_allegado.hi.count3 : null, '/9');
-    pushRow('BAARS Actual — Inatención', 9, p.baars_actual ? p.baars_actual.inat.count3 : null, s => s.baars_actual_allegado ? s.baars_actual_allegado.inat.count3 : null, '/9');
-    pushRow('BAARS Actual — Hiperact./Imp.', 9, p.baars_actual ? p.baars_actual.hi.count3 : null, s => s.baars_actual_allegado ? s.baars_actual_allegado.hi.count3 : null, '/9');
-    pushRow('BAARS Actual — SCT / CDS', 9, p.baars_actual ? p.baars_actual.sct.count3 : null, s => s.baars_actual_allegado ? s.baars_actual_allegado.sct.count3 : null, '/9');
-    pushRow('BDEFS-LF — Media ejecutiva', 4, p.bdefs_lf && p.bdefs_lf.total.mean !== null ? Number(p.bdefs_lf.total.mean.toFixed(2)) : null, s => s.bdefs_lf_allegado && s.bdefs_lf_allegado.total.mean !== null ? Number(s.bdefs_lf_allegado.total.mean.toFixed(2)) : null, '/4');
-    pushRow('BFIS-LF — Deterioro medio', 9, p.bfis_lf && p.bfis_lf.mean !== null ? Number(p.bfis_lf.mean.toFixed(2)) : null, s => s.bfis_lf_allegado && s.bfis_lf_allegado.mean !== null ? Number(s.bfis_lf_allegado.mean.toFixed(2)) : null, '/9');
-    return { participants: ['Paciente', ...infScored.map(x => x.label)], rows };
   }
 
   function buildLongitudinalSeries(submissions, cgiEntries, interviews, metricKey) {
@@ -996,92 +1006,15 @@ window.AppScoring = (function () {
     return full;
   }
 
-  function buildMultiInformantSummary(entries) {
-    if (!entries || !entries.length) return { level: 'esperable', label: '' };
-    const rank = { esperable: 1, subumbral: 2, significativo: 3, alerta: 4 };
-    let worst = 'esperable';
-    const groupsMap = {};
-    const groupOrder = [];
-    entries.forEach(e => {
-      if ((rank[e.level] || 0) > (rank[worst] || 0)) worst = e.level;
-      const key = e.shortLabel || e.level;
-      if (!groupsMap[key]) {
-        groupsMap[key] = { label: key, rank: rank[e.level] || 0, names: [] };
-        groupOrder.push(key);
-      }
-      groupsMap[key].names.push(e.name);
-    });
-    if (groupOrder.length === 1) {
-      const g = groupsMap[groupOrder[0]];
-      return { level: worst, label: `${g.label} (${g.names.join(', ')})` };
-    }
-    const sortedGroups = groupOrder.map(k => groupsMap[k]).sort((a, b) => b.rank - a.rank);
-    return {
-      level: worst,
-      label: sortedGroups.map(g => `${g.label}: ${g.names.join(', ')}`).join(' · ')
-    };
-  }
-
-
-  // Categorización interna de validación lingüística/normativa por instrumento
-  // validacion_local: validación argentina o hispanohablante directa con baremo/validación publicada
-  // estandar_espanol: versión estándar en español validada internacionalmente (sin baremos argentinos específicos)
-  // adaptacion_local: traducción / adaptación clínica al español rioplatense sin baremo argentino propio
-  const SCALE_VALIDATION_STATUS = {
-    bsds: 'validacion_local',
-    salsex: 'validacion_local',
-    fast: 'validacion_local',
-    rmeq: 'validacion_local',
-    phq9: 'estandar_espanol',
-    gad7: 'estandar_espanol',
-    asrs_v11: 'estandar_espanol',
-    mdq: 'estandar_espanol',
-    hcl32: 'estandar_espanol',
-    isi: 'estandar_espanol',
-    ess: 'estandar_espanol',
-    audit: 'estandar_espanol',
-    dast10: 'estandar_espanol',
-    who5: 'estandar_espanol',
-    fibser: 'estandar_espanol',
-    pcl5: 'estandar_espanol',
-    itq: 'estandar_espanol',
-    ocir: 'estandar_espanol',
-    spin: 'estandar_espanol',
-    pdss_sr: 'estandar_espanol',
-    ders_sf: 'estandar_espanol',
-    msi_bpd: 'estandar_espanol',
-    bes: 'estandar_espanol',
-    aq50: 'estandar_espanol',
-    raads14: 'estandar_espanol',
-    raads_r: 'estandar_espanol',
-    cat_q: 'estandar_espanol',
-    gsq: 'estandar_espanol',
-    wurs25: 'estandar_espanol',
-    madrs: 'estandar_espanol',
-    ymrs: 'estandar_espanol',
-    ybocs: 'estandar_espanol',
-    cssrs: 'estandar_espanol',
-    bipolarity_index: 'estandar_espanol',
-    diva5: 'adaptacion_local',
-    baars_infancia: 'adaptacion_local',
-    baars_actual: 'adaptacion_local',
-    bdefs_lf: 'adaptacion_local',
-    bfis_lf: 'adaptacion_local',
-    aci_cds: 'adaptacion_local'
-  };
-
-  function getValidationStatusLabel(code) {
-    if (code === 'validacion_local') return 'Validación local / hispanohablante';
-    if (code === 'estandar_espanol') return 'Versión estándar en español (sin baremo argentino propio)';
-    return 'Adaptación clínica local (sin baremo argentino propio)';
-  }
+  const SCALE_VALIDATION_STATUS = (window.AppRegistry && window.AppRegistry.SCALE_VALIDATION_STATUS) || {};
+  function getValidationStatusLabel(code) { return window.AppRegistry ? window.AppRegistry.getValidationStatusLabel(code) : ''; }
 
   return {
-    CGI_S_LABELS, SCALE_VALIDATION_STATUS, getValidationStatusLabel, CGI_I_LABELS, formatNum, formatPct, formatDateAR, calcExactAge,
+    CGI_S_LABELS, SCALE_VALIDATION_STATUS, getValidationStatusLabel, CGI_I_LABELS, formatNum, formatDateAR, calcExactAge,
     formatAmbitos, parseFlexibleNumber, getItemSeverity,
     scoreScale, scoreSubmission, scoreDiva5, scoreCssrs, scoreMadrs, scoreYmrs, scoreBipolarityIndex, scoreYbocs, scoreFast, scoreInterview,
-    buildMultiInformantComparison, buildLongitudinalSeries,
+    buildLongitudinalSeries,
     inferPronouns, getPronounForms, hasChildhoodInfo, getInformantRank, sortInformantSubmissions,
-    daysDiffIso, filterInformantsByWindow, shortLevelLabel, buildMultiInformantSummary
+    daysDiffIso, filterInformantsByWindow, shortLevelLabel
   };
 })();

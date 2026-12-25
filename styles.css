@@ -1,5 +1,5 @@
 /* ============================================================================
- * ESCALAS CLÍNICAS — Hoja de estilos v1.0.0
+ * ESCALAS CLÍNICAS — Hoja de estilos consolidada v1.9.0
  * Estética editorial clínica (papel cálido #FAF9F6) + Modo Oscuro OLED (#000)
  * ============================================================================ */
 
@@ -30,31 +30,6 @@
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
-/* Modo oscuro OLED exclusivo para el panel profesional */
-body.theme-oled {
-  --bg: #000000;
-  --surface: #0C0F14;
-  --surface-alt: #131820;
-  --border: #222A35;
-  --border-strong: #344050;
-  --text: #E5EAF0;
-  --text-muted: #9BA7B8;
-  --text-subtle: #788496;
-  --primary: #6D93BE;
-  --primary-hover: #83A7CF;
-  --primary-soft: #132030;
-  --accent: #4DA39B;
-  --accent-soft: #0E2624;
-  --ok-bg: #0D261A;
-  --ok-text: #6EE7B7;
-  --warn-bg: #291E0B;
-  --warn-text: #FCD34D;
-  --alert-bg: #2B1215;
-  --alert-text: #FCA5A5;
-  --shadow-sm: none;
-  --shadow-md: none;
-}
-
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body {
@@ -72,12 +47,6 @@ button, input, select, textarea {
   font-family: inherit;
   font-size: inherit;
   color: inherit;
-}
-
-.app-shell {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
 }
 
 /* Boot / Loading */
@@ -229,14 +198,12 @@ button, input, select, textarea {
   background: var(--primary-hover);
   border-color: var(--primary-hover);
 }
-body.theme-oled .btn-primary { color: #05080C; }
 
 .btn-accent {
   background: var(--accent);
   border-color: var(--accent);
   color: #FFFFFF;
 }
-body.theme-oled .btn-accent { color: #05080C; }
 
 .btn-danger {
   background: var(--alert-bg);
@@ -441,19 +408,6 @@ body.theme-oled .btn-accent { color: #05080C; }
 .opt-btn .opt-val { font-weight: 700; font-size: 0.98rem; line-height: 1.1; }
 .opt-btn .opt-lbl { font-size: 0.72rem; line-height: 1.15; margin-top: 3px; opacity: 0.88; }
 
-.q-comment-toggle {
-  margin-top: 8px;
-  background: none;
-  border: none;
-  padding: 2px 0;
-  font-size: 0.8rem;
-  color: var(--text-subtle);
-  cursor: pointer;
-}
-.q-comment-toggle:hover { color: var(--primary); text-decoration: underline; }
-
-.q-comment-box { margin-top: 6px; }
-
 /* Barra inferior fija del paciente (sin saltos) */
 .sticky-footer {
   position: fixed;
@@ -569,25 +523,6 @@ body.theme-oled .btn-accent { color: #05080C; }
   border-bottom-color: var(--primary);
 }
 
-/* KPI Grid */
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.kpi-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-top: 3px solid var(--primary);
-  border-radius: var(--radius-sm);
-  padding: 12px 14px;
-}
-.kpi-label { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-muted); }
-.kpi-val   { font-size: 1.55rem; font-weight: 800; color: var(--text); margin: 4px 0 2px; }
-.kpi-sub   { font-size: 0.8rem; color: var(--text-muted); }
-
 /* Gráficos */
 .charts-grid {
   display: grid;
@@ -643,14 +578,6 @@ body.theme-oled .btn-accent { color: #05080C; }
 .alert-banner.alert-info   { background: var(--primary-soft); color: var(--primary); }
 
 /* Checkboxes de selección de escalas */
-.scale-check-group { margin-bottom: 12px; }
-.scale-check-group-title {
-  font-size: 0.82rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  margin: 0 0 6px;
-}
 .scale-check-item {
   display: flex;
   align-items: flex-start;
@@ -799,53 +726,7 @@ body.theme-oled .btn-accent { color: #05080C; }
     padding-left: 8px;
     margin: 0 0 8px;
   }
-  .print-kpis {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  .print-kpi {
-    border: 1px solid #CBD5E1;
-    border-top: 3px solid #1E3A5F;
-    border-radius: 6px;
-    padding: 8px;
-    text-align: center;
-  }
-  .print-kpi .pk-l { font-size: 7.5pt; font-weight: 700; color: #475569; text-transform: uppercase; }
-  .print-kpi .pk-v { font-size: 13pt; font-weight: 800; color: #1E3A5F; margin: 3px 0; }
-  .print-kpi .pk-s { font-size: 7.5pt; color: #526074; }
-  .print-charts-2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-bottom: 10px;
-  }
-  .print-chart-card {
-    border: 1px solid #DCE2EA;
-    border-radius: 6px;
-    padding: 8px;
-  }
-  .print-chart-card svg { width: 100%; height: auto; }
-  .print-notes {
-    border: 1px solid #CBD5E1;
-    border-radius: 6px;
-    padding: 10px 12px;
-    background: #FAF9F6;
-    white-space: pre-wrap;
-    font-size: 9.8pt;
-  }
-  .print-footer {
-    margin-top: 14px;
-    padding: 8px 10px;
-    background: #FFFBEB;
-    border: 1px solid #E5D5A8;
-    border-radius: 6px;
-    font-size: 8.5pt;
-    color: #526074;
-  }
-}
-
+                    }
 
 /* ============================================================================
    EXTENSIONES v1.1.0 — NAVEGACIÓN, CALENDARIO, MANUAL, DIVA-5, PACIENTE
@@ -974,20 +855,6 @@ body.theme-dark .top-nav-btn.active { color: #05080C; }
   border-color: var(--primary);
 }
 body.theme-dark .help-btn:hover { color: #05080C; }
-
-.kpi-top-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-.chart-head-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 4px;
-}
 
 /* Calendario personalizado: Décadas -> Años -> Meses -> Días */
 .dob-picker-wrap { position: relative; }
@@ -1307,43 +1174,9 @@ body.theme-dark .yn-pill.active-yes { color: #05080C; }
 .yn-pill.active-no  { background: var(--text-muted); color: #FFFFFF; border-color: var(--text-muted); }
 
 /* Previsualización de texto para Historia Clínica */
-.hc-preview-box {
-  width: 100%;
-  min-height: 240px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.8rem;
-  line-height: 1.45;
-  padding: 10px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--surface-alt);
-  color: var(--text);
-  resize: vertical;
-}
 
 @media print {
-  .print-hc-block {
-    border: 1px solid #CBD5E1;
-    border-radius: 6px;
-    padding: 8px 10px;
-    margin-bottom: 10px;
-    font-size: 9pt;
-    break-inside: avoid;
-  }
-  .print-hc-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 8.6pt;
-    margin-bottom: 8px;
-  }
-  .print-hc-table th, .print-hc-table td {
-    border: 1px solid #CBD5E1;
-    padding: 4px 6px;
-    text-align: left;
-  }
-  .print-hc-table th { background: #F1F5F9; color: #1E3A5F; }
-}
-
+        }
 
 /* ============================================================================
    v1.2.0 — REDISEÑO MÓVIL REAL, TARJETAS UNIFORMES, ACORDEONES Y SEMÁFORO
@@ -1445,20 +1278,6 @@ body.theme-dark {
 .src-subtitle { font-size: 0.78rem; color: var(--text-muted); }
 .src-head-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
-.src-metrics-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-  gap: 10px;
-}
-.src-metric-col {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface-alt);
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
 .src-participant-tag {
   display: inline-flex;
   align-items: center;
@@ -1505,8 +1324,6 @@ body.theme-dark {
 .resp-table-unified th { background: var(--surface-alt); font-size: 0.78rem; font-weight: 800; color: var(--text); }
 .resp-col-q { width: 30%; min-width: 180px; line-height: 1.35; }
 .resp-col-score { width: 76px; text-align: center !important; white-space: nowrap; }
-.resp-col-comments { min-width: 220px; }
-.resp-comment-stack { display: flex; flex-direction: column; gap: 5px; }
 .resp-comment-item {
   font-size: 0.82rem; line-height: 1.35; padding: 5px 8px; border-radius: 7px;
   background: var(--surface-alt); border-left: 3px solid var(--border-strong);
@@ -1593,8 +1410,7 @@ body.theme-dark .rubric-btn.selected { color: #05080C; }
   body:not(.mobile-detail-open) .clinician-layout .patient-detail-pane { display: none; }
   .mobile-back-btn { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 10px; }
 
-  .charts-grid, .settings-grid, .form-grid, .src-metrics-grid { grid-template-columns: 1fr !important; }
-  .card { padding: 13px 12px; margin-bottom: 12px; }
+  .charts-grid, .settings-grid, .form-grid,   .card { padding: 13px 12px; margin-bottom: 12px; }
   .disorder-body { padding: 10px; }
   .scale-result-card { padding: 12px; }
   .tabs-bar { gap: 4px; padding-bottom: 4px; margin-bottom: 12px; }
@@ -1618,7 +1434,6 @@ body.theme-dark .rubric-btn.selected { color: #05080C; }
   .opt-row:not(.opt-bfis):not(.opt-2) { grid-template-columns: repeat(2, 1fr); }
   .opt-btn { min-height: 46px; padding: 8px 6px; }
 }
-
 
 /* ============================================================================
    v1.3.0 — TEMA OSCURO COMPLETO, LÁPIZ EN CABECERA, BDEFS DUAL, RESPUESTAS ANCHAS
@@ -1661,26 +1476,6 @@ html:has(body.theme-dark) {
 }
 
 /* BDEFS-LF: visualización dual (Radar + Columnas verticales) */
-.dual-chart-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-  gap: 14px;
-  align-items: center;
-}
-.dual-chart-box {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface-alt);
-  padding: 10px 12px;
-}
-.dual-chart-title {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--text-muted);
-  margin: 0 0 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
 
 /* Puntos de corte en líneas separadas (Manual y modales ?) */
 .cutoff-lines {
@@ -1746,14 +1541,10 @@ html:has(body.theme-dark) {
 }
 
 @media (max-width: 820px) {
-  .dual-chart-grid {
-    grid-template-columns: 1fr;
-  }
-  .opt-row.opt-7 {
+    .opt-row.opt-7 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-
 
 /* ============================================================================
    v1.4.0 — PALETA ERGONÓMICA DE MENOR CONTRASTE (CLARO PAPEL MATE + OSCURO PIZARRA)
@@ -1925,7 +1716,6 @@ body.theme-dark .level-pill.level-alerta { background: #9E4F4F; color: #F4EFEF; 
 .print-table th, .print-table td { border: 1px solid #D5DCE4; padding: 5px 8px; text-align: left; vertical-align: top; }
 .print-table th { background: #F1F4F8; font-weight: 700; color: #1E3A5F; }
 .print-alert-box { border: 1.5px solid #B91C1C; background: #FEF2F2; color: #7F1D1D; border-radius: 6px; padding: 9px 12px; margin-bottom: 12px; font-size: 9.2pt; break-inside: avoid; }
-.print-charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .print-chart-box { border: 1px solid #DCE2EA; border-radius: 8px; padding: 8px 10px; background: #FFFFFF; break-inside: avoid; }
 .print-chart-box.full-span { grid-column: 1 / -1; }
 .print-chart-title { font-size: 8.8pt; font-weight: 700; color: #1E3A5F; margin: 0 0 4px; }
@@ -1944,15 +1734,11 @@ body.theme-dark .level-pill.level-alerta { background: #9E4F4F; color: #F4EFEF; 
   }
 }
 
-
 /* ============================================================================
    v1.5.0 — FIX RESPONSIVE MÓVIL (BLOQUEO DE ANCHO), ICONO TOPBAR, ESTRUCTURA
    VERTICAL, MULTI-INFORMANTE, BIENVENIDA / MICRO-VERIFICACIÓN / URGENCIAS
    ============================================================================ */
 html, body { overflow-x: hidden; max-width: 100%; }
-.btn-icon-topbar { width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-alt); border: 1px solid var(--border-strong); color: var(--text-muted); }
-.btn-icon-topbar svg { width: 16px; height: 16px; }
-.btn-icon-topbar:hover:not(:disabled) { color: var(--primary); border-color: var(--primary); }
 .hide-tests-toggle { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 0.78rem; color: var(--text-muted); cursor: pointer; user-select: none; }
 .hide-tests-toggle input { accent-color: var(--primary); }
 .toolbar-card { min-width: 0; max-width: 100%; }
@@ -1965,9 +1751,7 @@ html, body { overflow-x: hidden; max-width: 100%; }
 .window-toggle-label input { accent-color: var(--primary); }
 .chart-scroll-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .chart-scroll-inner { min-width: 460px; }
-.src-col-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .src-date-meta { font-size: 0.72rem; color: var(--text-subtle); font-weight: 600; }
-.src-ind-pill { margin: 2px 0 3px; }
 .src-detail-list { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
 .estructura-list { margin: 3px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; line-height: 1.4; }
 .window-presets { display: flex; gap: 5px; flex-wrap: wrap; }
@@ -2021,7 +1805,6 @@ html, body { overflow-x: hidden; max-width: 100%; }
   .sticky-footer-inner { flex-wrap: nowrap; }
   .progress-wrap { min-width: 0; }
 }
-
 
 /* ============================================================================
    v1.6.0 — SINCRONIZAR ESCALAS + HORA, NOVEDADES, MODAL 4 BLOQUES,
@@ -2253,7 +2036,6 @@ body.mode-patient .patient-sticky-scale { font-size: calc(0.86rem * var(--pt-sca
   body.mode-patient .welcome-item .small { font-size: calc(0.92rem * var(--pt-scale)); }
   body.mode-patient .checkbox-pill { font-size: calc(0.98rem * var(--pt-scale)); }
 }
-
 
 /* ============================================================================
    v1.7.0 — SUBPESTAÑAS, NEUTRO PARA LO NORMAL, LISTA OPCIÓN A, RESULTADOS
@@ -2729,7 +2511,6 @@ body.theme-dark .subtab-btn.active { color: #131820; }
   .modal-sticky-head, .modal-scroll-body, .modal-sticky-foot { padding-left: 14px; padding-right: 14px; }
   .report-check-grid { grid-template-columns: 1fr; }
 }
-
 
 /* ============================================================================
    v1.8.0 — PDF SIN HUECOS NI TOPE DE ALTURA, MANUAL 3 LÍNEAS, PAQUETES DE

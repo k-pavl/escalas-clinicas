@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Motor de Gráficos SVG + Barras HTML Nativas (v1.8.0)
+ * Escalas Clínicas — Motor de Gráficos SVG + Barras HTML Nativas (v1.9.0)
  * - Leyendas multilínea automáticas (sin desborde ni superposición con nombres largos).
  * - Etiquetas de puntos de corte con desplazamiento inteligente anti-colisión (ej. BDEFS-LF 2,0 y 2,5).
  * - Barras nativas HTML/CSS con marcadores de corte para escalas de un puntaje.
@@ -170,13 +170,6 @@ window.AppCharts = (function () {
     return svg + '</svg>';
   }
 
-  function svgVerticalBars(items, options) {
-    const opts = options || {};
-    const cats = items.map(it => ({ label: it.label }));
-    const ser = [{ idx: 0, label: '', values: items.map(it => it.v1), valLabels: items.map(it => it.valLabel1 !== undefined ? it.valLabel1 : String(it.v1)), barColors: items.map(it => it.color || 'var(--ch-p0)') }];
-    return svgGroupedVerticalBars(cats, ser, opts);
-  }
-
   function svgGroupedHorizontalBars(categories, series, maxVal, options) {
     const opts = options || {};
     const cutoffs = opts.cutoffs !== undefined ? opts.cutoffs : [{ value: 5, label: 'Mod. (5)', color: 'warn' }, { value: 7, label: 'Grave (7)', color: 'alert' }];
@@ -333,5 +326,5 @@ window.AppCharts = (function () {
     return svg + '</svg>';
   }
 
-  return { getParticipantColor, htmlSingleBar, svgGroupedVerticalBars, svgVerticalBars, svgGroupedHorizontalBars, svgHorizontalBars, svgLineChart, svgMultiLineChart };
+  return { getParticipantColor, htmlSingleBar, svgGroupedVerticalBars, svgGroupedHorizontalBars, svgHorizontalBars, svgLineChart, svgMultiLineChart };
 })();

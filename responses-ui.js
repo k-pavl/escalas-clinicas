@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Pestaña Respuestas y Comentarios (v1.8.0)
+ * Escalas Clínicas — Pestaña Respuestas y Comentarios (v1.9.0)
  * - Orden clínico consistente (infancia → adultez → tamizajes → seguimiento).
  * - Jerarquía automática de allegados + ventana temporal configurable (±30 días por defecto;
  *   BAARS-IV Infancia siempre muestra todos los allegados con datos de niñez).
@@ -7,19 +7,8 @@
  */
 window.ResponsesUI = (function () {
   'use strict';
-  const CLINICAL_SCALE_ORDER = [
-    'mdq', 'hcl32', 'bsds',
-    'phq9',
-    'isi', 'ess', 'rmeq',
-    'gad7', 'spin', 'pdss_sr',
-    'ocir',
-    'pcl5', 'itq', 'ders_sf',
-    'raads14', 'aq50', 'raads_r', 'cat_q', 'gsq',
-    'asrs_v11', 'wurs25', 'baars_infancia', 'baars_actual', 'aci_cds', 'bdefs_lf', 'bfis_lf',
-    'audit', 'dast10', 'msi_bpd', 'bes',
-    'who5', 'fibser', 'salsex'
-  ];
-  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  const CLINICAL_SCALE_ORDER = (window.AppRegistry && window.AppRegistry.MASTER_SCALE_ORDER) || [];
+  const esc = s => window.AppRegistry.esc(s);
   function pStyleTag(idx) { const k = idx % 7; return `background:var(--p${k}-bg);color:var(--p${k}-fg);`; }
   function pStyleBorder(idx) { const k = idx % 7; return `border-left-color:var(--p${k}-border);background:var(--p${k}-soft);`; }
   function renderScoreChip(scaleId, itemId, val) {

@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Manual de Escalas (40 instrumentos) y Ventanas de Ayuda (?) (v1.8.0)
+ * Escalas Clínicas — Manual de Escalas (40 instrumentos) y Ventanas de Ayuda (?) (v1.9.0)
  * - Puntos de corte presentados con cada rango en una línea independiente.
  * - Licencia mostrada únicamente como texto simple al desplegar la ficha (sin etiquetas de color ni filtro).
  * - Apertura exclusiva tipo acordeón: abrir una escala cierra automáticamente las demás.
@@ -9,7 +9,7 @@
  */
 window.ManualUI = (function () {
   'use strict';
-  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  const esc = s => window.AppRegistry.esc(s);
 
   function renderCutoffLines(cortes) {
     const arr = Array.isArray(cortes) ? cortes : String(cortes || '').split(/\s*·\s*/).filter(Boolean);
@@ -540,8 +540,8 @@ window.ManualUI = (function () {
   function showHelpModal(key) {
     const entry = ENTRIES.find(e => e.key === key) || EXTRA_HELP[key]; if (!entry) return;
     const cm = CARD_META[key], valTxt = getValidationInfo(key);
-    const modal = document.createElement('div');
-    modal.className = 'modal-backdrop';
+    const m = window.AppRegistry.createModal({});
+    const modal = m.el;
     modal.innerHTML = `
       <div class="modal-card" style="max-width:560px;">
         <div class="card-header" style="margin-bottom:8px;">
@@ -563,35 +563,15 @@ window.ManualUI = (function () {
         </div>
         <div class="modal-actions"><button type="button" class="btn btn-primary" id="help-close">Cerrar</button></div>
       </div>`;
-    document.body.appendChild(modal);
-    modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
-    modal.querySelector('#help-x').addEventListener('click', () => modal.remove());
-    modal.querySelector('#help-close').addEventListener('click', () => modal.remove());
+    modal.querySelector('#help-x').addEventListener('click', m.close);
+    modal.querySelector('#help-close').addEventListener('click', m.close);
   }
 
   let activeSubTab = 'manual'; // 'manual' | 'paquetes'
   let activeArea = 'todas';
 
-  // Orden maestro único (jerarquía diagnóstica de Ghaemi)
-  const GROUPS_ORDER = [
-    'Trastorno bipolar',
-    'Depresión',
-    'Sueño y cronotipo',
-    'Ansiedad',
-    'TOC',
-    'Trauma y regulación emocional',
-    'Espectro autista (TEA / CEA)',
-    'TDAH y Desconexión Cognitiva',
-    'Tamizajes diferenciales',
-    'Seguimiento psicofarmacológico'
-  ];
-
-  const GROUP_DISPLAY_TITLE = {
-    'Depresión': 'Depresión y riesgo',
-    'TOC': 'TOC (Obsesiones y compulsiones)',
-    'Tamizajes diferenciales': 'Tamizajes diferenciales y alimentación',
-    'Seguimiento psicofarmacológico': 'Seguimiento psicofarmacológico y bienestar'
-  };
+  const GROUPS_ORDER = window.AppRegistry.MASTER_GROUPS_ORDER;
+  const GROUP_DISPLAY_TITLE = window.AppRegistry.GROUP_DISPLAY_TITLE;
 
   const AREA_TABS = [
     { id: 'todas', label: 'Todas' },

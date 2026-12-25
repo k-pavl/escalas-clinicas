@@ -1,10 +1,10 @@
 /**
- * Escalas Clínicas — Motor Unificado de Escalas Heteroadministradas en Consulta (v1.6.0)
+ * Escalas Clínicas — Motor Unificado de Escalas Heteroadministradas en Consulta (v1.9.0)
  * Soporta: DIVA-5, C-SSRS, MADRS, YMRS, Bipolarity Index (BI), Y-BOCS y FAST.
  */
 window.InterviewUI = (function () {
   'use strict';
-  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  const esc = s => window.AppRegistry.esc(s);
   let ctx = null;
 
   function defaultDataFor(instId) {
@@ -15,10 +15,11 @@ window.InterviewUI = (function () {
     return { notas: '' };
   }
 
-  async function saveLocalCache() {
-    if (!ctx) return;
-    await window.AppAPI.idbPut('kv', { key: 'interview_draft_' + ctx.patient.paciente_id + '_' + ctx.def.instrumento_id + '_' + (ctx.entrevista.entrevista_id || 'new'), entrevista: ctx.entrevista, updatedAt: new Date().toISOString() });
-  }
+  function getDraftKey() { return ctx ? ('interview_draft_' + ctx.patient.paciente_id + '_' + ctx.def.instrumento_id + '_' + (ctx.entrevista.entrevista_id || 'new')) : ''; }
+  function onBeforeUnload(ev) { if (ctx && ctx.dirty) { ev.preventDefault(); ev.returnValue = ''; } }
+  async function saveLocalCache() { if (!ctx) return; ctx.dirty = true; await window.AppAPI.idbPut('kv', { key: getDraftKey(), entrevista: ctx.entrevista, updatedAt: new Date().toISOString() }); }
+  async function clearLocalCache() { const k = getDraftKey(); if (k) await window.AppAPI.idbDelete('kv', k); if (ctx) ctx.dirty = false; }
+  function closeInterview() { window.removeEventListener('beforeunload', onBeforeUnload); if (ctx && ctx.onClose) ctx.onClose(); }
 
   function ensureCrit(id) {
     if (!ctx.entrevista.datos.criterios) ctx.entrevista.datos.criterios = {};
@@ -116,7 +117,7 @@ window.InterviewUI = (function () {
       <header class="topbar"><div class="topbar-inner">
         <div style="min-width:0;"><h1 class="brand-title">${esc(ctx.def.titulo_corto)} · ${esc(ctx.displayName)}</h1><p class="brand-sub">${esc(ctx.def.titulo)}</p></div>
         <div class="topbar-actions">
-          <input type="date" id="int-fecha" class="input" style="width:132px;padding:5px 6px;font-size:0.8rem;" value="${esc(ctx.entrevista.fecha || new Date().toISOString().slice(0, 10))}">
+          <input type="date" id="int-fecha" class="input" style="width:132px;padding:5px 6px;font-size:0.8rem;" value="${esc(ctx.entrevista.fecha || window.AppRegistry.getLocalIsoDate())}">
           <button type="button" class="btn btn-sm" id="int-save-draft">Borrador</button>
           <button type="button" class="btn btn-sm btn-primary" id="int-finish">Finalizar</button>
           <button type="button" class="btn btn-sm btn-ghost" id="int-back">Volver</button>
@@ -127,6 +128,7 @@ window.InterviewUI = (function () {
           <div class="diva-counters" id="int-live-counters">${renderLiveBadge()}</div>
           ${inst === 'diva5' ? `<div style="display:flex;gap:5px;flex-wrap:wrap;"><button type="button" class="btn btn-sm ${ctx.section === 'p1' ? 'btn-primary' : ''}" data-diva-sec="p1">P1: Inat.</button><button type="button" class="btn btn-sm ${ctx.section === 'p2' ? 'btn-primary' : ''}" data-diva-sec="p2">P2: H/I</button><button type="button" class="btn btn-sm ${ctx.section === 'p3' ? 'btn-primary' : ''}" data-diva-sec="p3">P3: Disf.</button><button type="button" class="btn btn-sm ${ctx.section === 'resumen' ? 'btn-primary' : ''}" data-diva-sec="resumen">DSM-5</button></div>` : ''}
         </div>
+        ${ctx.pendingLocalDraft ? `<div class="alert-banner alert-warn" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;"><span>Se encontró un borrador local más reciente de esta entrevista (${window.AppScoring.formatDateAR(ctx.pendingLocalDraft.updatedAt)}).</span><div style="display:flex;gap:6px;"><button type="button" class="btn btn-sm btn-primary" id="int-restore-local">Restaurar borrador</button><button type="button" class="btn btn-sm" id="int-discard-local">Descartar</button></div></div>` : ''}
         <div class="alert-banner alert-info" style="font-size:0.84rem;">${esc(ctx.def.instrucciones_previas || '')}</div>
         ${body}
       </main>`;
@@ -136,17 +138,24 @@ window.InterviewUI = (function () {
   async function persist(estado) {
     const inst = ctx.def.instrumento_id, resumen = window.AppScoring.scoreInterview(inst, ctx.entrevista.datos, ctx.def);
     if (inst === 'diva5' && !ctx.entrevista.datos.diagnostico_code) ctx.entrevista.datos.diagnostico_code = resumen.sugerido_code;
+    const prevKey = getDraftKey();
     const res = await window.AppAPI.clinicianSaveInterview({ ...ctx.entrevista, estado, resumen });
-    ctx.entrevista = res.entrevista; await saveLocalCache();
-    ctx.showToast(estado === 'Finalizada' ? `${ctx.def.titulo_corto} finalizada.` : `Borrador guardado.`);
+    ctx.entrevista = res.entrevista;
+    if (prevKey) await window.AppAPI.idbDelete('kv', prevKey);
+    await clearLocalCache();
+    ctx.pendingLocalDraft = null;
+    ctx.showToast(estado === 'Finalizada' ? `${ctx.def.titulo_corto} finalizada.` : 'Borrador guardado en Google Sheets.');
     if (ctx.onSaved) ctx.onSaved(res.entrevista);
   }
 
   function bindEvents() {
-    document.getElementById('int-back').addEventListener('click', () => ctx.onClose());
+    const bRest = document.getElementById('int-restore-local'), bDisc = document.getElementById('int-discard-local');
+    if (bRest) bRest.addEventListener('click', () => { if (ctx.pendingLocalDraft && ctx.pendingLocalDraft.entrevista) { ctx.entrevista = { ...ctx.entrevista, ...ctx.pendingLocalDraft.entrevista }; ctx.dirty = true; } ctx.pendingLocalDraft = null; render(); ctx.showToast('Borrador local restaurado.'); });
+    if (bDisc) bDisc.addEventListener('click', async () => { await clearLocalCache(); ctx.pendingLocalDraft = null; render(); });
+    document.getElementById('int-back').addEventListener('click', () => { if (ctx.dirty && !confirm('Hay cambios sin guardar en el servidor (siguen respaldados en este dispositivo). ¿Salir de todos modos?')) return; closeInterview(); });
     document.getElementById('int-fecha').addEventListener('change', e => { ctx.entrevista.fecha = e.target.value; saveLocalCache(); });
     document.getElementById('int-save-draft').addEventListener('click', async ev => { ev.target.disabled = true; try { await persist('Borrador'); } catch (e) { ctx.showToast('Error: ' + e.message); } finally { ev.target.disabled = false; } });
-    document.getElementById('int-finish').addEventListener('click', async ev => { ev.target.disabled = true; try { await persist('Finalizada'); ctx.onClose(); } catch (e) { ctx.showToast('Error: ' + e.message); ev.target.disabled = false; } });
+    document.getElementById('int-finish').addEventListener('click', async ev => { ev.target.disabled = true; try { await persist('Finalizada'); closeInterview(); } catch (e) { ctx.showToast('Error: ' + e.message); } finally { ev.target.disabled = false; } });
     const nEl = document.getElementById('int-notes'); if (nEl) nEl.addEventListener('input', () => { ctx.entrevista.datos.notas = nEl.value; saveLocalCache(); });
 
     document.querySelectorAll('[data-cssrs]').forEach(btn => btn.addEventListener('click', () => {
@@ -177,14 +186,23 @@ window.InterviewUI = (function () {
     const dR = document.getElementById('diva-remision'); if (dR) dR.addEventListener('change', () => { ctx.entrevista.datos.remision_parcial = dR.checked; saveLocalCache(); });
   }
 
-  function open(options) {
+  async function open(options) {
     const existing = options.entrevista, base = defaultDataFor(options.def.instrumento_id);
     const datos = existing && existing.datos ? { ...base, ...existing.datos } : base;
     ctx = {
       patient: options.patient, displayName: options.displayName, def: options.def,
-      entrevista: existing ? { ...existing, datos } : { entrevista_id: '', paciente_id: options.patient.paciente_id, instrumento_id: options.def.instrumento_id, version: options.def.version || '1.0', fecha: new Date().toISOString().slice(0, 10), estado: 'Borrador', datos },
-      section: 'p1', onClose: options.onClose, onSaved: options.onSaved, showToast: options.showToast
+      entrevista: existing ? { ...existing, datos } : { entrevista_id: '', paciente_id: options.patient.paciente_id, instrumento_id: options.def.instrumento_id, version: options.def.version || '1.0', fecha: window.AppRegistry.getLocalIsoDate(), estado: 'Borrador', datos },
+      section: 'p1', dirty: false, pendingLocalDraft: null,
+      onClose: options.onClose, onSaved: options.onSaved, showToast: options.showToast
     };
+    window.removeEventListener('beforeunload', onBeforeUnload);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    try {
+      const saved = await window.AppAPI.idbGet('kv', getDraftKey());
+      const srvTs = Date.parse((existing && existing.actualizado_en) || '') || 0;
+      const locTs = Date.parse((saved && saved.updatedAt) || '') || 0;
+      if (saved && saved.entrevista && locTs > srvTs) ctx.pendingLocalDraft = saved;
+    } catch (e) {}
     render(); window.scrollTo({ top: 0 });
   }
   return { open };

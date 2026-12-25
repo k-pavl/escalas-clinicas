@@ -9,11 +9,11 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Escalas Clínicas">
   <title>Escalas Clínicas — Consultorio</title>
-  <link rel="manifest" href="manifest.json?v=1.8.0">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=1.8.0">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1.8.0">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=1.8.0">
-  <link rel="stylesheet" href="styles.css?v=1.8.0">
+  <link rel="manifest" href="manifest.json?v=1.9.0">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=1.9.0">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1.9.0">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=1.9.0">
+  <link rel="stylesheet" href="styles.css?v=1.9.0">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -27,29 +27,52 @@
   <div id="print-report" class="print-only" aria-hidden="true"></div>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="config.js?v=1.8.0"></script>
-  <script src="scoring.js?v=1.8.0"></script>
-  <script src="charts.js?v=1.8.0"></script>
-  <script src="api.js?v=1.8.0"></script>
-  <script src="manual-ui.js?v=1.8.0"></script>
-  <script src="settings-ui.js?v=1.8.0"></script>
-  <script src="reports.js?v=1.8.0"></script>
-  <script src="interview-ui.js?v=1.8.0"></script>
-  <script src="patient-ui.js?v=1.8.0"></script>
-  <script src="results-ui.js?v=1.8.0"></script>
-  <script src="responses-ui.js?v=1.8.0"></script>
-  <script src="clinician-ui.js?v=1.8.0"></script>
+  <script src="config.js?v=1.9.0"></script>
+  <script src="registry.js?v=1.9.0"></script>
+  <script src="norms.js?v=1.9.0"></script>
+  <script src="scoring.js?v=1.9.0"></script>
+  <script src="charts.js?v=1.9.0"></script>
+  <script src="api.js?v=1.9.0"></script>
+  <script src="manual-ui.js?v=1.9.0"></script>
+  <script src="settings-ui.js?v=1.9.0"></script>
+  <script src="reports.js?v=1.9.0"></script>
+  <script src="interview-ui.js?v=1.9.0"></script>
+  <script src="patient-ui.js?v=1.9.0"></script>
+  <script src="results-ui.js?v=1.9.0"></script>
+  <script src="responses-ui.js?v=1.9.0"></script>
+  <script src="clinician-ui.js?v=1.9.0"></script>
   <script>
     (function bootstrap() {
-      const params = new URLSearchParams(window.location.search);
-      const token = (params.get('t') || params.get('token') || '').trim();
-      const subToken = (params.get('s') || params.get('sub') || '').trim();
-      if (token) {
-        document.body.classList.add('mode-patient');
-        window.PatientUI.init(token, subToken);
-      } else {
-        document.body.classList.add('mode-clinician');
-        window.ClinicianUI.init();
+      function showFatalBootError(detail) {
+        var app = document.getElementById('app');
+        if (!app || !app.querySelector('.boot-screen')) return;
+        app.innerHTML =
+          '<main class="container"><div class="card" style="max-width:520px;margin:48px auto;text-align:center;">' +
+          '<h2 class="card-title">No se pudo iniciar la aplicación</h2>' +
+          '<p class="card-desc" style="margin-top:8px;">Puede haberse interrumpido la conexión o quedado un archivo incompleto en caché.</p>' +
+          '<p class="small muted" style="margin-top:10px;font-family:monospace;word-break:break-word;"></p>' +
+          '<div style="margin-top:16px;"><button type="button" class="btn btn-primary" onclick="window.location.reload()">Recargar página</button></div>' +
+          '</div></main>';
+        var p = app.querySelector('p.small.muted');
+        if (p) p.textContent = String(detail || 'No se pudieron cargar todos los módulos de la aplicación.');
+      }
+      window.addEventListener('error', function (ev) { showFatalBootError(ev && ev.message ? ev.message : 'Error de carga de script.'); });
+      window.addEventListener('unhandledrejection', function (ev) { var r = ev && ev.reason; showFatalBootError(r && r.message ? r.message : String(r || 'Error inesperado al iniciar.')); });
+      try {
+        var params = new URLSearchParams(window.location.search);
+        var token = (params.get('t') || params.get('token') || '').trim();
+        var subToken = (params.get('s') || params.get('sub') || '').trim();
+        if (token) {
+          if (!window.PatientUI) throw new Error('Módulo de paciente no disponible.');
+          document.body.classList.add('mode-patient');
+          window.PatientUI.init(token, subToken);
+        } else {
+          if (!window.ClinicianUI) throw new Error('Módulo profesional no disponible.');
+          document.body.classList.add('mode-clinician');
+          window.ClinicianUI.init();
+        }
+      } catch (err) {
+        showFatalBootError(err && err.message ? err.message : String(err));
       }
     })();
   </script>

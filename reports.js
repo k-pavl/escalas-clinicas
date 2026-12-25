@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Generación de Informes Evolutivos A4 y Texto para HC (v1.8.0)
+ * Escalas Clínicas — Generación de Informes Evolutivos A4 y Texto para HC (v1.9.0)
  * - Diferenciación explícita de fuentes en ambos informes (HC y Paciente / Interconsulta):
  *   1) Instrumentos heteroadministrados en consulta, 2) Escalas autoadministradas, 3) Heteroinformes de allegados.
  * - Informe Paciente / Interconsulta en tercera persona formal, incluyendo las tres fuentes
@@ -12,64 +12,9 @@
 window.AppReports = (function () {
   'use strict';
 
-  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-
-  // 40 instrumentos (7 heteroadministrados en consulta + 33 autoadministrados) en orden maestro de Ghaemi
-  const SCALE_META = [
-    // 1. Trastorno bipolar
-    { id: 'bipolarity_index', name: 'Bipolarity Index (BI)',                  group: 'Trastorno bipolar', modality: 'hetero' },
-    { id: 'ymrs',             name: 'YMRS (Escala de Manía de Young)',        group: 'Trastorno bipolar', modality: 'hetero' },
-    { id: 'fast',             name: 'FAST (Funcionamiento en Ánimo)',         group: 'Trastorno bipolar', modality: 'hetero' },
-    { id: 'mdq',              name: 'MDQ (Trastornos del Ánimo)',             group: 'Trastorno bipolar', modality: 'auto' },
-    { id: 'hcl32',            name: 'HCL-32 (Hipomanía)',                     group: 'Trastorno bipolar', modality: 'auto' },
-    { id: 'bsds',             name: 'BSDS (Espectro Bipolar)',                group: 'Trastorno bipolar', modality: 'auto' },
-    // 2. Depresión y riesgo
-    { id: 'cssrs',            name: 'C-SSRS (Escala Columbia de Riesgo)',     group: 'Depresión y riesgo', modality: 'hetero', defaultOffPatient: true },
-    { id: 'madrs',            name: 'MADRS (Depresión Montgomery-Åsberg)',    group: 'Depresión y riesgo', modality: 'hetero' },
-    { id: 'phq9',             name: 'PHQ-9 (Depresión)',                      group: 'Depresión y riesgo', modality: 'auto' },
-    // 3. Sueño y cronotipo
-    { id: 'isi',              name: 'ISI (Gravedad del Insomnio)',            group: 'Sueño y cronotipo', modality: 'auto' },
-    { id: 'ess',              name: 'Epworth ESS (Somnolencia Diurna)',       group: 'Sueño y cronotipo', modality: 'auto' },
-    { id: 'rmeq',             name: 'rMEQ (Cronotipo Circadiano)',            group: 'Sueño y cronotipo', modality: 'auto' },
-    // 4. Ansiedad
-    { id: 'gad7',             name: 'GAD-7 (Ansiedad Generalizada)',          group: 'Ansiedad', modality: 'auto' },
-    { id: 'spin',             name: 'SPIN (Ansiedad Social)',                 group: 'Ansiedad', modality: 'auto' },
-    { id: 'pdss_sr',          name: 'PDSS-SR (Pánico y Agorafobia)',          group: 'Ansiedad', modality: 'auto' },
-    // 5. TOC
-    { id: 'ybocs',            name: 'Y-BOCS (Yale-Brown TOC)',                group: 'TOC', modality: 'hetero' },
-    { id: 'ocir',             name: 'OCI-R (Obsesivo-Compulsivo)',            group: 'TOC', modality: 'auto' },
-    // 6. Trauma y regulación emocional
-    { id: 'pcl5',             name: 'PCL-5 (Estrés Postraumático DSM-5)',     group: 'Trauma y regulación emocional', modality: 'auto' },
-    { id: 'itq',              name: 'ITQ (Trauma CIE-11)',                    group: 'Trauma y regulación emocional', modality: 'auto' },
-    { id: 'ders_sf',          name: 'DERS-SF (Regulación Emocional)',         group: 'Trauma y regulación emocional', modality: 'auto' },
-    // 7. Espectro autista (TEA / CEA)
-    { id: 'raads14',          name: 'RAADS-14 Screen (Espectro Autista)',     group: 'Espectro autista (TEA / CEA)', modality: 'auto' },
-    { id: 'aq50',             name: 'AQ-50 (Cociente Espectro Autista)',      group: 'Espectro autista (TEA / CEA)', modality: 'auto' },
-    { id: 'raads_r',          name: 'RAADS-R (Escala Ritvo Revisada)',        group: 'Espectro autista (TEA / CEA)', modality: 'auto' },
-    { id: 'cat_q',            name: 'CAT-Q (Camuflaje Social)',               group: 'Espectro autista (TEA / CEA)', modality: 'auto' },
-    { id: 'gsq',              name: 'GSQ (Perfil Sensorial de Glasgow)',      group: 'Espectro autista (TEA / CEA)', modality: 'auto' },
-    // 8. TDAH y Desconexión Cognitiva
-    { id: 'diva5',            name: 'DIVA-5 (Entrevista Diagnóstica TDAH)',   group: 'TDAH y Desconexión Cognitiva', modality: 'hetero' },
-    { id: 'asrs_v11',         name: 'ASRS v1.1 (Tamizaje TDAH)',              group: 'TDAH y Desconexión Cognitiva', modality: 'auto' },
-    { id: 'wurs25',           name: 'WURS-25 (Antecedentes Infantiles)',      group: 'TDAH y Desconexión Cognitiva', modality: 'auto' },
-    { id: 'baars_infancia',   name: 'BAARS-IV Infancia (5–12 años)',          group: 'TDAH y Desconexión Cognitiva', modality: 'auto' },
-    { id: 'baars_actual',     name: 'BAARS-IV Actual + SCT',                  group: 'TDAH y Desconexión Cognitiva', modality: 'auto' },
-    { id: 'aci_cds',          name: 'ACI (Desconexión Cognitiva / CDS)',      group: 'TDAH y Desconexión Cognitiva', modality: 'auto' },
-    { id: 'bdefs_lf',         name: 'BDEFS-LF (Funciones Ejecutivas)',        group: 'TDAH y Desconexión Cognitiva', modality: 'auto' },
-    { id: 'bfis_lf',          name: 'BFIS-LF (Deterioro Funcional)',          group: 'TDAH y Desconexión Cognitiva', modality: 'auto' },
-    // 9. Tamizajes diferenciales y alimentación
-    { id: 'audit',            name: 'AUDIT (Consumo de Alcohol)',             group: 'Tamizajes diferenciales y alimentación', modality: 'auto' },
-    { id: 'dast10',           name: 'DAST-10 (Consumo de Sustancias)',        group: 'Tamizajes diferenciales y alimentación', modality: 'auto' },
-    { id: 'msi_bpd',          name: 'MSI-BPD (Tamizaje TLP)',                 group: 'Tamizajes diferenciales y alimentación', modality: 'auto' },
-    { id: 'bes',              name: 'BES (Atracones Alimentarios)',           group: 'Tamizajes diferenciales y alimentación', modality: 'auto' },
-    // 10. Seguimiento psicofarmacológico y bienestar
-    { id: 'who5',             name: 'WHO-5 (Índice de Bienestar OMS)',        group: 'Seguimiento psicofarmacológico y bienestar', modality: 'auto' },
-    { id: 'fibser',           name: 'FIBSER (Efectos Adversos)',              group: 'Seguimiento psicofarmacológico y bienestar', modality: 'auto' },
-    { id: 'salsex',           name: 'PRSexDQ-SALSEX (Esfera Sexual)',         group: 'Seguimiento psicofarmacológico y bienestar', modality: 'auto' }
-  ];
-
-  const META_MAP = {};
-  SCALE_META.forEach(m => { META_MAP[m.id] = m; });
+  const esc = s => window.AppRegistry.esc(s);
+  const SCALE_META = window.AppRegistry.SCALES_META;
+  const META_MAP = window.AppRegistry.SCALES_BY_ID;
 
   function getScaleShortScore(sid, scObj) {
     const S = window.AppScoring;
@@ -291,7 +236,9 @@ window.AppReports = (function () {
     evCtx.ents.forEach(e => activeIds.add(e.instrumento_id));
     evCtx.pacSubs.forEach(ps => evCtx.orderedScales.forEach(sid => { if (ps.sc[sid]) activeIds.add(sid); }));
     evCtx.infSubs.forEach(inf => evCtx.orderedScales.forEach(sid => { if (inf.sc[sid + '_allegado']) activeIds.add(sid); }));
-    const needsAdaptNote = Array.from(activeIds).some(id => valMap[id] !== 'validacion_local');
+    const anyRioplatense = evCtx.pacSubs.some(ps => (ps.sub && ps.sub.metadatos && ps.sub.metadatos.language_variant) === 'rioplatense') ||
+                           evCtx.infSubs.some(inf => (inf.sub && inf.sub.metadatos && inf.sub.metadatos.language_variant) === 'rioplatense');
+    const needsAdaptNote = anyRioplatense || Array.from(activeIds).some(id => valMap[id] !== 'validacion_local');
     return needsAdaptNote ? (base ? base + ' ' + adapt : adapt) : base;
   }
 
@@ -629,7 +576,7 @@ window.AppReports = (function () {
             series.push({ idx: x.idx, label: `${x.label} (${x.dateStr})`, values: [b.inat.count3, b.hi.count3, b.sct.count3], valLabels: [`${b.inat.count3}/9`, `${b.hi.count3}/9`, `${b.sct.count3}/9`] });
           });
           boxes.push({
-            title: baInfWin.length ? `BAARS-IV Actual + SCT — Contraste multi-informante (${refPac ? refPac.dateStr : ''})` : `BAARS-IV Actual + SCT (${refPac.dateStr})`,
+            title: baInfWin.length ? `BAARS-IV Actual + SCT — Contraste multi-informante${refPac ? ' (' + refPac.dateStr + ')' : ''}` : `BAARS-IV Actual + SCT (${refPac.dateStr})`,
             svg: C.svgGroupedVerticalBars([{ label: 'Inatención' }, { label: 'Hiperact./Imp.' }, { label: 'SCT / CDS' }], series, {
               maxVal: 9, height: 220, showLegend: series.length > 1,
               cutoffs: showCutoffs ? [{ value: 5, label: 'Corte adulto (≥5)', color: 'alert' }] : []
@@ -676,7 +623,7 @@ window.AppReports = (function () {
             series.push({ idx: x.idx, label: `${x.label} (${x.dateStr})`, values: b.dimensions.map(d => Number((d.mean || 0).toFixed(2))), valLabels: b.dimensions.map(d => S.formatNum(d.mean, 2)) });
           });
           boxes.push({
-            title: bdInfWin.length ? `BDEFS-LF — Funciones Ejecutivas · Contraste multi-informante (${refPac ? refPac.dateStr : ''})` : `BDEFS-LF — Funciones Ejecutivas por dimensión (${refPac.dateStr})`,
+            title: bdInfWin.length ? `BDEFS-LF — Funciones Ejecutivas · Contraste multi-informante${refPac ? ' (' + refPac.dateStr + ')' : ''}` : `BDEFS-LF — Funciones Ejecutivas por dimensión (${refPac.dateStr})`,
             svg: C.svgGroupedHorizontalBars(primary.dimensions.map(d => ({ label: d.label })), series, 4, {
               padL: 215, showLegend: series.length > 1, warnCut: 2.0, alertCut: 2.5,
               cutoffs: showCutoffs ? [{ value: 2.0, label: 'Mod. (2,0)', color: 'warn' }, { value: 2.5, label: 'Marc. (2,5)', color: 'alert' }] : []
@@ -713,7 +660,7 @@ window.AppReports = (function () {
             series.push({ idx: x.idx, label: `${x.label} (${x.dateStr})`, values: b.domains.map(d => d.value), isNo: b.domains.map(d => d.isNo) });
           });
           boxes.push({
-            title: bfInfWin.length ? `BFIS-LF — Deterioro funcional · Contraste multi-informante (${refPac ? refPac.dateStr : ''})` : `BFIS-LF — Deterioro funcional por área (${refPac.dateStr})`,
+            title: bfInfWin.length ? `BFIS-LF — Deterioro funcional · Contraste multi-informante${refPac ? ' (' + refPac.dateStr + ')' : ''}` : `BFIS-LF — Deterioro funcional por área (${refPac.dateStr})`,
             svg: C.svgGroupedHorizontalBars(primary.domains.map(d => ({ label: d.name })), series, 9, {
               padL: 215, showLegend: series.length > 1,
               cutoffs: showCutoffs ? [{ value: 5, label: 'Mod. (5)', color: 'warn' }, { value: 7, label: 'Grave (7)', color: 'alert' }] : []
@@ -1215,8 +1162,8 @@ window.AppReports = (function () {
     let hcNarrativeCache = buildHcNarrative(ctx, curEvCtx('hc'), reportCfg);
     let pacNarrativeCache = buildPatientNarrative(ctx, curEvCtx('paciente'), reportCfg);
 
-    const modal = document.createElement('div');
-    modal.className = 'modal-backdrop';
+    const mWrap = window.AppRegistry.createModal({});
+    const modal = mWrap.el;
 
     function refreshNarratives() {
       hcNarrativeCache = buildHcNarrative(ctx, curEvCtx('hc'), reportCfg);
@@ -1330,7 +1277,7 @@ window.AppReports = (function () {
           </div>
         </div>`;
 
-      const close = () => modal.remove();
+      const close = () => mWrap.close();
       modal.querySelector('#exp-x').addEventListener('click', close);
       modal.querySelector('#exp-cancel').addEventListener('click', close);
       modal.querySelector('#exp-mode-hc').addEventListener('click', () => { mode = 'hc'; render(); });
@@ -1417,13 +1364,11 @@ window.AppReports = (function () {
         document.getElementById('print-report').innerHTML = mode === 'hc'
           ? buildHcPrintHtml(ctx, ev, printOpts)
           : buildPatientPrintHtml(ctx, ev, printOpts);
-        modal.remove();
+        mWrap.close();
         setTimeout(() => window.print(), 140);
       });
     }
 
-    document.body.appendChild(modal);
-    modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
     render();
   }
 

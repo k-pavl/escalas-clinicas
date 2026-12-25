@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Pestaña Configuración organizada en 5 subpestañas (v1.8.0)
+ * Escalas Clínicas — Pestaña Configuración organizada en 5 subpestañas (v1.9.0)
  * 1. General (tema, ventana temporal con allegados)
  * 2. Informes y PDF (encabezado, matrícula, firma/sello digital, textos base y orden de escalas)
  * 3. Mensajes (invitaciones predeterminadas y contención/urgencias)
@@ -9,52 +9,13 @@
 window.SettingsUI = (function () {
   'use strict';
 
-  const SCALE_LABELS = {
-    diva5: 'DIVA-5 (En consulta)', asrs_v11: 'ASRS v1.1 (Tamizaje TDAH)', wurs25: 'WURS-25 (Infancia)',
-    baars_infancia: 'BAARS-IV Infancia', baars_actual: 'BAARS-IV Actual + SCT', aci_cds: 'ACI (CDS)',
-    bdefs_lf: 'BDEFS-LF (Funciones Ejecutivas)', bfis_lf: 'BFIS-LF (Impacto Funcional)',
-    raads14: 'RAADS-14 Screen', aq50: 'AQ-50', raads_r: 'RAADS-R', cat_q: 'CAT-Q', gsq: 'GSQ (Sensorial)',
-    bipolarity_index: 'Bipolarity Index (En consulta)', ymrs: 'YMRS (En consulta)', fast: 'FAST (En consulta)',
-    mdq: 'MDQ', hcl32: 'HCL-32', bsds: 'BSDS',
-    cssrs: 'C-SSRS (En consulta)', madrs: 'MADRS (En consulta)', phq9: 'PHQ-9',
-    gad7: 'GAD-7', spin: 'SPIN', pdss_sr: 'PDSS-SR',
-    ybocs: 'Y-BOCS (En consulta)', ocir: 'OCI-R',
-    isi: 'ISI (Insomnio)', rmeq: 'rMEQ (Cronotipo)', ess: 'Epworth (ESS)',
-    pcl5: 'PCL-5', itq: 'ITQ', ders_sf: 'DERS-SF',
-    msi_bpd: 'MSI-BPD', audit: 'AUDIT', dast10: 'DAST-10', bes: 'BES',
-    who5: 'WHO-5', fibser: 'FIBSER', salsex: 'PRSexDQ-SALSEX'
-  };
-
-  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-  function compareSemver(a, b) {
-    const pa = String(a || '0').split('.').map(n => Number(n) || 0);
-    const pb = String(b || '0').split('.').map(n => Number(n) || 0);
-    for (let i = 0; i < 3; i++) {
-      if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
-    }
-    return 0;
-  }
-  function applyTheme(theme) {
-    const isDark = theme === 'dark';
-    document.documentElement.classList.toggle('theme-dark', isDark);
-    document.body.classList.toggle('theme-dark', isDark);
-    document.body.classList.remove('theme-oled');
-  }
-  function downloadFile(filename, content, mime) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([content], { type: mime }));
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 450);
-  }
-  function csvCell(v) { return `"${String(v == null ? '' : v).replace(/"/g, '""')}"`; }
-  function makeSuffix(ids, allCount) {
-    const today = new Date().toISOString().slice(0, 10);
-    if (!ids || ids.length === 0 || ids.length === allCount) return today;
-    if (ids.length === 1) return `${String(ids[0]).replace(/[^a-zA-Z0-9_-]/g, '_')}-${today}`;
-    return `seleccion-${ids.length}pac-${today}`;
-  }
+  const SCALE_LABELS = (window.AppRegistry && window.AppRegistry.SCALE_LABELS) || {};
+  const esc = s => window.AppRegistry.esc(s);
+  const compareSemver = (a, b) => window.AppRegistry.compareSemver(a, b);
+  function applyTheme(theme) { const isDark = theme === 'dark'; document.documentElement.classList.toggle('theme-dark', isDark); document.body.classList.toggle('theme-dark', isDark); }
+  function downloadFile(filename, content, mime) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type: mime })); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 450); }
+  function csvCell(v) { let s = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; }
+  function makeSuffix(ids, allCount) { const today = window.AppRegistry.getLocalIsoDate(); if (!ids || !ids.length || ids.length === allCount) return today; if (ids.length === 1) return `${String(ids[0]).replace(/[^a-zA-Z0-9_-]/g, '_')}-${today}`; return `seleccion-${ids.length}pac-${today}`; }
   function filterByIds(arr, idSet) { return idSet ? (arr || []).filter(x => idSet.has(x.paciente_id)) : (arr || []); }
 
   function exportSummaryCsvForIds(state, ids) {
@@ -111,6 +72,7 @@ window.SettingsUI = (function () {
   function exportJsonForIds(state, ids) {
     const allPacs = state.data.pacientes || [], idSet = Array.isArray(ids) && ids.length ? new Set(ids) : null;
     const payload = {
+      schema_version: 2,
       exportado_en: new Date().toISOString(),
       version: window.APP_CONFIG.APP_VERSION,
       nota: 'Base anonimizada (sin nombres reales descifrados). Compatible con Restaurar respaldo (.JSON).',
@@ -161,8 +123,6 @@ window.SettingsUI = (function () {
     });
   }
 
-  function exportCsv(state) { exportSummaryCsvForIds(state, null); }
-  function exportJson(state) { exportJsonForIds(state, null); }
 
   function renderPage(state) {
     const API = window.AppAPI, prefs = API.getPrefs(), isDark = prefs.theme === 'dark';
@@ -331,7 +291,7 @@ window.SettingsUI = (function () {
               <span class="badge ${unlocked ? 'badge-ok' : 'badge-warn'}">${unlocked ? 'Activos' : 'Ocultos'}</span>
             </div>
             ${unlocked ? `
-              <p class="small muted"><strong>${Object.keys(state.vaultNames || {}).length}</strong> nombre(s) cargado(s).${API.getRememberedVaultPass() ? ' <span class="badge badge-ok" style="margin-left:4px;">Recordada en este dispositivo</span>' : ''}</p>
+              <p class="small muted"><strong>${Object.keys(state.vaultNames || {}).length}</strong> nombre(s) cargado(s).${API.hasRememberedVaultPass() ? ' <span class="badge badge-ok" style="margin-left:4px;">Recordada en este dispositivo</span>' : ''}</p>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
                 <button type="button" class="btn btn-sm" id="set-vault-lock">Ocultar nombres</button>
                 <button type="button" class="btn btn-sm" id="set-vault-export">Respaldo JSON</button>
@@ -357,8 +317,8 @@ window.SettingsUI = (function () {
             ${backendOutdated ? `<div class="alert-banner alert-warn" style="margin-top:10px;margin-bottom:0;font-size:0.83rem;"><strong>Backend desactualizado:</strong> esta versión requiere Backend <code>v${esc(minVb)}</code> o superior (actual: <code>v${esc(vb)}</code>).</div>` : ''}
             ${!backendOutdated && !isDemo && vb && vb !== vf ? `<p class="small muted" style="margin-top:8px;margin-bottom:0;">Backend <code>v${esc(vb)}</code> compatible (mínimo requerido: <code>v${esc(minVb)}</code>).</p>` : ''}
             <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">
-              <button type="button" class="btn btn-primary" id="set-force-update">Forzar actualización de la app</button>
-              <p class="small muted" style="margin:0;">Limpia la caché vieja del navegador y descarga la última versión publicada sin borrar tu sesión ni la clave de nombres.</p>
+              <button type="button" class="btn btn-primary" id="set-check-update">Actualizar aplicación</button>
+              <p class="small muted" style="margin:0;">Verifica si hay una versión más nueva publicada. Si la hay, la descarga manteniendo tu sesión y tu clave recordada.</p>
               ${!isDemo ? `<hr class="divider" style="margin:6px 0;"><button type="button" class="btn btn-danger" id="set-logout-btn">Cerrar sesión en este dispositivo</button>` : ''}
             </div>
           </section>
@@ -575,10 +535,19 @@ window.SettingsUI = (function () {
     if (bIr) bIr.addEventListener('click', () => { API.savePrefs({ invitePatient: API.DEFAULT_PREFS.invitePatient, inviteInformant: API.DEFAULT_PREFS.inviteInformant }); showToast('Invitaciones restauradas.'); rerender(); });
 
     // Privacidad y sesión
-    const bForceUpd = document.getElementById('set-force-update');
-    if (bForceUpd) bForceUpd.addEventListener('click', () => {
-      bForceUpd.disabled = true; bForceUpd.textContent = 'Actualizando aplicación...';
-      API.forceAppUpdate();
+    const bCheckUpd = document.getElementById('set-check-update');
+    if (bCheckUpd) bCheckUpd.addEventListener('click', async () => {
+      bCheckUpd.disabled = true; bCheckUpd.textContent = 'Buscando actualización...';
+      try {
+        const res = await API.checkForAppUpdate();
+        if (!res.updated) {
+          showToast(`La aplicación ya está actualizada (v${res.currentVersion}).`);
+          bCheckUpd.disabled = false; bCheckUpd.textContent = 'Actualizar aplicación';
+        }
+      } catch (e) {
+        showToast(e.message || 'No se pudo comprobar actualizaciones.');
+        bCheckUpd.disabled = false; bCheckUpd.textContent = 'Actualizar aplicación';
+      }
     });
 
     const logoutBtn = document.getElementById('set-logout-btn');
@@ -606,14 +575,14 @@ window.SettingsUI = (function () {
         if (state.data.vault && state.data.vault.payload_cifrado) { state.vaultNames = await API.VaultCrypto.decryptObject(state.data.vault.payload_cifrado, pass); }
         else { state.vaultNames = {}; const c = await API.VaultCrypto.encryptObject({}, pass); await API.clinicianSaveVault(c); state.data.vault = { payload_cifrado: c, actualizado_en: new Date().toISOString() }; }
         const remEl = document.getElementById('set-vault-remember');
-        if (remEl && remEl.checked) API.setRememberedVaultPass(pass); else API.setRememberedVaultPass('');
+        if (remEl && remEl.checked) await API.setRememberedVaultPassAsync(pass); else await API.setRememberedVaultPassAsync('');
         state.vaultPassphrase = pass; state.vaultUnlocked = true; showToast(remEl && remEl.checked ? 'Nombres visibles y clave recordada en este dispositivo.' : 'Nombres visibles en esta sesión.'); rerender();
       } catch (e) { errEl.textContent = 'Frase clave incorrecta.'; }
     });
     const bLk = document.getElementById('set-vault-lock');
-    if (bLk) bLk.addEventListener('click', () => { API.setRememberedVaultPass(''); state.vaultUnlocked = false; state.vaultPassphrase = ''; state.vaultNames = {}; showToast('Nombres ocultos y clave borrada de este dispositivo.'); rerender(); });
+    if (bLk) bLk.addEventListener('click', async () => { await API.setRememberedVaultPassAsync(''); state.vaultUnlocked = false; state.vaultPassphrase = ''; state.vaultNames = {}; showToast('Nombres ocultos y clave borrada de este dispositivo.'); rerender(); });
     const bVe = document.getElementById('set-vault-export');
-    if (bVe) bVe.addEventListener('click', async () => { downloadFile('nombres-protegidos-' + new Date().toISOString().slice(0, 10) + '.json', await API.VaultCrypto.encryptObject(state.vaultNames, state.vaultPassphrase), 'application/json'); showToast('Respaldo descargado.'); });
+    if (bVe) bVe.addEventListener('click', async () => { downloadFile('nombres-protegidos-' + window.AppRegistry.getLocalIsoDate() + '.json', await API.VaultCrypto.encryptObject(state.vaultNames, state.vaultPassphrase), 'application/json'); showToast('Respaldo descargado.'); });
     const iVi = document.getElementById('set-vault-import');
     if (iVi) iVi.addEventListener('change', async ev => {
       const f = ev.target.files[0]; if (!f) return;
@@ -623,7 +592,7 @@ window.SettingsUI = (function () {
     const bCp = document.getElementById('set-vault-changepass');
     if (bCp) bCp.addEventListener('click', async () => {
       const np = document.getElementById('set-vault-newpass').value; if (!np || np.length < 6) { showToast('Mínimo 6 caracteres.'); return; }
-      const c = await API.VaultCrypto.encryptObject(state.vaultNames, np); await API.clinicianSaveVault(c); if (API.getRememberedVaultPass()) API.setRememberedVaultPass(np); state.vaultPassphrase = np; state.data.vault = { payload_cifrado: c, actualizado_en: new Date().toISOString() }; showToast('Frase clave actualizada.'); rerender();
+      const c = await API.VaultCrypto.encryptObject(state.vaultNames, np); await API.clinicianSaveVault(c); if (API.hasRememberedVaultPass()) await API.setRememberedVaultPassAsync(np); state.vaultPassphrase = np; state.data.vault = { payload_cifrado: c, actualizado_en: new Date().toISOString() }; showToast('Frase clave actualizada.'); rerender();
     });
 
     // Respaldos
@@ -666,5 +635,5 @@ window.SettingsUI = (function () {
     });
   }
 
-  return { applyTheme, renderPage, bindEvents, exportCsv, exportJson, exportSummaryCsvForIds, exportItemsCsvForIds, exportJsonForIds, SCALE_LABELS };
+  return { applyTheme, renderPage, bindEvents, exportSummaryCsvForIds, exportItemsCsvForIds, exportJsonForIds, SCALE_LABELS };
 })();

@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.8.0)
+ * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.9.0)
  */
 window.AppAPI = (function () {
   'use strict';
@@ -49,18 +49,7 @@ window.AppAPI = (function () {
     'who5', 'fibser', 'salsex'
   ];
 
-  const DEFAULT_SCALE_ORDER = [
-    'bipolarity_index', 'ymrs', 'fast', 'mdq', 'hcl32', 'bsds',
-    'cssrs', 'madrs', 'phq9',
-    'isi', 'ess', 'rmeq',
-    'gad7', 'spin', 'pdss_sr',
-    'ybocs', 'ocir',
-    'pcl5', 'itq', 'ders_sf',
-    'raads14', 'aq50', 'raads_r', 'cat_q', 'gsq',
-    'diva5', 'asrs_v11', 'wurs25', 'baars_infancia', 'baars_actual', 'aci_cds', 'bdefs_lf', 'bfis_lf',
-    'audit', 'dast10', 'msi_bpd', 'bes',
-    'who5', 'fibser', 'salsex'
-  ];
+  const DEFAULT_SCALE_ORDER = (window.AppRegistry && window.AppRegistry.MASTER_SCALE_ORDER) ? window.AppRegistry.MASTER_SCALE_ORDER.slice() : [];
 
   const DEFAULT_SCALE_PACKAGES = [
     {
@@ -99,6 +88,7 @@ window.AppAPI = (function () {
   const LEGACY_HC_INTRO_V17 = 'Se presenta el resumen cuantitativo y evolutivo de las evaluaciones psicométricas administradas como complemento del proceso diagnóstico y de seguimiento clínico.';
 
   const DEFAULT_REPORT_CONFIG = {
+    schema_version: 2,
     clinicianName: (window.APP_CONFIG && window.APP_CONFIG.CLINICIAN_NAME) || 'Pablo Fleitas Rumak',
     clinicianSubtitle: (window.APP_CONFIG && window.APP_CONFIG.CLINICIAN_SUBTITLE) || 'Médico psiquiatra',
     matricula: '',
@@ -159,22 +149,27 @@ window.AppAPI = (function () {
     } catch (e) {}
   }
 
-  async function forceAppUpdate() {
+  async function checkForAppUpdate() {
+    const localVer = String((window.APP_CONFIG && window.APP_CONFIG.APP_VERSION) || '0.0.0');
+    const cmp = (window.AppRegistry && window.AppRegistry.compareSemver) || ((a, b) => (a === b ? 0 : (a > b ? 1 : -1)));
+    let remoteVer = localVer;
     try {
-      if ('caches' in window && window.caches && window.caches.keys) {
-        const keys = await window.caches.keys();
-        await Promise.all(keys.map(k => window.caches.delete(k)));
-      }
-    } catch (e) {}
-    try {
-      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map(r => r.unregister()));
-      }
-    } catch (e) {}
+      const resp = await fetch('config.js?_chk=' + Date.now(), { cache: 'no-store' });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const txt = await resp.text();
+      const m = txt.match(/APP_VERSION\s*:\s*['"]([^'"]+)['"]/);
+      if (m && m[1]) remoteVer = m[1].trim();
+    } catch (err) {
+      throw new Error('No se pudo verificar si hay una versión nueva (' + (err && err.message ? err.message : 'sin conexión') + ').');
+    }
+    if (cmp(remoteVer, localVer) <= 0) return { updated: false, currentVersion: localVer, remoteVersion: remoteVer };
+    try { if ('caches' in window && window.caches && window.caches.keys) { const keys = await window.caches.keys(); await Promise.all(keys.map(k => window.caches.delete(k))); } } catch (e) {}
+    try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.unregister())); } } catch (e) {}
+    try { sessionStorage.setItem('ec_just_updated_to', remoteVer); } catch (e) {}
     const url = new URL(window.location.href);
     url.searchParams.set('_upd', String(Date.now()));
     window.location.replace(url.toString());
+    return { updated: true, currentVersion: localVer, remoteVersion: remoteVer };
   }
 
   function copyText(text) {
@@ -220,14 +215,49 @@ window.AppAPI = (function () {
     } catch (e) { return { ...DEFAULT_PREFS }; }
   }
 
-  function getRememberedVaultPass() {
-    try { return localStorage.getItem(VAULT_PASS_KEY) || ''; } catch (e) { return ''; }
+  let hasWrappedVaultFlag = false;
+  async function getOrCreateWrapKey_() {
+    if (!window.crypto || !window.crypto.subtle) return null;
+    const saved = await idbGet('kv', 'vault_wrap_key_v19');
+    if (saved && saved.keyObj) return saved.keyObj;
+    const keyObj = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    await idbPut('kv', { key: 'vault_wrap_key_v19', keyObj });
+    return keyObj;
   }
-  function setRememberedVaultPass(pass) {
+  async function getRememberedVaultPassAsync() {
     try {
-      if (pass && String(pass).length >= 6) localStorage.setItem(VAULT_PASS_KEY, String(pass));
-      else localStorage.removeItem(VAULT_PASS_KEY);
+      const legacy = localStorage.getItem(VAULT_PASS_KEY) || '';
+      if (legacy && legacy.length >= 6) {
+        await setRememberedVaultPassAsync(legacy);
+        try { localStorage.removeItem(VAULT_PASS_KEY); } catch (e) {}
+        hasWrappedVaultFlag = true;
+        return legacy;
+      }
+      const wrapped = await idbGet('kv', 'vault_pass_wrapped_v19');
+      if (!wrapped || !wrapped.ct || !wrapped.iv) { hasWrappedVaultFlag = false; return ''; }
+      const wrapKey = await getOrCreateWrapKey_();
+      if (!wrapKey) return '';
+      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(wrapped.iv) }, wrapKey, new Uint8Array(wrapped.ct));
+      const pass = new TextDecoder().decode(pt);
+      hasWrappedVaultFlag = !!pass;
+      return pass;
+    } catch (e) { hasWrappedVaultFlag = false; return ''; }
+  }
+  async function setRememberedVaultPassAsync(pass) {
+    try { localStorage.removeItem(VAULT_PASS_KEY); } catch (e) {}
+    if (!pass || String(pass).length < 6) { hasWrappedVaultFlag = false; await idbDelete('kv', 'vault_pass_wrapped_v19'); return; }
+    try {
+      const wrapKey = await getOrCreateWrapKey_();
+      if (!wrapKey) return;
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, wrapKey, new TextEncoder().encode(String(pass))));
+      await idbPut('kv', { key: 'vault_pass_wrapped_v19', iv: Array.from(iv), ct: Array.from(ct) });
+      hasWrappedVaultFlag = true;
     } catch (e) {}
+  }
+  function hasRememberedVaultPass() {
+    try { if (localStorage.getItem(VAULT_PASS_KEY)) return true; } catch (e) {}
+    return hasWrappedVaultFlag;
   }
 
   function getPatientFontStep() {
@@ -286,7 +316,7 @@ window.AppAPI = (function () {
       else { localStorage.removeItem(SESSION_KEY); localStorage.removeItem(SESSION_EXP_KEY); }
     } catch (e) {}
   }
-  function clearAllAuth() { setIdToken(''); setSessionToken('', ''); setRememberedVaultPass(''); }
+  function clearAllAuth() { setIdToken(''); setSessionToken('', ''); setRememberedVaultPassAsync(''); }
   function hasStoredAuth() { return !!(sessionToken || idToken); }
   function getSessionExpiresAt() { try { return localStorage.getItem(SESSION_EXP_KEY) || ''; } catch (e) { return ''; } }
 
@@ -345,13 +375,26 @@ window.AppAPI = (function () {
     }
   };
 
-  async function postGas(payload) {
-    const res = await fetch(window.APP_CONFIG.SCRIPT_URL.trim(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
-    const text = await res.text(); let json;
-    try { json = JSON.parse(text); } catch (e) { throw new Error('Respuesta inesperada del servidor. Revisá Apps Script.'); }
-    if (!json.ok) { const err = new Error(json.error || 'Error en la operación.'); if (json.code) err.code = json.code; throw err; }
-    if (json.session_token) setSessionToken(json.session_token, json.session_expires_at || '');
-    return json;
+  async function postGas(payload, opts) {
+    const o = opts || {};
+    const timeoutMs = o.timeoutMs || 25000;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const fetchOpts = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) };
+      if (ctrl) fetchOpts.signal = ctrl.signal;
+      if (o.keepalive) fetchOpts.keepalive = true;
+      const res = await fetch(window.APP_CONFIG.SCRIPT_URL.trim(), fetchOpts);
+      const text = await res.text();
+      let json;
+      try { json = JSON.parse(text); } catch (e) { throw new Error('Respuesta inesperada del servidor. Revisá Apps Script.'); }
+      if (!json.ok) { const err = new Error(json.error || 'Error en la operación.'); if (json.code) err.code = json.code; throw err; }
+      if (json.session_token) setSessionToken(json.session_token, json.session_expires_at || '');
+      return json;
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw new Error('Tiempo de espera agotado al conectar con el servidor. Verificá tu conexión y volvé a intentar.');
+      throw err;
+    } finally { if (timer) clearTimeout(timer); }
   }
 
   function clinicianAuthPayload() { const p = {}; if (sessionToken) p.session_token = sessionToken; if (idToken) p.id_token = idToken; return p; }
@@ -415,7 +458,9 @@ window.AppAPI = (function () {
       { instrumento_id: 'cssrs', version: '1.0', tipo_motor: 'cssrs', titulo: 'C-SSRS — Escala Columbia (Screener)', titulo_corto: 'C-SSRS', grupo: 'Depresión', modalidad: 'Heteroadministrada', instrucciones_previas: 'Último mes (Q1–Q5) y conducta (Q6).', preguntas_ideacion: [{ id: 'q1', num: 1, titulo: 'Deseo de muerte', texto: '¿Deseó estar muerto/a?' }, { id: 'q2', num: 2, titulo: 'Ideación activa', texto: '¿Tuvo pensamientos de matarse?' }, { id: 'q3', num: 3, titulo: 'Con método', texto: '¿Pensó cómo hacerlo?' }, { id: 'q4', num: 4, titulo: 'Con intención', texto: '¿Tuvo intención de actuar?' }, { id: 'q5', num: 5, titulo: 'Con plan específico', texto: '¿Elaboró un plan específico?' }], pregunta_conducta: { id_vida: 'q6_vida', id_3m: 'q6_3m', titulo: 'Conducta suicida', texto_vida: '¿Alguna vez realizó conducta suicida?', texto_3m: '¿En los últimos 3 meses?' } },
       { instrumento_id: 'madrs', version: '1.0', tipo_motor: 'rubric', titulo: 'MADRS — Escala de Depresión', titulo_corto: 'MADRS', grupo: 'Depresión', modalidad: 'Heteroadministrada', max_total: 60, instrucciones_previas: 'Puntuar 0 a 6 (última semana).', items: Array.from({ length: 10 }, (_, i) => ({ id: 'i' + (i + 1), num: i + 1, titulo: `Ítem MADRS ${i + 1}`, desc: 'Texto en Entrevistas_Animo.gs.', max: 6, anchors: { '0': 'Ausente', '2': 'Leve', '4': 'Moderado', '6': 'Grave' } })) },
       { instrumento_id: 'ymrs', version: '1.0', tipo_motor: 'rubric', titulo: 'YMRS — Escala de Manía de Young', titulo_corto: 'YMRS', grupo: 'Trastorno bipolar', modalidad: 'Heteroadministrada', max_total: 60, instrucciones_previas: 'Últimas 48 horas y observación clínica.', items: Array.from({ length: 11 }, (_, i) => { const is8 = [5, 6, 8, 9].indexOf(i + 1) !== -1; return { id: 'i' + (i + 1), num: i + 1, titulo: `Ítem YMRS ${i + 1}`, desc: 'Texto en Entrevistas_Animo.gs.', max: is8 ? 8 : 4, anchors: is8 ? { '0': 'Ausente', '4': 'Moderado', '8': 'Extremo' } : { '0': 'Ausente', '2': 'Moderado', '4': 'Extremo' } }; }) },
-      { instrumento_id: 'bipolarity_index', version: '1.0', tipo_motor: 'bi', titulo: 'Bipolarity Index (BI)', titulo_corto: 'Bipolarity Index', grupo: 'Trastorno bipolar', modalidad: 'Heteroadministrada', instrucciones_previas: 'Elegí la opción de mayor puntaje por dominio (0–20).', dominios: ['episodio', 'inicio', 'curso', 'respuesta', 'familia'].map((k, idx) => ({ id: k, num: idx + 1, titulo: `${idx + 1}. Dominio ${k} (0–20)`, opciones: [{ v: 20, l: '20 pts' }, { v: 15, l: '15 pts' }, { v: 10, l: '10 pts' }, { v: 5, l: '5 pts' }, { v: 0, l: '0 pts' }] })) }
+      { instrumento_id: 'bipolarity_index', version: '1.0', tipo_motor: 'bi', titulo: 'Bipolarity Index (BI)', titulo_corto: 'Bipolarity Index', grupo: 'Trastorno bipolar', modalidad: 'Heteroadministrada', instrucciones_previas: 'Elegí la opción de mayor puntaje por dominio (0–20).', dominios: ['episodio', 'inicio', 'curso', 'respuesta', 'familia'].map((k, idx) => ({ id: k, num: idx + 1, titulo: `${idx + 1}. Dominio ${k} (0–20)`, opciones: [{ v: 20, l: '20 pts' }, { v: 15, l: '15 pts' }, { v: 10, l: '10 pts' }, { v: 5, l: '5 pts' }, { v: 0, l: '0 pts' }] })) },
+      { instrumento_id: 'ybocs', version: '1.0', tipo_motor: 'rubric', titulo: 'Y-BOCS — Escala de Obsesiones y Compulsiones', titulo_corto: 'Y-BOCS', grupo: 'TOC', modalidad: 'Heteroadministrada', max_total: 40, instrucciones_previas: 'Evaluar última semana (0 a 4 por ítem).', items: Array.from({ length: 10 }, (_, i) => ({ id: 'i' + (i + 1), num: i + 1, titulo: `Ítem Y-BOCS ${i + 1}`, desc: 'Texto en Entrevistas_Complementarias.gs.', max: 4, anchors: { '0': 'Ninguno', '2': 'Moderado', '4': 'Extremo' } })) },
+      { instrumento_id: 'fast', version: '1.0', tipo_motor: 'rubric', titulo: 'FAST — Prueba Breve de Funcionamiento', titulo_corto: 'FAST', grupo: 'Trastorno bipolar', modalidad: 'Heteroadministrada', max_total: 72, instrucciones_previas: 'Últimos 15 días (0 a 3 por ítem).', items: Array.from({ length: 24 }, (_, i) => ({ id: 'i' + (i + 1), num: i + 1, titulo: `Ítem FAST ${i + 1}`, desc: 'Texto en Entrevistas_Complementarias.gs.', max: 3, anchors: { '0': 'Sin dificultad', '1': 'Leve', '2': 'Moderada', '3': 'Grave' } })) }
     ];
   }
 
@@ -467,9 +512,23 @@ window.AppAPI = (function () {
 
   function mergeDrafts(s, l) {
     const ss = s || { respuestas: {}, comentarios: {}, metadatos: {} }, ll = l || { respuestas: {}, comentarios: {}, metadatos: {} };
-    const mr = { ...(ss.respuestas || {}) };
-    Object.keys(ll.respuestas || {}).forEach(sid => { mr[sid] = { ...(mr[sid] || {}), ...(ll.respuestas[sid] || {}) }; });
-    return { respuestas: mr, comentarios: { ...(ss.comentarios || {}), ...(ll.comentarios || {}) }, metadatos: { ...(ss.metadatos || {}), ...(ll.metadatos || {}) } };
+    const sMeta = ss.metadatos || {}, lMeta = ll.metadatos || {};
+    const sUpd = Date.parse(sMeta.updated_at || '') || 0, lUpd = Date.parse(lMeta.updated_at || '') || 0;
+    const sItemTs = (sMeta.item_ts && typeof sMeta.item_ts === 'object') ? sMeta.item_ts : {};
+    const lItemTs = (lMeta.item_ts && typeof lMeta.item_ts === 'object') ? lMeta.item_ts : {};
+    const mr = {}, mergedItemTs = { ...sItemTs };
+    new Set([...Object.keys(ss.respuestas || {}), ...Object.keys(ll.respuestas || {})]).forEach(sid => {
+      const sr = (ss.respuestas && ss.respuestas[sid]) || {}, lr = (ll.respuestas && ll.respuestas[sid]) || {}, out = { ...sr };
+      Object.keys(lr).forEach(k => {
+        const keyTs = sid + '.' + k, tsS = Number(sItemTs[keyTs] || sUpd || 0), tsL = Number(lItemTs[keyTs] || lUpd || 0);
+        if (sr[k] === undefined || sr[k] === '' || tsL >= tsS) { out[k] = lr[k]; if (tsL) mergedItemTs[keyTs] = tsL; }
+      });
+      mr[sid] = out;
+    });
+    const mc = lUpd >= sUpd ? { ...(ss.comentarios || {}), ...(ll.comentarios || {}) } : { ...(ll.comentarios || {}), ...(ss.comentarios || {}) };
+    const mm = lUpd >= sUpd ? { ...sMeta, ...lMeta } : { ...lMeta, ...sMeta };
+    mm.item_ts = mergedItemTs;
+    return { respuestas: mr, comentarios: mc, metadatos: mm };
   }
   function demoFilterStage(scales, etapa) {
     if (!etapa || etapa === 'ambas') return scales;
@@ -481,8 +540,8 @@ window.AppAPI = (function () {
   return {
     isDemoMode, setIdToken, setSessionToken, clearAllAuth, hasStoredAuth, getSessionExpiresAt,
     getLocalInformantSessions, saveLocalInformantSession, VaultCrypto, DEFAULT_PREFS, DEFAULT_CRISIS_MSG, getPrefs, savePrefs, formatInvitation, copyText,
-    getRememberedVaultPass, setRememberedVaultPass, getPatientFontStep, setPatientFontStep, parseVaultEntry, formatVaultDisplay, formatVaultSortKey,
-    DEFAULT_SCALE_ORDER, DEFAULT_SCALE_PACKAGES, DEFAULT_REPORT_CONFIG, getReportConfig, getScalePackages, saveReportConfigLocal, getSignatureLocal, saveSignatureLocal, forceAppUpdate,
+    getRememberedVaultPassAsync, setRememberedVaultPassAsync, hasRememberedVaultPass, getPatientFontStep, setPatientFontStep, parseVaultEntry, formatVaultDisplay, formatVaultSortKey,
+    DEFAULT_SCALE_ORDER, DEFAULT_SCALE_PACKAGES, DEFAULT_REPORT_CONFIG, getReportConfig, getScalePackages, saveReportConfigLocal, getSignatureLocal, saveSignatureLocal, checkForAppUpdate,
     idbGet, idbPut, idbDelete,
 
     async patientLoad(token, subToken) {
@@ -524,18 +583,19 @@ window.AppAPI = (function () {
       return postGas({ action: 'informant_start', token, vinculo, etapa_conocimiento });
     },
 
-    async patientSaveDraft(token, subToken, draft, skipRemote) {
-      const k = subToken || token;
-      await idbPut('drafts', { token: k, draft, updatedAt: new Date().toISOString() });
+    async patientSaveDraft(token, subToken, draft, skipRemote, opts) {
+      const k = subToken || token, nowIso = new Date().toISOString();
+      const enriched = { ...draft, metadatos: { ...(draft.metadatos || {}), updated_at: nowIso } };
+      await idbPut('drafts', { token: k, draft: enriched, updatedAt: nowIso });
       if (skipRemote) return { ok: true, localOnly: true };
       if (isDemoMode()) {
-        const st = await getDemoStore(), nowIso = new Date().toISOString(), asig = st.asignaciones.find(a => a.token === token);
+        const st = await getDemoStore(), asig = st.asignaciones.find(a => a.token === token);
         let r = st.respuestas.find(x => (subToken ? x.sub_token === subToken : x.token === token));
         if (!r && asig) { r = { token, sub_token: k, paciente_id: asig.paciente_id, rol: asig.rol, vinculo: asig.vinculo, fecha_envio: '', versiones: {} }; st.respuestas.push(r); }
-        if (r) { r.respuestas = draft.respuestas; r.comentarios = draft.comentarios; r.metadatos = draft.metadatos; }
+        if (r) { r.respuestas = enriched.respuestas; r.comentarios = enriched.comentarios; r.metadatos = enriched.metadatos; }
         await saveDemoStore(st); return { ok: true, estado: 'Borrador', guardado_en: nowIso };
       }
-      return postGas({ action: 'patient_save_draft', token, sub_token: subToken || '', ...draft });
+      return postGas({ action: 'patient_save_draft', token, sub_token: subToken || '', ...enriched }, opts);
     },
 
     async patientSubmit(token, subToken, draft) {
@@ -556,16 +616,24 @@ window.AppAPI = (function () {
 
     async clinicianBootstrap() {
       if (isDemoMode()) { const st = await getDemoStore(); return { ok: true, version_backend: window.APP_CONFIG.APP_VERSION, crisis_msg: getPrefs().crisisMsg, report_config: getReportConfig(), signature_img: getSignatureLocal(), ...st, catalogo: buildDemoCatalog(), entrevistas_catalogo: buildDemoInterviews() }; }
-      return postGas({ action: 'clinician_bootstrap', ...clinicianAuthPayload() });
+      const cached = await idbGet('kv', 'catalog_cache_v19');
+      const knownHash = (cached && cached.hash && Array.isArray(cached.catalogo) && cached.catalogo.length && Array.isArray(cached.entrevistas_catalogo)) ? cached.hash : '';
+      const res = await postGas({ action: 'clinician_bootstrap', ...clinicianAuthPayload(), known_catalog_hash: knownHash });
+      if (res.catalog_unchanged && cached) { res.catalogo = cached.catalogo; res.entrevistas_catalogo = cached.entrevistas_catalogo; }
+      else if (res.catalog_hash && Array.isArray(res.catalogo) && Array.isArray(res.entrevistas_catalogo)) {
+        await idbPut('kv', { key: 'catalog_cache_v19', hash: res.catalog_hash, catalogo: res.catalogo, entrevistas_catalogo: res.entrevistas_catalogo, savedAt: new Date().toISOString() });
+      }
+      return res;
     },
-    async clinicianUpsertPatient(paciente) {
+    async clinicianUpsertPatient(paciente, isNew) {
       if (isDemoMode()) {
         const st = await getDemoStore(), idx = st.pacientes.findIndex(p => p.paciente_id === paciente.paciente_id);
+        if (isNew && idx >= 0) throw new Error('Ya existe un paciente registrado con el código «' + paciente.paciente_id + '».');
         const rec = { ...paciente, activo: paciente.activo === false ? 'FALSE' : 'TRUE', creado_en: idx >= 0 ? st.pacientes[idx].creado_en : new Date().toISOString() };
         if (idx >= 0) st.pacientes[idx] = rec; else st.pacientes.push(rec);
-        await saveDemoStore(st); return { ok: true, paciente_id: paciente.paciente_id };
+        await saveDemoStore(st); return { ok: true, paciente_id: paciente.paciente_id, paciente: rec };
       }
-      return postGas({ action: 'clinician_upsert_patient', ...clinicianAuthPayload(), paciente });
+      return postGas({ action: 'clinician_upsert_patient', ...clinicianAuthPayload(), paciente, is_new: !!isNew });
     },
     async clinicianCreateAssignment(payload) {
       if (isDemoMode()) {
@@ -588,7 +656,7 @@ window.AppAPI = (function () {
       return postGas({ action: 'clinician_toggle_assignment_closed', ...clinicianAuthPayload(), token, cerrada });
     },
     async clinicianReopenAssignment(token) {
-      if (isDemoMode()) { const st = await getDemoStore(), a = st.asignaciones.find(x => x.token === token); if (a) { a.estado = 'Borrador'; a.actualizado_en = new Date().toISOString(); } await saveDemoStore(st); return { ok: true }; }
+      if (isDemoMode()) { const st = await getDemoStore(), a = st.asignaciones.find(x => x.token === token); if (a) { a.estado = 'Borrador'; a.enviado_en = ''; a.actualizado_en = new Date().toISOString(); const rr = st.respuestas.find(x => x.token === token && x.rol !== 'Allegado'); if (rr) rr.fecha_envio = ''; } await saveDemoStore(st); return { ok: true }; }
       return postGas({ action: 'clinician_reopen_assignment', ...clinicianAuthPayload(), token });
     },
     async clinicianSaveCgi(payload) {
