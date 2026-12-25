@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Vista Paciente y Enlace Multi-Allegado (v1.9.0)
+ * Escalas Clínicas — Vista Paciente y Enlace Multi-Allegado (v1.9.1)
  * - Un cuestionario por pantalla (Opción 1) con botón «Ver lista» e índice de progreso.
  * - Sin instrucciones duplicadas: barra fija compacta visible únicamente al desplazarse.
  * - Avance inteligente (Opción A): scroll suave a la siguiente pregunta en respuestas bajas
@@ -239,7 +239,7 @@ window.PatientUI = (function () {
     if (sc.scale_id === 'msi_bpd' && out.toLowerCase().indexOf('vida') === -1) {
       out = `Pensando en tu experiencia a lo largo de tu vida: ${out}`;
     }
-    return localizeText(out);
+    return sc.applied_variant ? out : localizeText(out);
   }
   function getPersonalLink() {
     const base = window.location.origin + window.location.pathname;
@@ -258,12 +258,12 @@ window.PatientUI = (function () {
   }
   function getScaleLegend(sc) {
     if (!sc) return '';
-    return localizeText(sc.legend_text || sc.escala_referencia || '');
+    const rawLeg = sc.legend_text || sc.escala_referencia || ''; return sc.applied_variant ? rawLeg : localizeText(rawLeg);
   }
   function getScaleOptions(sc) {
     if (Array.isArray(sc.option_labels) && sc.option_labels.length) {
       const startVal = (sc.scale_type && sc.scale_type.indexOf('likert_1_') === 0) ? 1 : 0;
-      return sc.option_labels.map((l, idx) => ({ v: idx + startVal, l: localizeText(l) }));
+      return sc.option_labels.map((l, idx) => ({ v: idx + startVal, l: sc.applied_variant ? l : localizeText(l) }));
     }
     if (Array.isArray(sc.options) && sc.options.length) {
       return sc.options.map(o => ({ v: o.v, l: localizeText(o.d || o.l || String(o.v)) }));
@@ -308,6 +308,7 @@ window.PatientUI = (function () {
     };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });
     window.addEventListener('pagehide', flushNow);
+    window.addEventListener('online', () => { if (state.dirtyRemote && !state.isSubmitting && state.token) saveDraft(true, true); });
   }
   function ensureVerifiedMap() {
     if (!state.draft.metadatos) state.draft.metadatos = {};
@@ -649,13 +650,13 @@ window.PatientUI = (function () {
           const cur = r[ef.id];
           if (ef.type === 'checkboxes') {
             const arr = Array.isArray(cur) ? cur : (cur ? [cur] : []);
-            return `<div class="field" style="margin-bottom:10px;"><label>${esc(localizeText(ef.label))}</label><div class="checkbox-group">${(ef.options || []).map(opt => `<label class="checkbox-pill"><input type="checkbox" data-extra-cb="${esc(sc.scale_id)}" data-field="${esc(ef.id)}" value="${esc(opt)}" ${arr.indexOf(opt) !== -1 ? 'checked' : ''}><span>${esc(localizeText(opt))}</span></label>`).join('')}</div></div>`;
+            return `<div class="field" style="margin-bottom:10px;"><label>${esc(sc.applied_variant ? ef.label : localizeText(ef.label))}</label><div class="checkbox-group">${(ef.options || []).map(opt => `<label class="checkbox-pill"><input type="checkbox" data-extra-cb="${esc(sc.scale_id)}" data-field="${esc(ef.id)}" value="${esc(opt)}" ${arr.indexOf(opt) !== -1 ? 'checked' : ''}><span>${esc(sc.applied_variant ? opt : localizeText(opt))}</span></label>`).join('')}</div></div>`;
           }
           if (ef.type === 'age_input') {
             const isUnk = String(cur || '') === 'No sé';
-            return `<div class="field" style="margin-bottom:10px;"><label>${esc(localizeText(ef.label))}</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><input type="number" min="2" max="90" class="input" style="max-width:130px;" data-extra-age="${esc(sc.scale_id)}" data-field="${esc(ef.id)}" value="${isUnk ? '' : esc(cur || '')}" ${isUnk ? 'disabled' : ''} placeholder="${esc(ef.placeholder || 'Ej.: 8')}">${ef.allow_unknown ? `<label class="checkbox-pill"><input type="checkbox" data-extra-age-unk="${esc(sc.scale_id)}" data-field="${esc(ef.id)}" ${isUnk ? 'checked' : ''}><span>No sé</span></label>` : ''}</div></div>`;
+            return `<div class="field" style="margin-bottom:10px;"><label>${esc(sc.applied_variant ? ef.label : localizeText(ef.label))}</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><input type="number" min="2" max="90" class="input" style="max-width:130px;" data-extra-age="${esc(sc.scale_id)}" data-field="${esc(ef.id)}" value="${isUnk ? '' : esc(cur || '')}" ${isUnk ? 'disabled' : ''} placeholder="${esc(ef.placeholder || 'Ej.: 8')}">${ef.allow_unknown ? `<label class="checkbox-pill"><input type="checkbox" data-extra-age-unk="${esc(sc.scale_id)}" data-field="${esc(ef.id)}" ${isUnk ? 'checked' : ''}><span>No sé</span></label>` : ''}</div></div>`;
           }
-          return `<div class="field" style="margin-bottom:10px;"><label>${esc(localizeText(ef.label))}</label><select class="select" data-extra-sel="${esc(sc.scale_id)}" data-field="${esc(ef.id)}"><option value="">${esc(localizeText('Seleccioná una opción...'))}</option>${(ef.options || []).map(o => `<option value="${esc(o)}" ${cur === o ? 'selected' : ''}>${esc(localizeText(o))}</option>`).join('')}</select></div>`;
+          return `<div class="field" style="margin-bottom:10px;"><label>${esc(sc.applied_variant ? ef.label : localizeText(ef.label))}</label><select class="select" data-extra-sel="${esc(sc.scale_id)}" data-field="${esc(ef.id)}"><option value="">${esc(localizeText('Seleccioná una opción...'))}</option>${(ef.options || []).map(o => `<option value="${esc(o)}" ${cur === o ? 'selected' : ''}>${esc(sc.applied_variant ? o : localizeText(o))}</option>`).join('')}</select></div>`;
         }).join('')}
       </div>`;
   }
@@ -705,8 +706,7 @@ window.PatientUI = (function () {
   }
 
   function openScaleListModal() {
-    const modal = document.createElement('div');
-    modal.className = 'modal-backdrop';
+    const _mWrap = window.AppRegistry.createModal({}); const modal = _mWrap.el;
     modal.innerHTML = `
       <div class="modal-card modal-card-sticky-foot" style="max-width:560px;">
         <div class="modal-sticky-head">
@@ -743,9 +743,7 @@ window.PatientUI = (function () {
           <button type="button" class="btn btn-primary" id="ptl-close">Cerrar</button>
         </div>
       </div>`;
-    document.body.appendChild(modal);
-    const close = () => modal.remove();
-    modal.addEventListener('click', e => { if (e.target === modal) close(); });
+    const close = () => _mWrap.close();
     modal.querySelector('#ptl-x').addEventListener('click', close);
     modal.querySelector('#ptl-close').addEventListener('click', close);
     modal.querySelectorAll('[data-pick-scale-idx]').forEach(btn => btn.addEventListener('click', () => {
@@ -809,7 +807,7 @@ window.PatientUI = (function () {
                     <div class="item-comment-always"><textarea class="item-comment-input ${checked ? 'encourage-high' : ''}" rows="1" data-comm-key="${esc(commKey)}" placeholder="Ejemplo o aclaración breve (opcional)">${esc(commVal)}</textarea></div>
                   </div>`;
                 }
-                const itemOpts = Array.isArray(it.options) ? it.options.map(o => ({ v: o.v, l: localizeText(o.l) })) : opts;
+                const itemOpts = Array.isArray(it.options) ? it.options.map(o => ({ v: o.v, l: sc.applied_variant ? o.l : localizeText(o.l) })) : opts;
                 return `<div class="q-item ${isAns ? 'answered' : ''} ${isMissingWarn ? 'missing-gentle' : ''}" data-q-item="${esc(sc.scale_id)}__${esc(it.id)}">
                   <div class="q-top"><span class="q-num">${esc(it.num)}</span><p class="q-text">${esc(itemText)}</p></div>
                   <div class="opt-row ${Array.isArray(it.options) ? 'opt-custom' : optClass}">
@@ -849,6 +847,7 @@ window.PatientUI = (function () {
         <div id="patient-sticky-legend" class="patient-sticky-legend is-compact is-hidden-top">
           <div class="patient-sticky-row">
             <span class="timeframe-badge timeframe-badge-sticky">PERÍODO: ${esc(tf.period.toUpperCase())}</span>
+            <span class="badge badge-primary" id="pt-sticky-scale-prog" style="font-size:0.7rem;padding:1px 7px;">${scProg.answered}/${scProg.total}</span>
             ${getScaleLegend(sc) ? `<span class="patient-sticky-scale-inline">${esc(getScaleLegend(sc))}</span>` : ''}
           </div>
         </div>
@@ -909,6 +908,10 @@ window.PatientUI = (function () {
   async function advanceFromBlock(blockKey, allowMissing) {
     const idx = state.flatBlocks.findIndex(x => x.key === blockKey); if (idx === -1) return;
     const fb = state.flatBlocks[idx], prog = countBlockProgress(fb.scale, fb.block);
+    if (prog.isChecklist && fb.scale.scale_type === 'bsds_narrative' && !allowMissing) {
+      const rB = state.draft.respuestas[fb.scale.scale_id] || {};
+      if (!rB.ajuste_global) { showToast('Seleccioná la opción de ajuste global al final de esta sección antes de continuar.'); const selB = document.querySelector(`[data-extra-sel="${fb.scale.scale_id}"][data-field="ajuste_global"]`); if (selB) { selB.scrollIntoView({ behavior: 'smooth', block: 'center' }); selB.focus(); } return; }
+    }
     if (!prog.isChecklist && prog.missingIds.length > 0 && !allowMissing) {
       state.missingWarnBlocks[blockKey] = prog.missingIds; renderForm();
       const qEl = document.querySelector(`[data-q-item="${fb.scale.scale_id}__${prog.missingIds[0]}"]`);
@@ -944,7 +947,7 @@ window.PatientUI = (function () {
     const hhmm = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
     const fecha = window.AppScoring.formatDateAR(new Date().toISOString());
     const isInformant = state.assignment && state.assignment.rol === 'Allegado';
-    const modal = document.createElement('div'); modal.className = 'modal-backdrop';
+    const _mWrap = window.AppRegistry.createModal({}); const modal = _mWrap.el;
     modal.innerHTML = `<div class="modal-card">
       <span class="badge ${res ? 'badge-ok' : 'badge-warn'}" style="margin-bottom:8px;">${res ? 'Avance guardado en la nube' : 'Guardado en este dispositivo'}</span>
       <h3 class="card-title">${esc(localizeText('Ya podés cerrar esta ventana'))}</h3>
@@ -952,17 +955,16 @@ window.PatientUI = (function () {
       ${!res ? '<p class="small" style="color:var(--warn-text);margin-top:8px;">No había conexión en este momento, por lo que se guardó localmente. Al volver a abrir el enlace con señal se sincronizará solo.</p>' : ''}
       <div class="modal-actions">${isInformant ? `<button type="button" class="btn" id="pause-copy">Copiar mi link</button>` : ''}<button type="button" class="btn btn-primary" id="pause-ok">Seguir respondiendo</button></div>
     </div>`;
-    document.body.appendChild(modal);
     const cp = modal.querySelector('#pause-copy');
     if (cp) cp.addEventListener('click', () => { window.AppAPI.copyText(getPersonalLink()).then(() => showToast('Enlace personal copiado.')); });
-    modal.querySelector('#pause-ok').addEventListener('click', () => modal.remove());
+    modal.querySelector('#pause-ok').addEventListener('click', () => _mWrap.close());
   }
 
   function openSubmitModal() {
     const prog = computeTotalProgress(), missing = Math.max(0, prog.total - prog.answered);
     const firstMiss = missing > 0 ? findFirstMissingGlobal() : null;
     const showResearch = shouldShowResearchConsent();
-    const modal = document.createElement('div'); modal.className = 'modal-backdrop';
+    const _mWrap = window.AppRegistry.createModal({}); const modal = _mWrap.el;
     modal.innerHTML = `<div class="modal-card">
       <h3 class="card-title">Confirmar envío definitivo</h3>
       ${missing > 0 ? `<div class="alert-banner alert-warn" style="margin-top:10px;">${esc(localizeText(`Quedaron ${missing} pregunta(s) sin responder. Si fue por descuido podés volver a completarlas; si preferís enviar así, quedarán en blanco.`))}</div>`
@@ -980,11 +982,10 @@ window.PatientUI = (function () {
         <button type="button" class="btn btn-accent" id="sub-confirm">${missing > 0 ? 'Enviar de todos modos' : 'Enviar cuestionario'}</button>
       </div>
     </div>`;
-    document.body.appendChild(modal);
-    modal.querySelector('#sub-cancel').addEventListener('click', () => modal.remove());
+    modal.querySelector('#sub-cancel').addEventListener('click', () => _mWrap.close());
     const jb = modal.querySelector('#sub-jump-first');
     if (jb && firstMiss) jb.addEventListener('click', () => {
-      modal.remove();
+      _mWrap.close();
       state.missingWarnBlocks[firstMiss.fb.key] = countBlockProgress(firstMiss.fb.scale, firstMiss.fb.block).missingIds;
       jumpToItem(firstMiss.fb.scale.scale_id, firstMiss.fb.key, firstMiss.itemId);
     });
@@ -1007,7 +1008,7 @@ window.PatientUI = (function () {
         if (state.assignment.rol === 'Allegado' && state.subToken) {
           window.AppAPI.saveLocalInformantSession(state.token, { sub_token: state.subToken, vinculo: state.assignment.vinculo, pct: 100, status: 'Enviado', updatedAt: new Date().toISOString() });
         }
-        state.isSubmitting = false; modal.remove();
+        state.isSubmitting = false; _mWrap.close();
         renderLockedScreen(res.guardado_en, state.assignment.rol, '', showCrisis);
         window.scrollTo({ top: 0 });
       } catch (err) {
@@ -1072,8 +1073,8 @@ window.PatientUI = (function () {
       if (fb) {
         const p = countBlockProgress(fb.scale, fb.block), bc = document.querySelector(`[data-block-card="${bKey}"] .block-meta`);
         if (bc) bc.textContent = `${p.answered} de ${p.total} marcada(s)`;
-        const sp = countScaleProgress(fb.scale), spEl = document.getElementById('pt-cur-scale-prog');
-        if (spEl) spEl.textContent = `${sp.answered}/${sp.total}`;
+        const sp = countScaleProgress(fb.scale), spEl = document.getElementById('pt-cur-scale-prog'), stEl = document.getElementById('pt-sticky-scale-prog');
+        if (spEl) spEl.textContent = `${sp.answered}/${sp.total}`; if (stEl) stEl.textContent = `${sp.answered}/${sp.total}`;
       }
       saveDraft(false); scheduleRemoteAutoSave(); updateFooterUI();
     }));
@@ -1099,8 +1100,8 @@ window.PatientUI = (function () {
           if (m) m.textContent = `${p.answered} de ${p.total} respondidas`;
           if (!p.missingIds.length) { bc.classList.add('is-complete'); const bn = bc.querySelector('.block-missing-banner'); if (bn) bn.remove(); }
         }
-        const sp = countScaleProgress(fb.scale), spEl = document.getElementById('pt-cur-scale-prog');
-        if (spEl) { spEl.textContent = `${sp.answered}/${sp.total}`; spEl.classList.toggle('badge-ok', sp.answered >= sp.total && sp.total > 0); }
+        const sp = countScaleProgress(fb.scale), spEl = document.getElementById('pt-cur-scale-prog'), stEl = document.getElementById('pt-sticky-scale-prog');
+        if (spEl) { spEl.textContent = `${sp.answered}/${sp.total}`; spEl.classList.toggle('badge-ok', sp.answered >= sp.total && sp.total > 0); } if (stEl) stEl.textContent = `${sp.answered}/${sp.total}`;
       }
       saveDraft(false); scheduleRemoteAutoSave(); updateFooterUI();
       // Opción A: avanzar suavemente solo en respuestas bajas; en respuestas altas quedarse quieto para facilitar ejemplos
@@ -1113,8 +1114,14 @@ window.PatientUI = (function () {
     const gc = document.getElementById('pt-general-comment'); if (gc) gc.addEventListener('input', () => { state.draft.comentarios._general = gc.value; state.dirtyRemote = true; saveDraft(false); scheduleRemoteAutoSave(); });
     document.querySelectorAll('[data-extra-cb]').forEach(cb => cb.addEventListener('change', () => { const r = ensureScaleResp(cb.getAttribute('data-extra-cb')), f = cb.getAttribute('data-field'), cur = Array.isArray(r[f]) ? r[f] : (r[f] ? [r[f]] : []); r[f] = cb.checked ? Array.from(new Set([...cur, cb.value])) : cur.filter(x => x !== cb.value); stampItem(cb.getAttribute('data-extra-cb'), f); saveDraft(false); scheduleRemoteAutoSave(); }));
     document.querySelectorAll('[data-extra-age]').forEach(inp => inp.addEventListener('input', () => { ensureScaleResp(inp.getAttribute('data-extra-age'))[inp.getAttribute('data-field')] = inp.value; stampItem(inp.getAttribute('data-extra-age'), inp.getAttribute('data-field')); saveDraft(false); scheduleRemoteAutoSave(); }));
-    document.querySelectorAll('[data-extra-age-unk]').forEach(cb => cb.addEventListener('change', () => { const s = cb.getAttribute('data-extra-age-unk'), f = cb.getAttribute('data-field'), inp = document.querySelector(`[data-extra-age="${s}"][data-field="${f}"]`); if (cb.checked) { ensureScaleResp(s)[f] = 'No sé'; if (inp) { inp.value = ''; inp.disabled = true; } } else { ensureScaleResp(s)[f] = ''; if (inp) inp.disabled = false; } saveDraft(false); scheduleRemoteAutoSave(); }));
-    document.querySelectorAll('[data-extra-sel]').forEach(sel => sel.addEventListener('change', () => { ensureScaleResp(sel.getAttribute('data-extra-sel'))[sel.getAttribute('data-field')] = sel.value; stampItem(sel.getAttribute('data-extra-sel'), sel.getAttribute('data-field')); saveDraft(false); scheduleRemoteAutoSave(); updateFooterUI(); }));
+    document.querySelectorAll('[data-extra-age-unk]').forEach(cb => cb.addEventListener('change', () => { const s = cb.getAttribute('data-extra-age-unk'), f = cb.getAttribute('data-field'), inp = document.querySelector(`[data-extra-age="${s}"][data-field="${f}"]`); if (cb.checked) { ensureScaleResp(s)[f] = 'No sé'; if (inp) { inp.value = ''; inp.disabled = true; } } else { ensureScaleResp(s)[f] = ''; if (inp) inp.disabled = false; } stampItem(s, f); saveDraft(false); scheduleRemoteAutoSave(); }));
+    document.querySelectorAll('[data-extra-sel]').forEach(sel => sel.addEventListener('change', () => {
+      const sid = sel.getAttribute('data-extra-sel'), f = sel.getAttribute('data-field');
+      ensureScaleResp(sid)[f] = sel.value; stampItem(sid, f);
+      const curSc = getActiveScale();
+      if (curSc && curSc.scale_id === sid) { const sp = countScaleProgress(curSc), spEl = document.getElementById('pt-cur-scale-prog'), stEl = document.getElementById('pt-sticky-scale-prog'); if (spEl) { spEl.textContent = `${sp.answered}/${sp.total}`; spEl.classList.toggle('badge-ok', sp.answered >= sp.total && sp.total > 0); } if (stEl) stEl.textContent = `${sp.answered}/${sp.total}`; }
+      saveDraft(false); scheduleRemoteAutoSave(); updateFooterUI();
+    }));
     document.querySelectorAll('[data-next-block]').forEach(btn => btn.addEventListener('click', () => advanceFromBlock(btn.getAttribute('data-next-block'), false)));
     document.querySelectorAll('[data-skip-block]').forEach(btn => btn.addEventListener('click', () => advanceFromBlock(btn.getAttribute('data-skip-block'), true)));
     document.getElementById('pt-btn-pause').addEventListener('click', handlePauseAndConfirm);

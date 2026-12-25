@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.9.0)
+ * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.9.1)
  */
 window.AppAPI = (function () {
   'use strict';
@@ -94,7 +94,7 @@ window.AppAPI = (function () {
     matricula: '',
     hcTitle: 'Informe de Evaluación Psicométrica',
     pacTitle: 'Informe de Devolución Clínica e Interconsulta',
-    hcIntroBase: 'Se presenta el informe cuantitativo de los instrumentos psicométricos administrados como complemento del proceso diagnóstico y del seguimiento clínico.',
+    hcIntroBase: 'Se sintetizan los resultados cuantitativos de los instrumentos psicométricos administrados en el marco del proceso clínico.',
     pacIntroBase: 'El presente informe sintetiza los resultados de las evaluaciones psicométricas realizadas en el marco del proceso clínico, con el propósito de documentar los hallazgos actuales y facilitar su integración en el seguimiento o en eventuales interconsultas.',
     methodNote: 'Las escalas psicométricas constituyen herramientas cuantitativas de apoyo y seguimiento; sus hallazgos no establecen un diagnóstico nosológico por sí solos y se interpretan integrados a la anamnesis longitudinal y el examen semiológico.',
     methodNoteAdapt: 'Algunos instrumentos incluidos corresponden a versiones estándar en español o adaptaciones lingüísticas al español rioplatense que no cuentan con baremos poblacionales argentinos específicos; sus puntajes deben ponderarse en función del contexto clínico.',
@@ -381,9 +381,10 @@ window.AppAPI = (function () {
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
     try {
-      const fetchOpts = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) };
+      const bodyStr = JSON.stringify(payload);
+      const fetchOpts = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: bodyStr };
       if (ctrl) fetchOpts.signal = ctrl.signal;
-      if (o.keepalive) fetchOpts.keepalive = true;
+      if (o.keepalive && bodyStr.length < 60000) fetchOpts.keepalive = true;
       const res = await fetch(window.APP_CONFIG.SCRIPT_URL.trim(), fetchOpts);
       const text = await res.text();
       let json;
@@ -412,7 +413,7 @@ window.AppAPI = (function () {
     const defs = [
       { scale_id: 'gad7', version: '1.2', titulo: 'GAD-7 — Ansiedad Generalizada', titulo_corto: 'GAD-7', grupo: 'Ansiedad', rol_destinatario: 'Paciente', orden: 10, scale_type: 'likert_0_3', legend_text: '0 = Nunca · 1 = Varios días · 2 = Más de la mitad · 3 = Casi todos los días', instrucciones: 'En las últimas 2 semanas...', blocks: synth('GAD-7', 7, 7), extra_fields: [] },
       { scale_id: 'phq9', version: '1.2', titulo: 'PHQ-9 — Depresión', titulo_corto: 'PHQ-9', grupo: 'Depresión', rol_destinatario: 'Paciente', orden: 20, scale_type: 'likert_0_3', legend_text: '0 = Nunca · 1 = Varios días · 2 = Más de la mitad · 3 = Casi todos los días', instrucciones: 'En las últimas 2 semanas...', blocks: synth('PHQ-9', 9, 9), extra_fields: [{ id: 'impacto', label: 'Impacto funcional:', type: 'select', options: ['Nada difícil', 'Algo difícil', 'Muy difícil', 'Extremadamente difícil'] }] },
-      { scale_id: 'isi', version: '1.2', titulo: 'ISI — Índice de Gravedad del Insomnio', titulo_corto: 'ISI', grupo: 'Sueño', rol_destinatario: 'Paciente', orden: 30, scale_type: 'isi_0_4', legend_text: '0 = Ninguno · 1 = Leve · 2 = Moderado · 3 = Grave · 4 = Muy grave', instrucciones: 'Últimas 2 semanas...', blocks: synth('ISI', 7, 7), extra_fields: [] },
+      { scale_id: 'isi', version: '1.2', titulo: 'ISI — Índice de Gravedad del Insomnio', titulo_corto: 'ISI', grupo: 'Sueño y cronotipo', rol_destinatario: 'Paciente', orden: 30, scale_type: 'isi_0_4', legend_text: '0 = Ninguno · 1 = Leve · 2 = Moderado · 3 = Grave · 4 = Muy grave', instrucciones: 'Últimas 2 semanas...', blocks: synth('ISI', 7, 7), extra_fields: [] },
       { scale_id: 'asrs_v11', version: '1.2', titulo: 'ASRS v1.1 — Autorreporte TDAH Adultos (OMS)', titulo_corto: 'ASRS v1.1', grupo: 'TDAH y Desconexión Cognitiva', rol_destinatario: 'Paciente', orden: 39, etapa_requerida: 'actual', scale_type: 'likert_0_4', option_labels: ['Nunca', 'Rara vez', 'A veces', 'A menudo', 'Muy a menudo'], legend_text: '0 = Nunca · 1 = Rara vez · 2 = A veces · 3 = A menudo · 4 = Muy a menudo', instrucciones: 'Últimos 6 meses...', blocks: synth('ASRS v1.1', 18, 6), extra_fields: [] },
       { scale_id: 'baars_infancia', version: '1.2', titulo: 'BAARS-IV — Infancia (5 a 12 años)', titulo_corto: 'BAARS Infancia', grupo: 'TDAH y Desconexión Cognitiva', rol_destinatario: 'Paciente', orden: 40, etapa_requerida: 'infancia', scale_type: 'likert_1_4', legend_text: '1 = Nunca o casi nunca · 2 = A veces · 3 = A menudo · 4 = Muy a menudo', instrucciones: 'Entre 5 y 12 años...', blocks: synth('BAARS Infancia', 18, 6), extra_fields: [{ id: 'ambitos', label: 'Ámbitos afectados:', type: 'checkboxes', options: ['Escuela', 'Hogar', 'Relaciones sociales'] }] },
       { scale_id: 'baars_actual', version: '1.2', titulo: 'BAARS-IV — Actual y SCT (últimos 6 meses)', titulo_corto: 'BAARS Actual', grupo: 'TDAH y Desconexión Cognitiva', rol_destinatario: 'Paciente', orden: 41, etapa_requerida: 'actual', scale_type: 'likert_1_4', legend_text: '1 = Nunca o casi nunca · 2 = A veces · 3 = A menudo · 4 = Muy a menudo', instrucciones: 'Últimos 6 meses...', blocks: synth('BAARS Actual', 27, 9), extra_fields: [{ id: 'edad_inicio', label: 'Edad de inicio:', type: 'age_input', allow_unknown: false }, { id: 'ambitos', label: 'Ámbitos:', type: 'checkboxes', options: ['Trabajo', 'Estudio', 'Hogar', 'Relaciones sociales'] }] },
@@ -432,7 +433,7 @@ window.AppAPI = (function () {
       { scale_id: 'raads_r', version: '1.3', titulo: 'RAADS-R — Escala Diagnóstica de Autismo Revisada', titulo_corto: 'RAADS-R', grupo: 'Espectro autista (TEA / CEA)', rol_destinatario: 'Paciente', orden: 62, scale_type: 'raads_0_3', legend_text: '0 = Nunca · 1 = Solo <16 · 2 = Solo ahora · 3 = Ahora y de joven', instrucciones: 'A lo largo de tu vida...', blocks: synth('RAADS-R', 80, 10), extra_fields: [] },
       { scale_id: 'cat_q', version: '1.3', titulo: 'CAT-Q — Rasgos de Camuflaje Autista', titulo_corto: 'CAT-Q', grupo: 'Espectro autista (TEA / CEA)', rol_destinatario: 'Paciente', orden: 63, scale_type: 'likert_1_7', legend_text: '1 = Totalmente en desacuerdo · 7 = Totalmente de acuerdo', instrucciones: 'Interacciones sociales...', blocks: synth('CAT-Q', 25, 5), extra_fields: [] },
       { scale_id: 'msi_bpd', version: '1.3', titulo: 'MSI-BPD — Tamizaje McLean para TLP', titulo_corto: 'MSI-BPD', grupo: 'Tamizajes diferenciales', rol_destinatario: 'Paciente', orden: 70, scale_type: 'yes_no', legend_text: 'Sí o No', instrucciones: 'Respondé Sí o No...', blocks: synth('MSI-BPD', 10, 5), extra_fields: [] },
-      { scale_id: 'pcl5', version: '1.3', titulo: 'PCL-5 — Lista de Verificación de TEPT (DSM-5)', titulo_corto: 'PCL-5', grupo: 'Tamizajes diferenciales', rol_destinatario: 'Paciente', orden: 71, scale_type: 'likert_0_4', option_labels: ['Nada', 'Un poco', 'Moderadamente', 'Bastante', 'Extremadamente'], legend_text: '0 = Nada · 4 = Extremadamente', instrucciones: 'Durante el último mes...', blocks: synth('PCL-5', 20, 5), extra_fields: [] },
+      { scale_id: 'pcl5', version: '1.3', titulo: 'PCL-5 — Lista de Verificación de TEPT (DSM-5)', titulo_corto: 'PCL-5', grupo: 'Trauma y regulación emocional', rol_destinatario: 'Paciente', orden: 71, scale_type: 'likert_0_4', option_labels: ['Nada', 'Un poco', 'Moderadamente', 'Bastante', 'Extremadamente'], legend_text: '0 = Nada · 4 = Extremadamente', instrucciones: 'Durante el último mes...', blocks: synth('PCL-5', 20, 5), extra_fields: [] },
       { scale_id: 'audit', version: '1.4', titulo: 'AUDIT — Consumo de Alcohol (OMS)', titulo_corto: 'AUDIT', grupo: 'Tamizajes diferenciales', rol_destinatario: 'Paciente', orden: 72, scale_type: 'likert_0_4', legend_text: '0 a 4 según frecuencia / cantidad', instrucciones: 'Durante el último año...', blocks: synth('AUDIT', 10, 5), extra_fields: [] },
       { scale_id: 'gsq', version: '1.4', titulo: 'GSQ — Cuestionario Sensorial de Glasgow', titulo_corto: 'GSQ', grupo: 'Espectro autista (TEA / CEA)', rol_destinatario: 'Paciente', orden: 64, scale_type: 'likert_0_4', legend_text: '0 = Nunca · 4 = Siempre', instrucciones: 'Perfil sensorial...', blocks: synth('GSQ', 42, 6), extra_fields: [] },
       { scale_id: 'ocir', version: '1.4', titulo: 'OCI-R — Inventario Obsesivo-Compulsivo Revisado', titulo_corto: 'OCI-R', grupo: 'TOC', rol_destinatario: 'Paciente', orden: 55, scale_type: 'likert_0_4', legend_text: '0 = Nada · 4 = Extremadamente', instrucciones: 'Último mes...', blocks: synth('OCI-R', 18, 9), extra_fields: [] },

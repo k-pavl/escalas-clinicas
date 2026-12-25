@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Pestaña Respuestas y Comentarios (v1.9.0)
+ * Escalas Clínicas — Pestaña Respuestas y Comentarios (v1.9.1)
  * - Orden clínico consistente (infancia → adultez → tamizajes → seguimiento).
  * - Jerarquía automática de allegados + ventana temporal configurable (±30 días por defecto;
  *   BAARS-IV Infancia siempre muestra todos los allegados con datos de niñez).
@@ -73,7 +73,7 @@ window.ResponsesUI = (function () {
         const matchingInf = listSource.filter(x => x.sub.respuestas && x.sub.respuestas[pd.infId]);
         if (!hasPac && !matchingInf.length) return;
         const participants = [];
-        if (hasPac) participants.push({ idx: 0, label: 'Paciente', dateStr: pacDateStr, sid: pd.pacId, resp: selPac.respuestas[pd.pacId], comm: selPac.comentarios || {} });
+        if (hasPac) participants.push({ idx: 0, label: 'Paciente', isNew: !!(selPac && selPac.fecha_envio && !String(selPac.revisado_en || '').trim()), dateStr: pacDateStr, sid: pd.pacId, resp: selPac.respuestas[pd.pacId], comm: selPac.comentarios || {} });
         matchingInf.forEach(x => participants.push({ idx: x.idx, label: x.label, dateStr: x.dateStr, sid: pd.infId, resp: x.sub.respuestas[pd.infId], comm: x.sub.comentarios || {} }));
         blocksHtml.push(renderUnifiedResponseCard(pd.title, participants, catMap[pd.pacId] || catMap[pd.infId]));
         return;
@@ -91,7 +91,7 @@ window.ResponsesUI = (function () {
       }
       consumedIds.add(sid);
       const participants = [];
-      if (selPac && selPac.respuestas && selPac.respuestas[sid]) participants.push({ idx: 0, label: 'Paciente', dateStr: pacDateStr, sid, resp: selPac.respuestas[sid], comm: selPac.comentarios || {} });
+      if (selPac && selPac.respuestas && selPac.respuestas[sid]) participants.push({ idx: 0, label: 'Paciente', isNew: !!(selPac && selPac.fecha_envio && !String(selPac.revisado_en || '').trim()), dateStr: pacDateStr, sid, resp: selPac.respuestas[sid], comm: selPac.comentarios || {} });
       winInfList.forEach(x => { if (x.sub.respuestas && x.sub.respuestas[sid]) participants.push({ idx: x.idx, label: x.label, dateStr: x.dateStr, sid, resp: x.sub.respuestas[sid], comm: x.sub.comentarios || {} }); });
       if (!participants.length) return;
       const c = catMap[sid]; blocksHtml.push(renderUnifiedResponseCard(c ? c.titulo : sid, participants, c));

@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Pestaña Configuración organizada en 5 subpestañas (v1.9.0)
+ * Escalas Clínicas — Pestaña Configuración organizada en 5 subpestañas (v1.9.1)
  * 1. General (tema, ventana temporal con allegados)
  * 2. Informes y PDF (encabezado, matrícula, firma/sello digital, textos base y orden de escalas)
  * 3. Mensajes (invitaciones predeterminadas y contención/urgencias)
@@ -241,7 +241,7 @@ window.SettingsUI = (function () {
                     </div>`).join('')}
                 </div>
                 <div style="display:flex;justify-content:flex-end;margin-top:10px;">
-                  <button type="button" class="btn btn-sm btn-primary" id="set-ord-save">Guardar orden</button>
+                  <span class="small muted" style="align-self:center;">Se guarda junto con «Guardar configuración de informes».</span>
                 </div>
               </div>
             </details>
@@ -455,9 +455,10 @@ window.SettingsUI = (function () {
     const bRepReset = document.getElementById('set-rep-reset');
     if (bRepReset) bRepReset.addEventListener('click', async () => {
       const cur = API.getReportConfig();
-      const resetCfg = { ...API.DEFAULT_REPORT_CONFIG, scaleOrder: cur.scaleOrder || API.DEFAULT_SCALE_ORDER.slice() };
-      try { await API.clinicianSaveReportConfig(resetCfg); if (state.data) state.data.report_config = resetCfg; showToast('Textos y encabezado restaurados.'); rerender(); }
-      catch (e) { showToast('Restaurado localmente.'); rerender(); }
+      const resetCfg = { ...cur, clinicianName: API.DEFAULT_REPORT_CONFIG.clinicianName, clinicianSubtitle: API.DEFAULT_REPORT_CONFIG.clinicianSubtitle, matricula: API.DEFAULT_REPORT_CONFIG.matricula, hcTitle: API.DEFAULT_REPORT_CONFIG.hcTitle, pacTitle: API.DEFAULT_REPORT_CONFIG.pacTitle, hcIntroBase: API.DEFAULT_REPORT_CONFIG.hcIntroBase, pacIntroBase: API.DEFAULT_REPORT_CONFIG.pacIntroBase, methodNote: API.DEFAULT_REPORT_CONFIG.methodNote, methodNoteAdapt: API.DEFAULT_REPORT_CONFIG.methodNoteAdapt };
+      const saved = API.saveReportConfigLocal(resetCfg);
+      try { await API.clinicianSaveReportConfig(saved); if (state.data) state.data.report_config = saved; showToast('Textos y encabezado restaurados (paquetes y preferencias conservados).'); rerender(); }
+      catch (e) { showToast('Textos restaurados localmente.'); rerender(); }
     });
 
     const iSig = document.getElementById('set-sig-file');

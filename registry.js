@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Registro Maestro Único y Utilidades Compartidas (v1.9.0)
+ * Escalas Clínicas — Registro Maestro Único y Utilidades Compartidas (v1.9.1)
  * Centraliza: orden maestro de Ghaemi, metadatos de 40 instrumentos, validación,
  * esc(), showToast(), getLocalIsoDate(), compareSemver() y createModal().
  */

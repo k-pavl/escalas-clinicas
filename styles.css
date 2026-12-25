@@ -1,33 +1,58 @@
 /* ============================================================================
- * ESCALAS CLÍNICAS — Hoja de estilos consolidada v1.9.0
+ * ESCALAS CLÍNICAS — Hoja de estilos consolidada v1.9.1
  * Estética editorial clínica (papel cálido #FAF9F6) + Modo Oscuro OLED (#000)
  * ============================================================================ */
 
 :root {
-  --bg: #FAF9F6;
-  --surface: #FFFFFF;
-  --surface-alt: #F3F5F8;
-  --border: #DCE2EA;
-  --border-strong: #B8C4D4;
-  --text: #1A2433;
-  --text-muted: #526074;
-  --text-subtle: #6E7C8F;
-  --primary: #1E3A5F;
-  --primary-hover: #162C49;
-  --primary-soft: #EBF2FA;
-  --accent: #0F766E;
-  --accent-soft: #E6F4F1;
-  --ok-bg: #E7F6EE;
-  --ok-text: #166534;
-  --warn-bg: #FEF4DB;
-  --warn-text: #92400E;
-  --alert-bg: #FCE8E8;
-  --alert-text: #991B1B;
+  --bg: #EFECE6;
+  --surface: #F8F7F4;
+  --surface-alt: #ECEAE4;
+  --border: #DCD8CE;
+  --border-strong: #C2BCB0;
+  --text: #2C3645;
+  --text-muted: #5C6778;
+  --text-subtle: #788394;
+  --primary: #345274;
+  --primary-hover: #294360;
+  --primary-soft: #E5ECF3;
+  --accent: #2D6E68;
+  --accent-soft: #E3F0EE;
+  --ok-bg: #E5EFE8;
+  --ok-text: #2B5B3E;
+  --warn-bg: #F5ECD9;
+  --warn-text: #7D5320;
+  --alert-bg: #F3E2E2;
+  --alert-text: #8C3B3B;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
   --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.07);
   --radius: 10px;
   --radius-sm: 6px;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --p0-bg: #E2EAF2; --p0-fg: #2B4766; --p0-soft: #ECF1F6; --p0-border: #4A6D91;
+  --p1-bg: #DFEEEC; --p1-fg: #255752; --p1-soft: #EAF3F2; --p1-border: #3D7D76;
+  --p2-bg: #EAE4F3; --p2-fg: #4F3A75; --p2-soft: #F1EDF7; --p2-border: #765FA1;
+  --p3-bg: #F3E6DE; --p3-fg: #7D4427; --p3-soft: #F7EFEA; --p3-border: #B36A45;
+  --p4-bg: #E1EDF3; --p4-fg: #27556E; --p4-soft: #EBF3F7; --p4-border: #467C99;
+  --p5-bg: #F2E4EC; --p5-fg: #783859; --p5-soft: #F7EEF3; --p5-border: #A65B82;
+  --p6-bg: #E7EFE0; --p6-fg: #445B2A; --p6-soft: #EFF4EA; --p6-border: #688247;
+  --sev-warn-bg: #F6EBD4;
+  --sev-warn-fg: #7A501B;
+  --sev-warn-bd: #CCA052;
+  --sev-alert-bg: #F2DFDF;
+  --sev-alert-fg: #873636;
+  --sev-alert-bd: #C47171;
+  --ch-p0: #4A6D91;
+  --ch-p1: #3D7D76;
+  --ch-p2: #765FA1;
+  --ch-p3: #B36A45;
+  --ch-p4: #467C99;
+  --ch-p5: #A65B82;
+  --ch-p6: #688247;
+  --ch-ok: #467A5E;
+  --ch-warn: #B07C35;
+  --ch-alert: #A94B4B;
+  --ch-muted: #7B8696;
+  --pt-scale: 1;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -674,10 +699,6 @@ button, input, select, textarea {
 .hidden { display: none !important; }
 
 /* Responsive */
-@media (max-width: 880px) {
-  .clinician-layout { grid-template-columns: 1fr; }
-  .sidebar-card { position: static; max-height: none; }
-}
 
 @media (max-width: 560px) {
   .opt-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -732,28 +753,53 @@ button, input, select, textarea {
    EXTENSIONES v1.1.0 — NAVEGACIÓN, CALENDARIO, MANUAL, DIVA-5, PACIENTE
    ============================================================================ */
 body.theme-dark {
-  --bg: #000000;
-  --surface: #0C0F14;
-  --surface-alt: #131820;
-  --border: #222A35;
-  --border-strong: #344050;
-  --text: #E5EAF0;
-  --text-muted: #9BA7B8;
-  --text-subtle: #788496;
-  --primary: #6D93BE;
-  --primary-hover: #83A7CF;
-  --primary-soft: #132030;
-  --accent: #4DA39B;
-  --accent-soft: #0E2624;
-  --ok-bg: #0D261A;
-  --ok-text: #6EE7B7;
-  --warn-bg: #291E0B;
-  --warn-text: #FCD34D;
-  --alert-bg: #2B1215;
-  --alert-text: #FCA5A5;
+  --bg: #161A20;
+  --surface: #1E242D;
+  --surface-alt: #252C37;
+  --border: #2F3846;
+  --border-strong: #414E61;
+  --text: #CFD6E0;
+  --text-muted: #93A0B2;
+  --text-subtle: #748194;
+  --primary: #7FA0C4;
+  --primary-hover: #94B2D2;
+  --primary-soft: #223042;
+  --accent: #63A39C;
+  --accent-soft: #1D3331;
+  --ok-bg: #1C2E26;
+  --ok-text: #86C2A3;
+  --warn-bg: #31281B;
+  --warn-text: #D9B472;
+  --alert-bg: #352124;
+  --alert-text: #D68F8F;
   --shadow-sm: none;
   --shadow-md: none;
+  --p0-bg: #243345; --p0-fg: #AEC6DF; --p0-soft: #1F2A38; --p0-border: #7697BA;
+  --p1-bg: #1E3432; --p1-fg: #99C9C3; --p1-soft: #1C2B2A; --p1-border: #629E97;
+  --p2-bg: #2C253B; --p2-fg: #C0B0DF; --p2-soft: #252032; --p2-border: #937EC0;
+  --p3-bg: #38271F; --p3-fg: #DBB097; --p3-soft: #2D221C; --p3-border: #BF8262;
+  --p4-bg: #1E313D; --p4-fg: #9BC4DB; --p4-soft: #1B2933; --p4-border: #679BB8;
+  --p5-bg: #36232E; --p5-fg: #D6A5BF; --p5-soft: #2C1E26; --p5-border: #B8769A;
+  --p6-bg: #26311F; --p6-fg: #B3C997; --p6-soft: #212A1C; --p6-border: #85A362;
+  --sev-warn-bg: #362B1A;
+  --sev-warn-fg: #DFBE7E;
+  --sev-warn-bd: #8C6C35;
+  --sev-alert-bg: #3B2226;
+  --sev-alert-fg: #DC9898;
+  --sev-alert-bd: #965252;
+  --ch-p0: #7A9EC4;
+  --ch-p1: #67A69F;
+  --ch-p2: #9A86C4;
+  --ch-p3: #C48766;
+  --ch-p4: #6EA1BD;
+  --ch-p5: #BF7FA1;
+  --ch-p6: #8BA86A;
+  --ch-ok: #71A88A;
+  --ch-warn: #CCA058;
+  --ch-alert: #C47171;
+  --ch-muted: #828FA1;
 }
+
 body.theme-dark .btn-primary,
 body.theme-dark .btn-accent { color: #05080C; }
 
@@ -1181,39 +1227,6 @@ body.theme-dark .yn-pill.active-yes { color: #05080C; }
 /* ============================================================================
    v1.2.0 — REDISEÑO MÓVIL REAL, TARJETAS UNIFORMES, ACORDEONES Y SEMÁFORO
    ============================================================================ */
-:root {
-  --p0-bg: #1E3A5F; --p0-fg: #FFFFFF; --p0-soft: #EBF2FA; --p0-border: #1E3A5F;
-  --p1-bg: #0F766E; --p1-fg: #FFFFFF; --p1-soft: #E6F6F4; --p1-border: #0F766E;
-  --p2-bg: #6D28D9; --p2-fg: #FFFFFF; --p2-soft: #F3EEFF; --p2-border: #6D28D9;
-  --p3-bg: #C2410C; --p3-fg: #FFFFFF; --p3-soft: #FFF1E8; --p3-border: #C2410C;
-  --p4-bg: #0369A1; --p4-fg: #FFFFFF; --p4-soft: #E8F5FE; --p4-border: #0369A1;
-  --p5-bg: #BE185D; --p5-fg: #FFFFFF; --p5-soft: #FCEBF3; --p5-border: #BE185D;
-  --p6-bg: #3F6212; --p6-fg: #FFFFFF; --p6-soft: #EFF7E4; --p6-border: #3F6212;
-
-  --sev-warn-bg: #FEF3C7;
-  --sev-warn-fg: #78350F;
-  --sev-warn-bd: #F59E0B;
-  --sev-alert-bg: #FEE2E2;
-  --sev-alert-fg: #991B1B;
-  --sev-alert-bd: #EF4444;
-}
-
-body.theme-dark {
-  --p0-bg: #6D93BE; --p0-fg: #05080C; --p0-soft: #132030; --p0-border: #6D93BE;
-  --p1-bg: #4DA39B; --p1-fg: #05080C; --p1-soft: #0E2624; --p1-border: #4DA39B;
-  --p2-bg: #A78BFA; --p2-fg: #090514; --p2-soft: #22163B; --p2-border: #A78BFA;
-  --p3-bg: #FB923C; --p3-fg: #140802; --p3-soft: #311709; --p3-border: #FB923C;
-  --p4-bg: #38BDF8; --p4-fg: #041019; --p4-soft: #0C2333; --p4-border: #38BDF8;
-  --p5-bg: #F472B6; --p5-fg: #18050E; --p5-soft: #331022; --p5-border: #F472B6;
-  --p6-bg: #A3E635; --p6-fg: #0C1403; --p6-soft: #1B2809; --p6-border: #A3E635;
-
-  --sev-warn-bg: #3D2B07;
-  --sev-warn-fg: #FDE68A;
-  --sev-warn-bd: #B45309;
-  --sev-alert-bg: #3F1117;
-  --sev-alert-fg: #FCA5A5;
-  --sev-alert-bd: #DC2626;
-}
 
 .lic-badge {
   display: inline-flex;
@@ -1410,7 +1423,8 @@ body.theme-dark .rubric-btn.selected { color: #05080C; }
   body:not(.mobile-detail-open) .clinician-layout .patient-detail-pane { display: none; }
   .mobile-back-btn { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 10px; }
 
-  .charts-grid, .settings-grid, .form-grid,   .card { padding: 13px 12px; margin-bottom: 12px; }
+  .settings-grid, .form-grid { grid-template-columns: 1fr; }
+  .card { padding: 13px 12px; margin-bottom: 12px; }
   .disorder-body { padding: 10px; }
   .scale-result-card { padding: 12px; }
   .tabs-bar { gap: 4px; padding-bottom: 4px; margin-bottom: 12px; }
@@ -1550,110 +1564,10 @@ html:has(body.theme-dark) {
    v1.4.0 — PALETA ERGONÓMICA DE MENOR CONTRASTE (CLARO PAPEL MATE + OSCURO PIZARRA)
    + CHIPS DE GRÁFICOS + ESTADOS DE ASIGNACIÓN + REPORTES PDF
    ============================================================================ */
-:root {
-  --bg: #EFECE6;
-  --surface: #F8F7F4;
-  --surface-alt: #ECEAE4;
-  --border: #DCD8CE;
-  --border-strong: #C2BCB0;
-  --text: #2C3645;
-  --text-muted: #5C6778;
-  --text-subtle: #788394;
-
-  --primary: #345274;
-  --primary-hover: #294360;
-  --primary-soft: #E5ECF3;
-  --accent: #2D6E68;
-  --accent-soft: #E3F0EE;
-
-  --ok-bg: #E5EFE8;
-  --ok-text: #2B5B3E;
-  --warn-bg: #F5ECD9;
-  --warn-text: #7D5320;
-  --alert-bg: #F3E2E2;
-  --alert-text: #8C3B3B;
-
-  --p0-bg: #E2EAF2; --p0-fg: #2B4766; --p0-soft: #ECF1F6; --p0-border: #4A6D91;
-  --p1-bg: #DFEEEC; --p1-fg: #255752; --p1-soft: #EAF3F2; --p1-border: #3D7D76;
-  --p2-bg: #EAE4F3; --p2-fg: #4F3A75; --p2-soft: #F1EDF7; --p2-border: #765FA1;
-  --p3-bg: #F3E6DE; --p3-fg: #7D4427; --p3-soft: #F7EFEA; --p3-border: #B36A45;
-  --p4-bg: #E1EDF3; --p4-fg: #27556E; --p4-soft: #EBF3F7; --p4-border: #467C99;
-  --p5-bg: #F2E4EC; --p5-fg: #783859; --p5-soft: #F7EEF3; --p5-border: #A65B82;
-  --p6-bg: #E7EFE0; --p6-fg: #445B2A; --p6-soft: #EFF4EA; --p6-border: #688247;
-
-  --sev-warn-bg: #F6EBD4;
-  --sev-warn-fg: #7A501B;
-  --sev-warn-bd: #CCA052;
-  --sev-alert-bg: #F2DFDF;
-  --sev-alert-fg: #873636;
-  --sev-alert-bd: #C47171;
-
-  --ch-p0: #4A6D91;
-  --ch-p1: #3D7D76;
-  --ch-p2: #765FA1;
-  --ch-p3: #B36A45;
-  --ch-p4: #467C99;
-  --ch-p5: #A65B82;
-  --ch-p6: #688247;
-  --ch-ok: #467A5E;
-  --ch-warn: #B07C35;
-  --ch-alert: #A94B4B;
-  --ch-muted: #7B8696;
-}
 
 html.theme-dark,
 html:has(body.theme-dark) {
   background: #161A20;
-}
-body.theme-dark {
-  --bg: #161A20;
-  --surface: #1E242D;
-  --surface-alt: #252C37;
-  --border: #2F3846;
-  --border-strong: #414E61;
-  --text: #CFD6E0;
-  --text-muted: #93A0B2;
-  --text-subtle: #748194;
-
-  --primary: #7FA0C4;
-  --primary-hover: #94B2D2;
-  --primary-soft: #223042;
-  --accent: #63A39C;
-  --accent-soft: #1D3331;
-
-  --ok-bg: #1C2E26;
-  --ok-text: #86C2A3;
-  --warn-bg: #31281B;
-  --warn-text: #D9B472;
-  --alert-bg: #352124;
-  --alert-text: #D68F8F;
-
-  --p0-bg: #243345; --p0-fg: #AEC6DF; --p0-soft: #1F2A38; --p0-border: #7697BA;
-  --p1-bg: #1E3432; --p1-fg: #99C9C3; --p1-soft: #1C2B2A; --p1-border: #629E97;
-  --p2-bg: #2C253B; --p2-fg: #C0B0DF; --p2-soft: #252032; --p2-border: #937EC0;
-  --p3-bg: #38271F; --p3-fg: #DBB097; --p3-soft: #2D221C; --p3-border: #BF8262;
-  --p4-bg: #1E313D; --p4-fg: #9BC4DB; --p4-soft: #1B2933; --p4-border: #679BB8;
-  --p5-bg: #36232E; --p5-fg: #D6A5BF; --p5-soft: #2C1E26; --p5-border: #B8769A;
-  --p6-bg: #26311F; --p6-fg: #B3C997; --p6-soft: #212A1C; --p6-border: #85A362;
-
-  --sev-warn-bg: #362B1A;
-  --sev-warn-fg: #DFBE7E;
-  --sev-warn-bd: #8C6C35;
-  --sev-alert-bg: #3B2226;
-  --sev-alert-fg: #DC9898;
-  --sev-alert-bd: #965252;
-
-  --ch-p0: #7A9EC4;
-  --ch-p1: #67A69F;
-  --ch-p2: #9A86C4;
-  --ch-p3: #C48766;
-  --ch-p4: #6EA1BD;
-  --ch-p5: #BF7FA1;
-  --ch-p6: #8BA86A;
-  --ch-ok: #71A88A;
-  --ch-warn: #CCA058;
-  --ch-alert: #C47171;
-  --ch-muted: #828FA1;
 }
 body.theme-dark .btn-primary,
 body.theme-dark .btn-accent { color: #131820; }
@@ -1810,7 +1724,6 @@ html, body { overflow-x: hidden; max-width: 100%; }
    v1.6.0 — SINCRONIZAR ESCALAS + HORA, NOVEDADES, MODAL 4 BLOQUES,
    GRUPOS COLAPSABLES ALFABÉTICOS, RECORDAR CLAVE Y TIPOGRAFÍA PC + A-/A+
    ============================================================================ */
-:root { --pt-scale: 1; }
 
 /* Botón Sincronizar escalas + última actualización en topbar */
 .sync-wrap {
@@ -2710,4 +2623,92 @@ body.theme-dark .subtab-btn.active { color: #131820; }
   border: 1px solid var(--border-strong);
   font-size: 0.83rem;
   line-height: 1.45;
+}
+
+
+/* ============================================================================
+   v1.9.1 — LAYOUT UNIFICADO, C-SSRS, EVOLUCIÓN INTEGRADA, PRINT LIMPIO, A11Y
+   ============================================================================ */
+.settings-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.pkg-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.neg-scales-body { grid-template-columns: 1fr; }
+.modal-card { max-height: 90dvh; }
+.modal-card-sticky-foot { max-height: 92dvh; }
+
+/* Pestaña unificada Resultados y evolución */
+.res-controls-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.res-ctrl-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.evo-filter-pills { display: inline-flex; background: var(--surface-alt); border: 1px solid var(--border); border-radius: 999px; padding: 2px; gap: 2px; }
+.evo-filter-btn { border: none; background: transparent; color: var(--text-muted); font-size: 0.8rem; font-weight: 700; padding: 5px 12px; border-radius: 999px; cursor: pointer; min-height: 32px; }
+.evo-filter-btn.active { background: var(--primary); color: #fff; }
+.dq-evo-tag { font-size: 0.72rem; opacity: 0.8; margin-left: 2px; font-weight: 800; }
+
+.card-mode-tabs { display: inline-flex; gap: 4px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: 8px; padding: 3px; margin: 8px 0 10px; }
+.card-mode-btn { border: none; background: transparent; color: var(--text-muted); font-size: 0.78rem; font-weight: 700; padding: 5px 11px; border-radius: 6px; cursor: pointer; }
+.card-mode-btn.active { background: var(--surface); color: var(--primary); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1); }
+.evo-delta-pill { font-size: 0.72rem; padding: 2px 8px; }
+.evo-panel-inner { display: flex; flex-direction: column; gap: 10px; }
+.evo-hist-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.evo-hist-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-alt); font-size: 0.82rem; text-align: left; width: 100%; color: var(--text); }
+button.evo-hist-row.is-clickable { cursor: pointer; font-family: inherit; }
+button.evo-hist-row.is-clickable:hover { border-color: var(--primary); background: var(--primary-soft); }
+
+/* Franja categórica C-SSRS (4 peldaños) */
+.cssrs-ladder { margin-top: 8px; }
+.cssrs-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.cssrs-step { display: flex; align-items: center; gap: 6px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-alt); color: var(--text-muted); font-size: 0.78rem; font-weight: 600; }
+.cssrs-step-dot { width: 20px; height: 20px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 800; background: var(--border); color: var(--text); flex-shrink: 0; }
+.cssrs-step.is-passed { opacity: 0.7; }
+.cssrs-step.is-active.step-ok { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.cssrs-step.is-active.step-ok .cssrs-step-dot { background: var(--ok); color: #fff; }
+.cssrs-step.is-active.step-warn { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+.cssrs-step.is-active.step-warn .cssrs-step-dot { background: var(--warn); color: #fff; }
+.cssrs-step.is-active.step-alert, .cssrs-step.is-active.step-alert-strong { background: var(--danger-bg); border-color: var(--danger); color: var(--danger); font-weight: 800; }
+.cssrs-step.is-active.step-alert .cssrs-step-dot, .cssrs-step.is-active.step-alert-strong .cssrs-step-dot { background: var(--danger); color: #fff; }
+.cssrs-items-line { margin-top: 7px; font-size: 0.8rem; color: var(--text-muted); }
+
+/* Cabecera compacta de Escalas / Manual */
+.manual-top-card { padding: 14px 16px; }
+.manual-top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.manual-filter-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.manual-area-pills { flex: 1 1 280px; }
+
+/* Print unificado: viñetas anidadas + mini-tablas con título afuera arriba */
+.print-modality-group { margin-bottom: 10px; }
+.print-modality-title { font-weight: 700; font-size: 9.6pt; color: #1E3A5F; margin-bottom: 4px; }
+.print-bullet-list { margin: 0 0 4px 18px; padding: 0; font-size: 9.2pt; line-height: 1.45; }
+.print-bullet-list > li { margin-bottom: 4px; }
+.print-subbullet-list { margin: 3px 0 4px 18px; padding: 0; list-style-type: circle; font-size: 8.9pt; }
+.print-subbullet-list > li { margin-bottom: 2px; }
+.print-cut-hint { color: #526071; font-size: 8.4pt; }
+.print-minitable-wrap { margin-bottom: 12px; break-inside: avoid; page-break-inside: avoid; }
+.print-minitable-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; padding-bottom: 2px; border-bottom: 1px solid #cbd5e1; }
+.print-minitable-title { font-weight: 700; font-size: 9.5pt; color: #1E3A5F; }
+.print-minitable-meta { font-size: 8.3pt; color: #526071; }
+.print-minitable { margin-top: 0; }
+
+/* Accesibilidad: foco visible y movimiento reducido */
+:focus-visible { outline: 2.5px solid var(--primary); outline-offset: 2px; }
+button:focus-visible, .btn:focus-visible, .tab-btn:focus-visible, .subtab-btn:focus-visible { outline: 2.5px solid var(--primary); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Responsive móvil unificado (<=820px y <=480px) */
+@media (max-width: 820px) {
+  .topbar { padding: 0; }
+  .topbar-inner { padding: 8px 12px; }
+  .diva-sticky-bar { top: 52px; }
+  body.mode-patient .container { padding: 12px 10px 126px; }
+  .tabs-bar .tab-btn, .subtabs-bar .subtab-btn { min-height: 36px; }
+  .manual-area-pills { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; width: 100%; }
+  .manual-area-pills .subtab-btn { flex: 0 0 auto; white-space: nowrap; }
+  .manual-filter-row .input { max-width: 100% !important; width: 100%; }
+  .cssrs-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settings-grid, .pkg-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  body.mode-patient .sticky-footer-inner { flex-wrap: wrap; gap: 6px; }
+  body.mode-patient .sticky-footer-inner > .progress-wrap,
+  body.mode-patient .sticky-footer-inner > div:first-child { flex: 1 1 100%; }
 }

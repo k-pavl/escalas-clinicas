@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Manual de Escalas (40 instrumentos) y Ventanas de Ayuda (?) (v1.9.0)
+ * Escalas Clínicas — Manual de Escalas (40 instrumentos) y Ventanas de Ayuda (?) (v1.9.1)
  * - Puntos de corte presentados con cada rango en una línea independiente.
  * - Licencia mostrada únicamente como texto simple al desplegar la ficha (sin etiquetas de color ni filtro).
  * - Apertura exclusiva tipo acordeón: abrir una escala cierra automáticamente las demás.
@@ -598,18 +598,6 @@ window.ManualUI = (function () {
   function renderManualTab() {
     const _ord = (window.AppAPI && window.AppAPI.DEFAULT_SCALE_ORDER) || [];
     return `
-      <div class="card">
-        <div class="card-header" style="margin-bottom:10px;">
-          <div>
-            <h3 class="card-title">Manual técnico (${ENTRIES.length} instrumentos)</h3>
-            <p class="card-desc">Organizado según jerarquía diagnóstica clínica. Tocá cualquier patología o escala para desplegar.</p>
-          </div>
-          <input type="search" id="manual-search" class="input" placeholder="Buscar escala, síntoma o corte..." style="max-width:260px;">
-        </div>
-        <div class="subtabs-bar" id="manual-area-tabs" role="tablist">
-          ${AREA_TABS.map(t => `<button type="button" class="subtab-btn ${activeArea === t.id ? 'active' : ''}" data-manual-area="${esc(t.id)}">${esc(t.label)}</button>`).join('')}
-        </div>
-      </div>
       <div id="manual-groups-wrap">
         ${GROUPS_ORDER.map(g => {
           const list = ENTRIES.filter(e => e.grupo === g).sort((a, b) => (_ord.indexOf(a.key) === -1 ? 999 : _ord.indexOf(a.key)) - (_ord.indexOf(b.key) === -1 ? 999 : _ord.indexOf(b.key)));
@@ -722,8 +710,7 @@ window.ManualUI = (function () {
       existingPkg.scales.forEach(s => { checkedMap[s] = true; });
     }
 
-    const modal = document.createElement('div');
-    modal.className = 'modal-backdrop';
+    const _mWrap = window.AppRegistry.createModal({}); const modal = _mWrap.el;
 
     const grpRank = g => {
       const i = GROUPS_ORDER.indexOf(g);
@@ -758,7 +745,7 @@ window.ManualUI = (function () {
                 return `<details class="assign-group-acc" ${selCnt > 0 ? 'open' : ''}>
                   <summary>
                     <span>${esc(dispTitle)} <span class="small muted">(${items.length})</span></span>
-                    <span class="assign-group-badge ${selCnt > 0 ? '' : 'hidden'}" data-pk-gcnt="${esc(g)}">${selCnt} selec.</span>
+                    <span class="assign-group-badge ${selCnt > 0 ? '' : 'hidden'}" data-pk-gcnt="${esc(g)}">${selCnt} seleccionadas</span>
                   </summary>
                   <div class="assign-group-body">
                     ${items.map(c => {
@@ -785,13 +772,13 @@ window.ManualUI = (function () {
           const items = filtered.filter(c => (c.grupo || 'Otras') === g);
           const cnt = items.filter(c => !!checkedMap[c.scale_id]).length;
           const b = modal.querySelector(`[data-pk-gcnt="${CSS.escape ? CSS.escape(g) : g.replace(/"/g, '\"')}"]`);
-          if (b) { b.textContent = `${cnt} selec.`; b.classList.toggle('hidden', cnt === 0); }
+          if (b) { b.textContent = `${cnt} seleccionadas`; b.classList.toggle('hidden', cnt === 0); }
         });
       };
       updCount();
 
-      modal.querySelector('#pk-x').addEventListener('click', () => modal.remove());
-      modal.querySelector('#pk-cancel').addEventListener('click', () => modal.remove());
+      modal.querySelector('#pk-x').addEventListener('click', () => _mWrap.close());
+      modal.querySelector('#pk-cancel').addEventListener('click', () => _mWrap.close());
       modal.querySelector('#pk-name').addEventListener('input', e => { nameVal = e.target.value; });
       modal.querySelector('#pk-rol').addEventListener('change', e => {
         rol = e.target.value;
@@ -837,26 +824,35 @@ window.ManualUI = (function () {
         } catch (e) {
           if (callbacks && callbacks.showToast) callbacks.showToast('Paquete guardado localmente.');
         }
-        modal.remove();
+        _mWrap.close();
         if (callbacks && callbacks.rerender) callbacks.rerender();
       });
     }
 
-    document.body.appendChild(modal);
-    modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
     renderModal();
   }
 
   function renderPage(state) {
     return `
       <main class="container-wide">
-        <div class="card" style="padding-bottom:12px;">
-          <h2 class="card-title">Escalas</h2>
-          <p class="card-desc">Referencia técnica de instrumentos y paquetes guardados para asignar rápidamente.</p>
-          <div class="subtabs-bar" style="margin-top:12px;" role="tablist">
-            <button type="button" class="subtab-btn ${activeSubTab === 'manual' ? 'active' : ''}" data-scales-subtab="manual">Manual técnico (${ENTRIES.length})</button>
-            <button type="button" class="subtab-btn ${activeSubTab === 'paquetes' ? 'active' : ''}" data-scales-subtab="paquetes">Paquetes de escalas</button>
+        <div class="card manual-top-card">
+          <div class="manual-top-row">
+            <div>
+              <h2 class="card-title">Escalas</h2>
+              <p class="card-desc">Manual técnico (${ENTRIES.length} instrumentos) y paquetes guardados para asignar.</p>
+            </div>
+            <div class="subtabs-bar" role="tablist">
+              <button type="button" class="subtab-btn ${activeSubTab === 'manual' ? 'active' : ''}" data-scales-subtab="manual">Manual técnico</button>
+              <button type="button" class="subtab-btn ${activeSubTab === 'paquetes' ? 'active' : ''}" data-scales-subtab="paquetes">Paquetes de escalas</button>
+            </div>
           </div>
+          ${activeSubTab === 'manual' ? `
+            <div class="manual-filter-row">
+              <input type="search" id="manual-search" class="input" placeholder="Buscar escala, síntoma o corte..." style="max-width:280px;">
+              <div class="subtabs-bar manual-area-pills" id="manual-area-tabs" role="tablist">
+                ${AREA_TABS.map(t => `<button type="button" class="subtab-btn ${activeArea === t.id ? 'active' : ''}" data-manual-area="${esc(t.id)}">${esc(t.label)}</button>`).join('')}
+              </div>
+            </div>` : ''}
         </div>
         ${activeSubTab === 'paquetes' ? renderPackagesTab(state) : renderManualTab()}
       </main>`;

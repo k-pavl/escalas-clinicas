@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Motor Unificado de Escalas Heteroadministradas en Consulta (v1.9.0)
+ * Escalas Clínicas — Motor Unificado de Escalas Heteroadministradas en Consulta (v1.9.1)
  * Soporta: DIVA-5, C-SSRS, MADRS, YMRS, Bipolarity Index (BI), Y-BOCS y FAST.
  */
 window.InterviewUI = (function () {

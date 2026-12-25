@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Motor Normativo Desacoplado (v1.9.0)
+ * Escalas Clínicas — Motor Normativo Desacoplado (v1.9.1)
  * Preparado para integrar tablas de percentiles oficiales (BAARS-IV, BDEFS-LF, BFIS-LF)
  * por rango etario y baremo (Combinado / Femenino / Masculino) sin alterar scoring.js.
  */
