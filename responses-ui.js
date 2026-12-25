@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Pestaña Respuestas y Comentarios (v1.5.1)
+ * Escalas Clínicas — Pestaña Respuestas y Comentarios (v1.8.0)
  * - Orden clínico consistente (infancia → adultez → tamizajes → seguimiento).
  * - Jerarquía automática de allegados + ventana temporal configurable (±30 días por defecto;
  *   BAARS-IV Infancia siempre muestra todos los allegados con datos de niñez).
@@ -8,10 +8,16 @@
 window.ResponsesUI = (function () {
   'use strict';
   const CLINICAL_SCALE_ORDER = [
+    'mdq', 'hcl32', 'bsds',
+    'phq9',
+    'isi', 'ess', 'rmeq',
+    'gad7', 'spin', 'pdss_sr',
+    'ocir',
+    'pcl5', 'itq', 'ders_sf',
+    'raads14', 'aq50', 'raads_r', 'cat_q', 'gsq',
     'asrs_v11', 'wurs25', 'baars_infancia', 'baars_actual', 'aci_cds', 'bdefs_lf', 'bfis_lf',
-    'raads14', 'aq50', 'raads_r', 'cat_q', 'gsq', 'mdq', 'hcl32', 'bsds',
-    'phq9', 'gad7', 'spin', 'pdss_sr', 'ocir', 'isi', 'rmeq', 'ess',
-    'pcl5', 'itq', 'ders_sf', 'msi_bpd', 'audit', 'dast10', 'bes', 'who5', 'fibser', 'salsex'
+    'audit', 'dast10', 'msi_bpd', 'bes',
+    'who5', 'fibser', 'salsex'
   ];
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function pStyleTag(idx) { const k = idx % 7; return `background:var(--p${k}-bg);color:var(--p${k}-fg);`; }
@@ -105,7 +111,7 @@ window.ResponsesUI = (function () {
     if (selPac && selPac.comentarios && selPac.comentarios._general) genComms.push({ idx: 0, label: 'Paciente', text: selPac.comentarios._general });
     winInfList.forEach(x => { if (x.sub.comentarios && x.sub.comentarios._general) genComms.push({ idx: x.idx, label: x.label, text: x.sub.comentarios._general }); });
     return `
-      ${(pacSubs.length > 1 || excludedCount > 0 || includeAll) ? `<div class="card toolbar-card" style="padding:12px 16px;">${pacSubs.length > 1 ? `<div class="results-toolbar-left"><label class="small muted" for="sel-sub-resp"><strong>Toma del paciente:</strong></label><select id="sel-sub-resp" class="select toolbar-select">${pacSubs.map(s => `<option value="${esc(s.token)}" ${selPac && s.token === selPac.token ? 'selected' : ''}>${S.formatDateAR(s.fecha_envio)}</option>`).join('')}</select></div>` : ''}${(excludedCount > 0 || includeAll) && infSubs.length ? `<div class="window-filter-bar" style="${pacSubs.length > 1 ? 'margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);' : ''}"><label class="window-toggle-label"><input type="checkbox" id="chk-include-all-dates" ${includeAll ? 'checked' : ''}><span>Incluir allegados de otras fechas${excludedCount ? ` (${excludedCount} fuera de ±${windowDays} días)` : ''}</span></label><span class="small muted">BAARS-IV Infancia siempre muestra todos los allegados de infancia.</span></div>` : ''}</div>` : ''}
+      ${(pacSubs.length > 1 || excludedCount > 0 || includeAll) ? `<div class="card toolbar-card" style="padding:12px 16px;">${pacSubs.length > 1 ? `<div class="results-toolbar-left"><label class="small muted" for="sel-sub-resp"><strong>Toma del paciente:</strong></label><select id="sel-sub-resp" class="select toolbar-select">${pacSubs.map(s => `<option value="${esc(s.token)}" ${selPac && s.token === selPac.token ? 'selected' : ''}>${S.formatDateAR(s.fecha_envio)}${!String(s.revisado_en || '').trim() ? ' · Nueva' : ''}</option>`).join('')}</select></div>` : ''}${(excludedCount > 0 || includeAll) && infSubs.length ? `<div class="window-filter-bar" style="${pacSubs.length > 1 ? 'margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);' : ''}"><label class="window-toggle-label"><input type="checkbox" id="chk-include-all-dates" ${includeAll ? 'checked' : ''}><span>Incluir allegados de otras fechas${excludedCount ? ` (${excludedCount} fuera de ±${windowDays} días)` : ''}</span></label><span class="small muted">BAARS-IV Infancia siempre muestra todos los allegados de infancia.</span></div>` : ''}</div>` : ''}
       <div class="card-subtle" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;"><span class="small muted">Escalas colapsadas por defecto, en orden clínico. Los comentarios aparecen debajo de cada pregunta.</span><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><span class="score-chip sev-warn" style="font-size:0.72rem;min-width:auto;padding:2px 8px;">Ámbar: precaución</span><span class="score-chip sev-alert" style="font-size:0.72rem;min-width:auto;padding:2px 8px;">Terracota: mayor gravedad</span></div></div>
       ${genComms.length ? `<div class="card">${genComms.map(g => `<div class="resp-comment-item" style="${pStyleBorder(g.idx)};margin-bottom:6px;"><span class="p-tag-inline" style="${pStyleTag(g.idx)}">${esc(g.label)} (general)</span>${esc(g.text)}</div>`).join('')}</div>` : ''}
       ${blocksHtml.join('')}`;

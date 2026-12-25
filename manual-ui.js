@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Manual de Escalas (40 instrumentos) y Ventanas de Ayuda (?) (v1.7.0)
+ * Escalas Clínicas — Manual de Escalas (40 instrumentos) y Ventanas de Ayuda (?) (v1.8.0)
  * - Puntos de corte presentados con cada rango en una línea independiente.
  * - Licencia mostrada únicamente como texto simple al desplegar la ficha (sin etiquetas de color ni filtro).
  * - Apertura exclusiva tipo acordeón: abrir una escala cierra automáticamente las demás.
@@ -478,6 +478,49 @@ window.ManualUI = (function () {
     }
   ];
 
+  const CARD_META = {
+    bipolarity_index: { modType: 'hetero',   modLabel: 'Heteroadministrada · En consulta', items: '5 dominios ponderados',     time: '~5–10 min',  period: 'Historia longitudinal' },
+    ymrs:             { modType: 'hetero',   modLabel: 'Heteroadministrada · En consulta', items: '11 ítems clínicos',         time: '~10–15 min', period: 'Últimas 48 horas' },
+    fast:             { modType: 'hetero',   modLabel: 'Heteroadministrada · En consulta', items: '24 ítems clínicos',         time: '~5–10 min',  period: 'Últimos 15 días' },
+    mdq:              { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '13 preguntas + 4 cierre',   time: '~3–5 min',   period: 'A lo largo de la vida' },
+    hcl32:            { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '32 preguntas + cierre',     time: '~5–8 min',   period: 'Períodos de ánimo elevado en la vida' },
+    bsds:             { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '19 frases + ajuste global', time: '~3–5 min',   period: 'A lo largo de la vida' },
+    cssrs:            { modType: 'hetero',   modLabel: 'Heteroadministrada · En consulta', items: '6 preguntas estructuradas', time: '~3–5 min',   period: 'Último mes y a lo largo de la vida' },
+    madrs:            { modType: 'hetero',   modLabel: 'Heteroadministrada · En consulta', items: '10 ítems clínicos',         time: '~10–15 min', period: 'Última semana' },
+    phq9:             { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '9 preguntas + impacto',     time: '~2–3 min',   period: 'Últimas 2 semanas' },
+    isi:              { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '7 preguntas',               time: '~2 min',     period: 'Últimas 2 semanas' },
+    ess:              { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '8 preguntas',               time: '~2 min',     period: 'Vida cotidiana actual' },
+    rmeq:             { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '5 preguntas',               time: '~2 min',     period: 'Preferencia circadiana habitual' },
+    gad7:             { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '7 preguntas',               time: '~2 min',     period: 'Últimas 2 semanas' },
+    spin:             { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '17 preguntas',              time: '~4–5 min',   period: 'Última semana' },
+    pdss_sr:          { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '7 preguntas',               time: '~2–3 min',   period: 'Última semana' },
+    ybocs:            { modType: 'hetero',   modLabel: 'Heteroadministrada · En consulta', items: '10 ítems clínicos',         time: '~10–15 min', period: 'Última semana' },
+    ocir:             { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '18 preguntas',              time: '~4–5 min',   period: 'Último mes' },
+    pcl5:             { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '20 preguntas',              time: '~5–7 min',   period: 'Último mes' },
+    itq:              { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '18 preguntas',              time: '~5–6 min',   period: 'Último mes y forma habitual' },
+    ders_sf:          { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '18 preguntas',              time: '~4–6 min',   period: 'Forma habitual' },
+    raads14:          { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '14 preguntas',              time: '~3–5 min',   period: 'A lo largo de la vida y actual' },
+    aq50:             { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '50 preguntas',              time: '~10–12 min', period: 'Forma habitual' },
+    raads_r:          { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '80 preguntas',              time: '~15–20 min', period: 'A lo largo de la vida y actual' },
+    cat_q:            { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '25 preguntas',              time: '~5–8 min',   period: 'Interacciones sociales habituales' },
+    gsq:              { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '42 preguntas',              time: '~8–10 min',  period: 'Vida cotidiana actual' },
+    diva5:            { modType: 'hetero',   modLabel: 'Heteroadministrada · En consulta', items: '18 criterios + 5 áreas',    time: '~60–90 min', period: 'Adultez (6 meses) e infancia (5–12 años)' },
+    asrs_v11:         { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '18 preguntas',              time: '~3–5 min',   period: 'Últimos 6 meses' },
+    wurs25:           { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '25 preguntas',              time: '~5–7 min',   period: 'Infancia (escuela primaria)' },
+    baars_infancia:   { modType: 'auto_inf', modLabel: 'Autoadministrada y allegado',      items: '18 preguntas + ámbitos',    time: '~4–5 min',   period: 'Infancia (5 a 12 años)' },
+    baars_actual:     { modType: 'auto_inf', modLabel: 'Autoadministrada y allegado',      items: '27 preguntas + inicio/ámb.',time: '~5–7 min',   period: 'Últimos 6 meses' },
+    aci_cds:          { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '16 preguntas',              time: '~3–4 min',   period: 'Últimos 6 meses' },
+    bdefs_lf:         { modType: 'auto_inf', modLabel: 'Autoadministrada y allegado',      items: '89 preguntas',              time: '~15–20 min', period: 'Últimos 6 meses' },
+    bfis_lf:          { modType: 'auto_inf', modLabel: 'Autoadministrada y allegado',      items: '15 dominios funcionales',   time: '~4–5 min',   period: 'Últimos 6 meses' },
+    audit:            { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '10 preguntas',              time: '~2–3 min',   period: 'Último año (12 meses)' },
+    dast10:           { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '10 preguntas',              time: '~2 min',     period: 'Últimos 12 meses' },
+    msi_bpd:          { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '10 preguntas',              time: '~2–3 min',   period: 'A lo largo de la vida' },
+    bes:              { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '16 grupos de afirmaciones', time: '~5–7 min',   period: 'Experiencia habitual' },
+    who5:             { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '5 preguntas',               time: '~1–2 min',   period: 'Últimas 2 semanas' },
+    fibser:           { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '3 preguntas',               time: '~1 min',     period: 'Últimos 7 días' },
+    salsex:           { modType: 'auto',     modLabel: 'Autoadministrada',                 items: '7 preguntas',               time: '~2 min',     period: 'Tratamiento farmacológico actual' }
+  };
+
   const EXTRA_HELP = {
     contraste_allegado: {
       titulo: 'Comparativa Horizontal — Paciente vs. Allegados',
@@ -487,8 +530,16 @@ window.ManualUI = (function () {
     }
   };
 
+  function getValidationInfo(key) {
+    const S = window.AppScoring;
+    if (!S || !S.SCALE_VALIDATION_STATUS) return '';
+    const code = S.SCALE_VALIDATION_STATUS[key];
+    return code ? S.getValidationStatusLabel(code) : '';
+  }
+
   function showHelpModal(key) {
     const entry = ENTRIES.find(e => e.key === key) || EXTRA_HELP[key]; if (!entry) return;
+    const cm = CARD_META[key], valTxt = getValidationInfo(key);
     const modal = document.createElement('div');
     modal.className = 'modal-backdrop';
     modal.innerHTML = `
@@ -496,7 +547,7 @@ window.ManualUI = (function () {
         <div class="card-header" style="margin-bottom:8px;">
           <div>
             <h3 class="card-title">${esc(entry.titulo)}</h3>
-            ${entry.modalidad ? `<p class="small muted" style="margin:2px 0 0;">${esc(entry.modalidad)}${entry.autor ? ' · ' + esc(entry.autor) : ''}</p>` : ''}
+            ${cm ? `<p class="small muted" style="margin:2px 0 0;">${esc(cm.modLabel)} · ${esc(cm.items)} (${esc(cm.time)}) · ${esc(cm.period)}</p>` : (entry.modalidad ? `<p class="small muted" style="margin:2px 0 0;">${esc(entry.modalidad)}</p>` : '')}
           </div>
           <button type="button" class="btn btn-sm btn-ghost" id="help-x" aria-label="Cerrar">✕</button>
         </div>
@@ -505,6 +556,8 @@ window.ManualUI = (function () {
           ${entry.estructura ? `<div><div class="manual-section-title">Estructura</div>${renderEstructura(entry.estructura)}</div>` : ''}
           ${entry.fortalezas ? `<div><div class="manual-section-title">Puntos fuertes</div><div>${esc(entry.fortalezas)}</div></div>` : ''}
           ${entry.limitaciones ? `<div><div class="manual-section-title">Limitaciones y sesgos</div><div>${esc(entry.limitaciones)}</div></div>` : ''}
+          ${valTxt ? `<div><div class="manual-section-title">Estatus de validación</div><div>${esc(valTxt)}</div></div>` : ''}
+          ${entry.autor ? `<div><div class="manual-section-title">Autoría</div><div>${esc(entry.autor)}</div></div>` : ''}
           ${entry.licencia ? `<div><div class="manual-section-title">Licencia (informativo)</div><div>${esc(entry.licencia)}</div></div>` : ''}
           ${entry.referencia ? `<div class="small muted" style="border-top:1px dashed var(--border);padding-top:6px;"><strong>Referencia (APA 7.ª):</strong> ${esc(entry.referencia)}</div>` : ''}
         </div>
@@ -516,54 +569,94 @@ window.ManualUI = (function () {
     modal.querySelector('#help-close').addEventListener('click', () => modal.remove());
   }
 
+  let activeSubTab = 'manual'; // 'manual' | 'paquetes'
   let activeArea = 'todas';
+
+  // Orden maestro único (jerarquía diagnóstica de Ghaemi)
+  const GROUPS_ORDER = [
+    'Trastorno bipolar',
+    'Depresión',
+    'Sueño y cronotipo',
+    'Ansiedad',
+    'TOC',
+    'Trauma y regulación emocional',
+    'Espectro autista (TEA / CEA)',
+    'TDAH y Desconexión Cognitiva',
+    'Tamizajes diferenciales',
+    'Seguimiento psicofarmacológico'
+  ];
+
+  const GROUP_DISPLAY_TITLE = {
+    'Depresión': 'Depresión y riesgo',
+    'TOC': 'TOC (Obsesiones y compulsiones)',
+    'Tamizajes diferenciales': 'Tamizajes diferenciales y alimentación',
+    'Seguimiento psicofarmacológico': 'Seguimiento psicofarmacológico y bienestar'
+  };
 
   const AREA_TABS = [
     { id: 'todas', label: 'Todas' },
     { id: 'consulta', label: 'En consulta' },
-    { id: 'TDAH y Desconexión Cognitiva', label: 'TDAH y CDS' },
-    { id: 'Espectro autista (TEA / CEA)', label: 'TEA / CEA' },
-    { id: 'Trastorno bipolar', label: 'Bipolar' },
+    { id: 'Trastorno bipolar', label: 'TB' },
     { id: 'Depresión', label: 'Depresión' },
+    { id: 'Sueño y cronotipo', label: 'Sueño' },
     { id: 'Ansiedad', label: 'Ansiedad' },
     { id: 'TOC', label: 'TOC' },
-    { id: 'Sueño y cronotipo', label: 'Sueño' },
     { id: 'Trauma y regulación emocional', label: 'Trauma' },
+    { id: 'Espectro autista (TEA / CEA)', label: 'TEA / CEA' },
+    { id: 'TDAH y Desconexión Cognitiva', label: 'TDAH y CDS' },
     { id: 'Tamizajes diferenciales', label: 'Diferenciales' },
     { id: 'Seguimiento psicofarmacológico', label: 'Seguimiento' }
   ];
 
-  function renderPage() {
-    const groups = ['TDAH y Desconexión Cognitiva', 'Espectro autista (TEA / CEA)', 'Trastorno bipolar', 'Depresión', 'Ansiedad', 'TOC', 'Sueño y cronotipo', 'Trauma y regulación emocional', 'Tamizajes diferenciales', 'Seguimiento psicofarmacológico'];
-    const _ord = ["diva5", "asrs_v11", "wurs25", "baars_infancia", "baars_actual", "aci_cds", "bdefs_lf", "bfis_lf", "raads14", "aq50", "raads_r", "cat_q", "gsq", "bipolarity_index", "ymrs", "fast", "mdq", "hcl32", "bsds", "cssrs", "madrs", "phq9", "gad7", "spin", "pdss_sr", "ybocs", "ocir", "isi", "rmeq", "ess", "pcl5", "itq", "ders_sf", "msi_bpd", "audit", "dast10", "bes", "who5", "fibser", "salsex"];
+  function renderModBadge(cm) {
+    if (!cm) return '';
+    if (cm.modType === 'hetero') return `<span class="badge-consult">${esc(cm.modLabel)}</span>`;
+    if (cm.modType === 'auto_inf') return `<span class="badge badge-accent" style="padding:1px 7px;font-size:0.7rem;">${esc(cm.modLabel)}</span>`;
+    return `<span class="badge" style="padding:1px 7px;font-size:0.7rem;">${esc(cm.modLabel)}</span>`;
+  }
 
+  function renderManualTab() {
+    const _ord = (window.AppAPI && window.AppAPI.DEFAULT_SCALE_ORDER) || [];
     return `
-      <main class="container-wide">
-        <div class="card">
-          <div class="card-header" style="margin-bottom:10px;">
-            <div>
-              <h2 class="card-title">Manual de Escalas (${ENTRIES.length} instrumentos)</h2>
-              <p class="card-desc">Referencia técnica de puntos de corte, estructura y bibliografía.</p>
-            </div>
-            <input type="search" id="manual-search" class="input" placeholder="Buscar escala, síntoma o corte..." style="max-width:260px;">
+      <div class="card">
+        <div class="card-header" style="margin-bottom:10px;">
+          <div>
+            <h3 class="card-title">Manual técnico (${ENTRIES.length} instrumentos)</h3>
+            <p class="card-desc">Organizado según jerarquía diagnóstica clínica. Tocá cualquier patología o escala para desplegar.</p>
           </div>
-          <div class="subtabs-bar" id="manual-area-tabs" role="tablist">
-            ${AREA_TABS.map(t => `<button type="button" class="subtab-btn ${activeArea === t.id ? 'active' : ''}" data-manual-area="${esc(t.id)}">${esc(t.label)}</button>`).join('')}
-          </div>
+          <input type="search" id="manual-search" class="input" placeholder="Buscar escala, síntoma o corte..." style="max-width:260px;">
         </div>
-        <div id="manual-groups-wrap">
-          ${groups.map(g => {
-            const list = ENTRIES.filter(e => e.grupo === g).sort((a, b) => (_ord.indexOf(a.key) === -1 ? 999 : _ord.indexOf(a.key)) - (_ord.indexOf(b.key) === -1 ? 999 : _ord.indexOf(b.key)));
-            return `<section class="card manual-group-section" data-group="${esc(g)}">
-              <h3 class="card-title" style="margin-bottom:12px;color:var(--primary);">${esc(g)}</h3>
+        <div class="subtabs-bar" id="manual-area-tabs" role="tablist">
+          ${AREA_TABS.map(t => `<button type="button" class="subtab-btn ${activeArea === t.id ? 'active' : ''}" data-manual-area="${esc(t.id)}">${esc(t.label)}</button>`).join('')}
+        </div>
+      </div>
+      <div id="manual-groups-wrap">
+        ${GROUPS_ORDER.map(g => {
+          const list = ENTRIES.filter(e => e.grupo === g).sort((a, b) => (_ord.indexOf(a.key) === -1 ? 999 : _ord.indexOf(a.key)) - (_ord.indexOf(b.key) === -1 ? 999 : _ord.indexOf(b.key)));
+          const dispTitle = GROUP_DISPLAY_TITLE[g] || g;
+          return `<details class="disorder-accordion manual-group-section" data-group="${esc(g)}">
+            <summary>
+              <div class="disorder-sum-left">
+                <div class="disorder-sum-title">${esc(dispTitle)}</div>
+                <div class="disorder-sum-meta" data-group-meta="${esc(g)}">${list.length} instrumento(s)</div>
+              </div>
+              <div class="disorder-sum-right"><span class="disorder-chevron">▼</span></div>
+            </summary>
+            <div class="disorder-body">
               <div class="manual-grid">${list.map(e => {
-                const isConsult = String(e.modalidad || '').toLowerCase().indexOf('hetero') !== -1;
-                const searchStr = (e.titulo + ' ' + (Array.isArray(e.cortes) ? e.cortes.join(' ') : e.cortes) + ' ' + e.fortalezas + ' ' + e.grupo + ' ' + e.modalidad).toLowerCase();
+                const cm = CARD_META[e.key] || { modType: 'auto', modLabel: e.modalidad || 'Autoadministrada', items: '', time: '', period: '' };
+                const isConsult = cm.modType === 'hetero';
+                const valTxt = getValidationInfo(e.key);
+                const searchStr = (e.titulo + ' ' + (Array.isArray(e.cortes) ? e.cortes.join(' ') : e.cortes) + ' ' + e.fortalezas + ' ' + dispTitle + ' ' + g + ' ' + cm.modLabel + ' ' + cm.period).toLowerCase();
                 return `<details class="manual-card" data-search="${esc(searchStr)}" data-group="${esc(g)}" data-consult="${isConsult ? '1' : '0'}">
                   <summary>
-                    <div style="min-width:0;">
-                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span>${esc(e.titulo)}</span>${isConsult ? '<span class="badge-consult">En consulta</span>' : ''}</div>
-                      <div class="small muted" style="font-weight:400;margin-top:2px;">${esc(e.modalidad)} · ${esc(e.autor)}</div>
+                    <div class="manual-card-lines">
+                      <div class="manual-line-1">
+                        <span>${esc(e.titulo)}</span>
+                        ${renderModBadge(cm)}
+                      </div>
+                      <div class="manual-line-2">${esc(cm.items)}${cm.time ? ` · ${esc(cm.time)}` : ''}</div>
+                      <div class="manual-line-3">Período: ${esc(cm.period)}</div>
                     </div>
                   </summary>
                   <div class="manual-body">
@@ -572,18 +665,224 @@ window.ManualUI = (function () {
                     <div><div class="manual-section-title">Puntos fuertes</div><div>${esc(e.fortalezas)}</div></div>
                     <div><div class="manual-section-title">Limitaciones y sesgos</div><div>${esc(e.limitaciones)}</div></div>
                     <div><div class="manual-section-title">Manejo de omisiones</div><div>${esc(e.omisiones)}</div></div>
+                    ${valTxt ? `<div><div class="manual-section-title">Estatus de validación</div><div>${esc(valTxt)}</div></div>` : ''}
+                    <div><div class="manual-section-title">Autoría</div><div>${esc(e.autor)}</div></div>
                     <div><div class="manual-section-title">Licencia (informativo)</div><div>${esc(e.licencia)}</div></div>
                     <div class="small muted" style="border-top:1px dashed var(--border);padding-top:8px;"><strong>Referencia (APA 7.ª):</strong> ${esc(e.referencia)}</div>
                   </div>
                 </details>`;
               }).join('')}</div>
-            </section>`;
-          }).join('')}
+            </div>
+          </details>`;
+        }).join('')}
+      </div>`;
+  }
+
+  function renderPackagesTab(state) {
+    const API = window.AppAPI;
+    const pkgs = API.getScalePackages();
+    const cat = (state && state.data && state.data.catalogo) || [];
+    const catMap = {};
+    cat.forEach(c => { catMap[c.scale_id] = c; });
+    const labelOf = sid => (catMap[sid] && catMap[sid].titulo_corto) || sid;
+
+    const pacPkgs = pkgs.filter(p => p.rol !== 'Allegado');
+    const infPkgs = pkgs.filter(p => p.rol === 'Allegado');
+
+    const renderGroup = (title, list) => `
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:10px;color:var(--primary);">${esc(title)} (${list.length})</h3>
+        ${!list.length ? '<p class="small muted">No hay paquetes guardados en esta categoría.</p>' : `
+          <div class="pkg-grid">
+            ${list.map(pk => `
+              <div class="pkg-card">
+                <div class="pkg-card-head">
+                  <div>
+                    <strong class="pkg-card-name">${esc(pk.name)}</strong>
+                    <div class="small muted">${(pk.scales || []).length} escala(s)</div>
+                  </div>
+                  <span class="badge ${pk.rol === 'Allegado' ? 'badge-accent' : 'badge-primary'}">${pk.rol === 'Allegado' ? 'Allegados' : 'Paciente'}</span>
+                </div>
+                <div class="pkg-chips">
+                  ${(pk.scales || []).map(sid => `<span class="pi-count-pill">${esc(labelOf(sid))}</span>`).join('')}
+                </div>
+                <div class="pkg-actions">
+                  <button type="button" class="btn btn-sm btn-primary" data-pkg-edit="${esc(pk.id)}">Editar</button>
+                  <button type="button" class="btn btn-sm" data-pkg-dup="${esc(pk.id)}">Duplicar</button>
+                  <button type="button" class="btn btn-sm btn-danger" data-pkg-del="${esc(pk.id)}">Eliminar</button>
+                </div>
+              </div>`).join('')}
+          </div>`}
+      </div>`;
+
+    return `
+      <div class="card">
+        <div class="card-header" style="margin-bottom:4px;">
+          <div>
+            <h3 class="card-title">Paquetes de escalas</h3>
+            <p class="card-desc">Baterías guardadas para asignar en un clic desde <strong>Asignar escalas</strong>. Se sincronizan automáticamente en Google Sheets.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-ghost" id="pkg-restore-btn">Restaurar sugeridos</button>
+            <button type="button" class="btn btn-sm btn-primary" id="pkg-new-btn">Nuevo paquete</button>
+          </div>
         </div>
+      </div>
+      ${renderGroup('Paquetes para Paciente', pacPkgs)}
+      ${renderGroup('Paquetes para Allegados', infPkgs)}`;
+  }
+
+  function openPackageEditorModal(state, existingPkg, callbacks) {
+    const API = window.AppAPI;
+    const cat = (state && state.data && state.data.catalogo) || [];
+    let rol = existingPkg ? (existingPkg.rol || 'Paciente') : 'Paciente';
+    let nameVal = existingPkg ? existingPkg.name : '';
+    const checkedMap = {};
+    if (existingPkg && Array.isArray(existingPkg.scales)) {
+      existingPkg.scales.forEach(s => { checkedMap[s] = true; });
+    }
+
+    const modal = document.createElement('div');
+    modal.className = 'modal-backdrop';
+
+    const grpRank = g => {
+      const i = GROUPS_ORDER.indexOf(g);
+      return i === -1 ? 99 : i;
+    };
+
+    function renderModal() {
+      const filtered = cat.filter(c => c.rol_destinatario === rol);
+      const groupSet = new Set();
+      filtered.forEach(c => groupSet.add(c.grupo || 'Otras'));
+      const groups = Array.from(groupSet).sort((a, b) => grpRank(a) - grpRank(b) || a.localeCompare(b, 'es'));
+
+      modal.innerHTML = `
+        <div class="modal-card modal-card-sticky-foot" style="max-width:620px;">
+          <div class="modal-sticky-head">
+            <div class="card-header" style="margin-bottom:0;">
+              <h3 class="card-title">${existingPkg ? 'Editar paquete de escalas' : 'Nuevo paquete de escalas'}</h3>
+              <button type="button" class="btn btn-sm btn-ghost" id="pk-x">✕</button>
+            </div>
+          </div>
+          <div class="modal-scroll-body">
+            <div class="form-grid">
+              <div class="field"><label>Nombre del paquete *</label><input type="text" id="pk-name" class="input" value="${esc(nameVal)}" placeholder="Ej.: Evaluación ánimo + sueño"></div>
+              <div class="field"><label>Destinatario</label><select id="pk-rol" class="select"><option value="Paciente" ${rol === 'Paciente' ? 'selected' : ''}>Paciente</option><option value="Allegado" ${rol === 'Allegado' ? 'selected' : ''}>Allegados</option></select></div>
+            </div>
+            <div class="field" style="margin-bottom:10px;"><input type="search" id="pk-search" class="input" placeholder="Buscar escala..." autocomplete="off"></div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${groups.map(g => {
+                const items = filtered.filter(c => (c.grupo || 'Otras') === g);
+                const selCnt = items.filter(c => !!checkedMap[c.scale_id]).length;
+                const dispTitle = GROUP_DISPLAY_TITLE[g] || g;
+                return `<details class="assign-group-acc" ${selCnt > 0 ? 'open' : ''}>
+                  <summary>
+                    <span>${esc(dispTitle)} <span class="small muted">(${items.length})</span></span>
+                    <span class="assign-group-badge ${selCnt > 0 ? '' : 'hidden'}" data-pk-gcnt="${esc(g)}">${selCnt} selec.</span>
+                  </summary>
+                  <div class="assign-group-body">
+                    ${items.map(c => {
+                      const sTxt = (c.titulo_corto + ' ' + c.titulo + ' ' + dispTitle).toLowerCase();
+                      return `<label class="scale-check-item" data-pk-search="${esc(sTxt)}"><input type="checkbox" name="pk-scale" value="${esc(c.scale_id)}" ${checkedMap[c.scale_id] ? 'checked' : ''}><div><strong>${esc(c.titulo_corto)}</strong><div class="small muted">${esc(c.titulo)}</div></div></label>`;
+                    }).join('')}
+                  </div>
+                </details>`;
+              }).join('')}
+            </div>
+            <p id="pk-err" class="small" style="color:var(--alert-text);margin-top:8px;"></p>
+          </div>
+          <div class="modal-sticky-foot">
+            <span class="small muted" id="pk-total" style="margin-right:auto;align-self:center;">0 seleccionada(s)</span>
+            <button type="button" class="btn" id="pk-cancel">Cancelar</button>
+            <button type="button" class="btn btn-primary" id="pk-save">Guardar paquete</button>
+          </div>
+        </div>`;
+
+      const updCount = () => {
+        const tot = Object.keys(checkedMap).filter(k => checkedMap[k]).length;
+        const el = modal.querySelector('#pk-total'); if (el) el.textContent = `${tot} seleccionada(s)`;
+        groups.forEach(g => {
+          const items = filtered.filter(c => (c.grupo || 'Otras') === g);
+          const cnt = items.filter(c => !!checkedMap[c.scale_id]).length;
+          const b = modal.querySelector(`[data-pk-gcnt="${CSS.escape ? CSS.escape(g) : g.replace(/"/g, '\"')}"]`);
+          if (b) { b.textContent = `${cnt} selec.`; b.classList.toggle('hidden', cnt === 0); }
+        });
+      };
+      updCount();
+
+      modal.querySelector('#pk-x').addEventListener('click', () => modal.remove());
+      modal.querySelector('#pk-cancel').addEventListener('click', () => modal.remove());
+      modal.querySelector('#pk-name').addEventListener('input', e => { nameVal = e.target.value; });
+      modal.querySelector('#pk-rol').addEventListener('change', e => {
+        rol = e.target.value;
+        Object.keys(checkedMap).forEach(k => delete checkedMap[k]);
+        renderModal();
+      });
+      modal.querySelectorAll('input[name="pk-scale"]').forEach(cb => cb.addEventListener('change', () => {
+        checkedMap[cb.value] = cb.checked;
+        updCount();
+      }));
+      const sInp = modal.querySelector('#pk-search');
+      if (sInp) sInp.addEventListener('input', () => {
+        const q = sInp.value.trim().toLowerCase();
+        modal.querySelectorAll('.assign-group-acc').forEach(det => {
+          const labels = Array.from(det.querySelectorAll('.scale-check-item'));
+          let any = false;
+          labels.forEach(l => { const ok = !q || l.getAttribute('data-pk-search').indexOf(q) !== -1; l.style.display = ok ? '' : 'none'; if (ok) any = true; });
+          det.style.display = any ? '' : 'none';
+          if (q && any) det.open = true;
+        });
+      });
+
+      modal.querySelector('#pk-save').addEventListener('click', async ev => {
+        const cleanName = nameVal.trim();
+        const scales = Object.keys(checkedMap).filter(k => checkedMap[k]);
+        const errEl = modal.querySelector('#pk-err');
+        if (!cleanName) { errEl.textContent = 'Ingresá un nombre para el paquete.'; return; }
+        if (!scales.length) { errEl.textContent = 'Seleccioná al menos una escala.'; return; }
+        ev.target.disabled = true; ev.target.textContent = 'Guardando...';
+        const curPkgs = API.getScalePackages().slice();
+        if (existingPkg) {
+          const idx = curPkgs.findIndex(x => x.id === existingPkg.id);
+          if (idx >= 0) curPkgs[idx] = { ...curPkgs[idx], name: cleanName, rol, scales };
+          else curPkgs.push({ id: existingPkg.id, name: cleanName, rol, scales });
+        } else {
+          curPkgs.push({ id: 'pkg_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6), name: cleanName, rol, scales });
+        }
+        const nextCfg = API.saveReportConfigLocal({ scalePackages: curPkgs });
+        try {
+          await API.clinicianSaveReportConfig(nextCfg);
+          if (state && state.data) state.data.report_config = nextCfg;
+          if (callbacks && callbacks.showToast) callbacks.showToast('Paquete guardado y sincronizado.');
+        } catch (e) {
+          if (callbacks && callbacks.showToast) callbacks.showToast('Paquete guardado localmente.');
+        }
+        modal.remove();
+        if (callbacks && callbacks.rerender) callbacks.rerender();
+      });
+    }
+
+    document.body.appendChild(modal);
+    modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+    renderModal();
+  }
+
+  function renderPage(state) {
+    return `
+      <main class="container-wide">
+        <div class="card" style="padding-bottom:12px;">
+          <h2 class="card-title">Escalas</h2>
+          <p class="card-desc">Referencia técnica de instrumentos y paquetes guardados para asignar rápidamente.</p>
+          <div class="subtabs-bar" style="margin-top:12px;" role="tablist">
+            <button type="button" class="subtab-btn ${activeSubTab === 'manual' ? 'active' : ''}" data-scales-subtab="manual">Manual técnico (${ENTRIES.length})</button>
+            <button type="button" class="subtab-btn ${activeSubTab === 'paquetes' ? 'active' : ''}" data-scales-subtab="paquetes">Paquetes de escalas</button>
+          </div>
+        </div>
+        ${activeSubTab === 'paquetes' ? renderPackagesTab(state) : renderManualTab()}
       </main>`;
   }
 
-  function applyManualFilter() {
+  function applyManualFilter(userChangedArea) {
     const inp = document.getElementById('manual-search');
     const q = inp ? inp.value.trim().toLowerCase() : '';
     const cards = Array.from(document.querySelectorAll('#manual-groups-wrap .manual-card'));
@@ -596,30 +895,93 @@ window.ManualUI = (function () {
       c.style.display = ok ? '' : 'none';
       if (!ok) c.open = false;
     });
-    document.querySelectorAll('.manual-group-section').forEach(s => {
-      s.style.display = Array.from(s.querySelectorAll('.manual-card')).some(c => c.style.display !== 'none') ? '' : 'none';
+    document.querySelectorAll('.manual-group-section').forEach(sec => {
+      const visCount = Array.from(sec.querySelectorAll('.manual-card')).filter(c => c.style.display !== 'none').length;
+      sec.style.display = visCount > 0 ? '' : 'none';
+      const meta = sec.querySelector('[data-group-meta]');
+      if (meta) meta.textContent = `${visCount} instrumento(s)`;
+      if (visCount > 0) {
+        if (q || activeArea !== 'todas') {
+          sec.open = true;
+        } else if (userChangedArea) {
+          sec.open = false;
+        }
+      } else {
+        sec.open = false;
+      }
     });
   }
 
-  function bindEvents() {
-    const cards = Array.from(document.querySelectorAll('#manual-groups-wrap .manual-card'));
-    cards.forEach(card => {
-      card.addEventListener('toggle', () => {
-        if (!card.open) return;
-        cards.forEach(other => { if (other !== card && other.open) other.open = false; });
-      });
-    });
-
-    document.querySelectorAll('[data-manual-area]').forEach(btn => btn.addEventListener('click', () => {
-      activeArea = btn.getAttribute('data-manual-area');
-      document.querySelectorAll('[data-manual-area]').forEach(b => b.classList.toggle('active', b === btn));
-      applyManualFilter();
+  function bindEvents(state, callbacks) {
+    const API = window.AppAPI;
+    document.querySelectorAll('[data-scales-subtab]').forEach(btn => btn.addEventListener('click', () => {
+      activeSubTab = btn.getAttribute('data-scales-subtab');
+      if (callbacks && callbacks.rerender) callbacks.rerender();
     }));
 
-    const inp = document.getElementById('manual-search');
-    if (inp) inp.addEventListener('input', applyManualFilter);
-    applyManualFilter();
+    if (activeSubTab === 'manual') {
+      const cards = Array.from(document.querySelectorAll('#manual-groups-wrap .manual-card'));
+      cards.forEach(card => {
+        card.addEventListener('toggle', () => {
+          if (!card.open) return;
+          cards.forEach(other => { if (other !== card && other.open) other.open = false; });
+        });
+      });
+
+      document.querySelectorAll('[data-manual-area]').forEach(btn => btn.addEventListener('click', () => {
+        activeArea = btn.getAttribute('data-manual-area');
+        document.querySelectorAll('[data-manual-area]').forEach(b => b.classList.toggle('active', b === btn));
+        applyManualFilter(true);
+      }));
+
+      const inp = document.getElementById('manual-search');
+      if (inp) inp.addEventListener('input', () => applyManualFilter(false));
+      applyManualFilter(true);
+      return;
+    }
+
+    // Paquetes de escalas
+    const bNew = document.getElementById('pkg-new-btn');
+    if (bNew) bNew.addEventListener('click', () => openPackageEditorModal(state, null, callbacks));
+
+    const bRest = document.getElementById('pkg-restore-btn');
+    if (bRest) bRest.addEventListener('click', async () => {
+      if (!confirm('¿Restaurar los paquetes sugeridos? Se agregarán los que faltan sin borrar tus paquetes personalizados.')) return;
+      const cur = API.getScalePackages().slice();
+      const ids = new Set(cur.map(x => x.id));
+      API.DEFAULT_SCALE_PACKAGES.forEach(dp => { if (!ids.has(dp.id)) cur.push({ ...dp, scales: dp.scales.slice() }); });
+      const nextCfg = API.saveReportConfigLocal({ scalePackages: cur });
+      try { await API.clinicianSaveReportConfig(nextCfg); if (state && state.data) state.data.report_config = nextCfg; } catch (e) {}
+      if (callbacks && callbacks.showToast) callbacks.showToast('Paquetes sugeridos restaurados.');
+      if (callbacks && callbacks.rerender) callbacks.rerender();
+    });
+
+    document.querySelectorAll('[data-pkg-edit]').forEach(btn => btn.addEventListener('click', () => {
+      const pk = API.getScalePackages().find(x => x.id === btn.getAttribute('data-pkg-edit'));
+      if (pk) openPackageEditorModal(state, pk, callbacks);
+    }));
+
+    document.querySelectorAll('[data-pkg-dup]').forEach(btn => btn.addEventListener('click', async () => {
+      const cur = API.getScalePackages().slice();
+      const orig = cur.find(x => x.id === btn.getAttribute('data-pkg-dup'));
+      if (!orig) return;
+      cur.push({ id: 'pkg_' + Date.now().toString(36), name: orig.name + ' (copia)', rol: orig.rol, scales: (orig.scales || []).slice() });
+      const nextCfg = API.saveReportConfigLocal({ scalePackages: cur });
+      try { await API.clinicianSaveReportConfig(nextCfg); if (state && state.data) state.data.report_config = nextCfg; } catch (e) {}
+      if (callbacks && callbacks.showToast) callbacks.showToast('Paquete duplicado.');
+      if (callbacks && callbacks.rerender) callbacks.rerender();
+    }));
+
+    document.querySelectorAll('[data-pkg-del]').forEach(btn => btn.addEventListener('click', async () => {
+      if (!confirm('¿Eliminar este paquete de escalas?')) return;
+      const id = btn.getAttribute('data-pkg-del');
+      const cur = API.getScalePackages().filter(x => x.id !== id);
+      const nextCfg = API.saveReportConfigLocal({ scalePackages: cur });
+      try { await API.clinicianSaveReportConfig(nextCfg); if (state && state.data) state.data.report_config = nextCfg; } catch (e) {}
+      if (callbacks && callbacks.showToast) callbacks.showToast('Paquete eliminado.');
+      if (callbacks && callbacks.rerender) callbacks.rerender();
+    }));
   }
 
-  return { ENTRIES, showHelpModal, renderPage, bindEvents };
+  return { ENTRIES, CARD_META, GROUPS_ORDER, GROUP_DISPLAY_TITLE, showHelpModal, renderPage, bindEvents };
 })();

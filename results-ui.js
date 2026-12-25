@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Pestaña Resultados y Gráficos (v1.7.0)
+ * Escalas Clínicas — Pestaña Resultados y Gráficos (v1.8.0)
  * - Acordeones independientes que arrancan siempre colapsados al abrir un paciente.
  * - Mapa rápido clickable de dominios alterados arriba + fila desplegable para escalas negativas.
  * - Cero redundancia: sin subtítulos de período, sin subescalas repetidas arriba del gráfico ni
@@ -68,7 +68,7 @@ window.ResultsUI = (function () {
           <tbody>
             ${rows.map(r => `
               <tr>
-                <td><span class="src-participant-tag" style="${pStyleTag(r.idx)}">${esc(r.name)}</span></td>
+                <td><span class="src-participant-tag" style="${pStyleTag(r.idx)}">${esc(r.name)}</span>${r.isNew ? ' <span class="badge badge-accent" style="padding:1px 6px;font-size:0.68rem;">Nueva</span>' : ''}</td>
                 <td class="multi-cmp-date">${esc(r.date || '—')}</td>
                 <td class="multi-cmp-val">
                   <strong>${esc(r.result)}</strong>
@@ -254,7 +254,8 @@ window.ResultsUI = (function () {
     const winNote = includeAll ? 'Incluye allegados de otras fechas' : '';
 
     const allInfSorted = S.sortInformantSubmissions(infSubs);
-    const allInfList = allInfSorted.map((sub, idx) => ({ idx: idx + 1, sub, label: (sub.vinculo && String(sub.vinculo).trim()) || `Allegado ${idx + 1}`, dateStr: S.formatDateAR(sub.fecha_envio), sc: S.scoreSubmission(sub) }));
+    const pacIsNew = !!(selPac && selPac.fecha_envio && !String(selPac.revisado_en || '').trim());
+    const allInfList = allInfSorted.map((sub, idx) => ({ idx: idx + 1, sub, isNew: !!(sub.fecha_envio && !String(sub.revisado_en || '').trim()), label: (sub.vinculo && String(sub.vinculo).trim()) || `Allegado ${idx + 1}`, dateStr: S.formatDateAR(sub.fecha_envio), sc: S.scoreSubmission(sub) }));
     const winRes = S.filterInformantsByWindow(infSubs, selPac ? selPac.fecha_envio : '', windowDays, includeAll);
     const winTokens = new Set(winRes.included.map(s => s.sub_token || s.token));
     const winInfList = allInfList.filter(x => winTokens.has(x.sub.sub_token || x.sub.token));
@@ -292,13 +293,13 @@ window.ResultsUI = (function () {
       if (pSc.baars_infancia) {
         const bi = pSc.baars_infancia, sl = S.shortLevelLabel('baars_infancia', bi);
         entries.push({ name: 'Paciente', level: bi.level, shortLabel: sl });
-        rows.push({ idx: 0, name: 'Paciente', date: pacDateStr, result: `Inat. ${bi.inat.count3}/9 · H/I ${bi.hi.count3}/9`, notes: [bi.ambitos ? `Ámbitos: ${esc(bi.ambitos)}` : ''], level: bi.level, stateLabel: sl });
+        rows.push({ idx: 0, name: 'Paciente', isNew: pacIsNew, date: pacDateStr, result: `Inat. ${bi.inat.count3}/9 · H/I ${bi.hi.count3}/9`, notes: [bi.ambitos ? `Ámbitos: ${esc(bi.ambitos)}` : ''], level: bi.level, stateLabel: sl });
         allSeries.push({ key: 'pac', idx: 0, label: 'Paciente', values: [bi.inat.count3, bi.hi.count3], valLabels: [`${bi.inat.count3}/9`, `${bi.hi.count3}/9`] });
       }
       biInf.forEach(x => {
         const bi = x.sc.baars_infancia_allegado, sl = S.shortLevelLabel('baars_infancia_allegado', bi);
         entries.push({ name: x.label, level: bi.level, shortLabel: sl });
-        rows.push({ idx: x.idx, name: x.label, date: x.dateStr, result: `Inat. ${bi.inat.count3}/9 · H/I ${bi.hi.count3}/9`, notes: [bi.ambitos ? `Ámbitos: ${esc(bi.ambitos)}` : ''], level: bi.level, stateLabel: sl });
+        rows.push({ idx: x.idx, name: x.label, isNew: x.isNew, date: x.dateStr, result: `Inat. ${bi.inat.count3}/9 · H/I ${bi.hi.count3}/9`, notes: [bi.ambitos ? `Ámbitos: ${esc(bi.ambitos)}` : ''], level: bi.level, stateLabel: sl });
         allSeries.push({ key: 'inf_' + x.idx, idx: x.idx, label: x.label, values: [bi.inat.count3, bi.hi.count3], valLabels: [`${bi.inat.count3}/9`, `${bi.hi.count3}/9`] });
       });
       const conc = buildConcordancePill(entries); tdahLevels.push(conc.level);
@@ -313,13 +314,13 @@ window.ResultsUI = (function () {
       if (pSc.baars_actual) {
         const ba = pSc.baars_actual, sl = S.shortLevelLabel('baars_actual', ba);
         entries.push({ name: 'Paciente', level: ba.level, shortLabel: sl });
-        rows.push({ idx: 0, name: 'Paciente', date: pacDateStr, result: `Inat. ${ba.inat.count3}/9 · H/I ${ba.hi.count3}/9 · SCT ${ba.sct.count3}/9`, notes: [ba.edad_inicio ? `Inicio: ${esc(ba.edad_inicio)}` : '', ba.ambitos ? `Ámbitos: ${esc(ba.ambitos)}` : ''], level: ba.level, stateLabel: sl });
+        rows.push({ idx: 0, name: 'Paciente', isNew: pacIsNew, date: pacDateStr, result: `Inat. ${ba.inat.count3}/9 · H/I ${ba.hi.count3}/9 · SCT ${ba.sct.count3}/9`, notes: [ba.edad_inicio ? `Inicio: ${esc(ba.edad_inicio)}` : '', ba.ambitos ? `Ámbitos: ${esc(ba.ambitos)}` : ''], level: ba.level, stateLabel: sl });
         allSeries.push({ key: 'pac', idx: 0, label: 'Paciente', values: [ba.inat.count3, ba.hi.count3, ba.sct.count3], valLabels: [`${ba.inat.count3}/9`, `${ba.hi.count3}/9`, `${ba.sct.count3}/9`] });
       }
       baInf.forEach(x => {
         const ba = x.sc.baars_actual_allegado, sl = S.shortLevelLabel('baars_actual_allegado', ba);
         entries.push({ name: x.label, level: ba.level, shortLabel: sl });
-        rows.push({ idx: x.idx, name: x.label, date: x.dateStr, result: `Inat. ${ba.inat.count3}/9 · H/I ${ba.hi.count3}/9 · SCT ${ba.sct.count3}/9`, notes: [ba.edad_inicio ? `Inicio: ${esc(ba.edad_inicio)}` : '', ba.ambitos ? `Ámbitos: ${esc(ba.ambitos)}` : ''], level: ba.level, stateLabel: sl });
+        rows.push({ idx: x.idx, name: x.label, isNew: x.isNew, date: x.dateStr, result: `Inat. ${ba.inat.count3}/9 · H/I ${ba.hi.count3}/9 · SCT ${ba.sct.count3}/9`, notes: [ba.edad_inicio ? `Inicio: ${esc(ba.edad_inicio)}` : '', ba.ambitos ? `Ámbitos: ${esc(ba.ambitos)}` : ''], level: ba.level, stateLabel: sl });
         allSeries.push({ key: 'inf_' + x.idx, idx: x.idx, label: x.label, values: [ba.inat.count3, ba.hi.count3, ba.sct.count3], valLabels: [`${ba.inat.count3}/9`, `${ba.hi.count3}/9`, `${ba.sct.count3}/9`] });
       });
       const conc = buildConcordancePill(entries); tdahLevels.push(conc.level);
@@ -337,20 +338,20 @@ window.ResultsUI = (function () {
       tdahCards.push({ level: aci.level, shortSummary: `ACI (${aci.core10.sum}/30)`, html: renderUniformScaleCard({ title: 'ACI — Desconexión Cognitiva (CDS)', level: aci.level, levelLabel: aci.levelLabel, helpKey: 'aci_cds', metricsHtml: m, chartHtml: chart }) });
     }
 
-    // BDEFS-LF en GRÁFICO HORIZONTAL (v1.7.0)
+    // BDEFS-LF en GRÁFICO HORIZONTAL (v1.8.0)
     const bdInf = winInfList.filter(x => x.sc.bdefs_lf_allegado);
     if (pSc.bdefs_lf || bdInf.length) {
       const rows = [], entries = [], allSeries = [];
       if (pSc.bdefs_lf) {
         const bd = pSc.bdefs_lf, sl = S.shortLevelLabel('bdefs_lf', bd);
         entries.push({ name: 'Paciente', level: bd.level, shortLabel: sl });
-        rows.push({ idx: 0, name: 'Paciente', date: pacDateStr, result: `${bd.total.sum}/356 (media ${S.formatNum(bd.total.mean, 2)})`, notes: [`${bd.total.count3}/89 ítems ≥3`], level: bd.level, stateLabel: sl });
+        rows.push({ idx: 0, name: 'Paciente', isNew: pacIsNew, date: pacDateStr, result: `${bd.total.sum}/356 (media ${S.formatNum(bd.total.mean, 2)})`, notes: [`${bd.total.count3}/89 ítems ≥3`], level: bd.level, stateLabel: sl });
         allSeries.push({ key: 'pac', idx: 0, label: 'Paciente', values: bd.dimensions.map(d => d.mean !== null ? Number(d.mean.toFixed(2)) : null), valLabels: bd.dimensions.map(d => S.formatNum(d.mean, 2)) });
       }
       bdInf.forEach(x => {
         const bd = x.sc.bdefs_lf_allegado, sl = S.shortLevelLabel('bdefs_lf_allegado', bd);
         entries.push({ name: x.label, level: bd.level, shortLabel: sl });
-        rows.push({ idx: x.idx, name: x.label, date: x.dateStr, result: `${bd.total.sum}/356 (media ${S.formatNum(bd.total.mean, 2)})`, notes: [`${bd.total.count3}/89 ítems ≥3`], level: bd.level, stateLabel: sl });
+        rows.push({ idx: x.idx, name: x.label, isNew: x.isNew, date: x.dateStr, result: `${bd.total.sum}/356 (media ${S.formatNum(bd.total.mean, 2)})`, notes: [`${bd.total.count3}/89 ítems ≥3`], level: bd.level, stateLabel: sl });
         allSeries.push({ key: 'inf_' + x.idx, idx: x.idx, label: x.label, values: bd.dimensions.map(d => d.mean !== null ? Number(d.mean.toFixed(2)) : null), valLabels: bd.dimensions.map(d => S.formatNum(d.mean, 2)) });
       });
       const conc = buildConcordancePill(entries); tdahLevels.push(conc.level);
@@ -369,13 +370,13 @@ window.ResultsUI = (function () {
       if (pSc.bfis_lf) {
         const bf = pSc.bfis_lf, sl = S.shortLevelLabel('bfis_lf', bf);
         entries.push({ name: 'Paciente', level: bf.level, shortLabel: sl });
-        rows.push({ idx: 0, name: 'Paciente', date: pacDateStr, result: `Media ${S.formatNum(bf.mean, 2)} / 9`, notes: [bf.relCount ? `${bf.relCount} áreas ≥5` : '', bf.severeCount ? `${bf.severeCount} graves ≥7` : '', bf.noCount ? `${bf.noCount} NO` : ''], level: bf.level, stateLabel: sl });
+        rows.push({ idx: 0, name: 'Paciente', isNew: pacIsNew, date: pacDateStr, result: `Media ${S.formatNum(bf.mean, 2)} / 9`, notes: [bf.relCount ? `${bf.relCount} áreas ≥5` : '', bf.severeCount ? `${bf.severeCount} graves ≥7` : '', bf.noCount ? `${bf.noCount} NO` : ''], level: bf.level, stateLabel: sl });
         allSeries.push({ key: 'pac', idx: 0, label: 'Paciente', values: bf.domains.map(d => d.value), isNo: bf.domains.map(d => d.isNo) });
       }
       bfInf.forEach(x => {
         const bf = x.sc.bfis_lf_allegado, sl = S.shortLevelLabel('bfis_lf_allegado', bf);
         entries.push({ name: x.label, level: bf.level, shortLabel: sl });
-        rows.push({ idx: x.idx, name: x.label, date: x.dateStr, result: `Media ${S.formatNum(bf.mean, 2)} / 9`, notes: [bf.relCount ? `${bf.relCount} áreas ≥5` : '', bf.severeCount ? `${bf.severeCount} graves ≥7` : '', bf.noCount ? `${bf.noCount} NO` : ''], level: bf.level, stateLabel: sl });
+        rows.push({ idx: x.idx, name: x.label, isNew: x.isNew, date: x.dateStr, result: `Media ${S.formatNum(bf.mean, 2)} / 9`, notes: [bf.relCount ? `${bf.relCount} áreas ≥5` : '', bf.severeCount ? `${bf.severeCount} graves ≥7` : '', bf.noCount ? `${bf.noCount} NO` : ''], level: bf.level, stateLabel: sl });
         allSeries.push({ key: 'inf_' + x.idx, idx: x.idx, label: x.label, values: bf.domains.map(d => d.value), isNo: bf.domains.map(d => d.isNo) });
       });
       const conc = buildConcordancePill(entries); tdahLevels.push(conc.level);
@@ -538,14 +539,6 @@ window.ResultsUI = (function () {
         chartHtml: C.htmlSingleBar({ label: 'Puntaje ISI', value: is.sum, valLabel: `${is.sum}/28`, color: is.sum >= 15 ? 'alert' : (is.sum >= 8 ? 'warn' : 'muted') }, 28, { cutoffs: [{ value: 8, label: 'Sub. (8)', color: 'warn' }, { value: 15, label: 'Clín. (15)', color: 'alert' }] })
       }) });
     }
-    if (pSc.rmeq) {
-      const rm = pSc.rmeq; sueLevels.push(rm.level);
-      sueCards.push({ level: rm.level, shortSummary: `rMEQ (${rm.sum}/25)`, html: renderUniformScaleCard({
-        title: 'rMEQ — Cronotipo', level: rm.level, levelLabel: rm.levelLabel, helpKey: 'rmeq',
-        metricsHtml: renderCompactMetric(`${rm.sum} / 25`, pacDateStr, []),
-        chartHtml: C.htmlSingleBar({ label: 'Puntaje rMEQ (bajo = vespertino)', value: rm.sum, valLabel: `${rm.sum}/25`, color: rm.sum <= 7 ? 'alert' : (rm.sum <= 11 ? 'warn' : 'var(--ch-p1)') }, 25, { cutoffs: [{ value: 8, label: 'Vesp. (≤7)', color: 'alert' }, { value: 18, label: 'Mat. (≥18)', color: 'ok' }] })
-      }) });
-    }
     if (pSc.ess) {
       const es = pSc.ess; sueLevels.push(es.level);
       sueCards.push({ level: es.level, shortSummary: `ESS (${es.sum}/24)`, html: renderUniformScaleCard({
@@ -555,6 +548,14 @@ window.ResultsUI = (function () {
       }) });
     }
 
+    if (pSc.rmeq) {
+      const rm = pSc.rmeq; sueLevels.push(rm.level);
+      sueCards.push({ level: rm.level, shortSummary: `rMEQ (${rm.sum}/25)`, html: renderUniformScaleCard({
+        title: 'rMEQ — Cronotipo', level: rm.level, levelLabel: rm.levelLabel, helpKey: 'rmeq',
+        metricsHtml: renderCompactMetric(`${rm.sum} / 25`, pacDateStr, []),
+        chartHtml: C.htmlSingleBar({ label: 'Puntaje rMEQ (bajo = vespertino)', value: rm.sum, valLabel: `${rm.sum}/25`, color: rm.sum <= 7 ? 'alert' : (rm.sum <= 11 ? 'warn' : 'var(--ch-p1)') }, 25, { cutoffs: [{ value: 8, label: 'Vesp. (≤7)', color: 'alert' }, { value: 18, label: 'Mat. (≥18)', color: 'ok' }] })
+      }) });
+    }
     // 8. Trauma
     const traCards = [], traLevels = [];
     if (pSc.pcl5) {
@@ -584,14 +585,6 @@ window.ResultsUI = (function () {
 
     // 9. Tamizajes diferenciales
     const tamCards = [], tamLevels = [];
-    if (pSc.msi_bpd) {
-      const mb = pSc.msi_bpd; tamLevels.push(mb.level);
-      tamCards.push({ level: mb.level, shortSummary: `MSI-BPD (${mb.yesCount}/10)`, html: renderUniformScaleCard({
-        title: 'MSI-BPD — Tamizaje TLP', level: mb.level, levelLabel: mb.levelLabel, helpKey: 'msi_bpd',
-        metricsHtml: renderCompactMetric(`${mb.yesCount} / 10 Sí`, pacDateStr, [mb.item2Flag ? `<strong style="color:var(--alert-text);">Ítem 2 positivo: autolesiones o intento suicida.</strong>` : '']),
-        chartHtml: C.htmlSingleBar({ label: 'Puntaje MSI-BPD', value: mb.yesCount, valLabel: `${mb.yesCount}/10`, color: mb.yesCount >= 7 || mb.alertSafety ? 'alert' : (mb.yesCount >= 5 ? 'warn' : 'muted') }, 10, { cutoffs: [{ value: 7, label: 'Corte (7)', color: 'alert' }] })
-      }) });
-    }
     if (pSc.audit) {
       const au = pSc.audit; tamLevels.push(au.level);
       tamCards.push({ level: au.level, shortSummary: `AUDIT (${au.sum}/40)`, html: renderUniformScaleCard({
@@ -606,6 +599,14 @@ window.ResultsUI = (function () {
         title: 'DAST-10 — Sustancias (No Alcohol)', level: da.level, levelLabel: da.levelLabel, helpKey: 'dast10',
         metricsHtml: renderCompactMetric(`${da.sum} / 10`, pacDateStr, []),
         chartHtml: C.htmlSingleBar({ label: 'Puntaje DAST-10', value: da.sum, valLabel: `${da.sum}/10`, color: da.sum >= 3 ? 'alert' : (da.sum >= 1 ? 'warn' : 'muted') }, 10, { cutoffs: [{ value: 3, label: 'Mod. (3)', color: 'warn' }, { value: 6, label: 'Sust. (6)', color: 'alert' }] })
+      }) });
+    }
+    if (pSc.msi_bpd) {
+      const mb = pSc.msi_bpd; tamLevels.push(mb.level);
+      tamCards.push({ level: mb.level, shortSummary: `MSI-BPD (${mb.yesCount}/10)`, html: renderUniformScaleCard({
+        title: 'MSI-BPD — Tamizaje TLP', level: mb.level, levelLabel: mb.levelLabel, helpKey: 'msi_bpd',
+        metricsHtml: renderCompactMetric(`${mb.yesCount} / 10 Sí`, pacDateStr, [mb.item2Flag ? `<strong style="color:var(--alert-text);">Ítem 2 positivo: autolesiones o intento suicida.</strong>` : '']),
+        chartHtml: C.htmlSingleBar({ label: 'Puntaje MSI-BPD', value: mb.yesCount, valLabel: `${mb.yesCount}/10`, color: mb.yesCount >= 7 || mb.alertSafety ? 'alert' : (mb.yesCount >= 5 ? 'warn' : 'muted') }, 10, { cutoffs: [{ value: 7, label: 'Corte (7)', color: 'alert' }] })
       }) });
     }
     if (pSc.bes) {
@@ -652,14 +653,14 @@ window.ResultsUI = (function () {
 
     const totalInfInTdah = new Set([...biInf.map(x => x.idx), ...baInf.map(x => x.idx), ...bdInf.map(x => x.idx), ...bfInf.map(x => x.idx)]).size;
     const sections = [
-      { id: 'tdah', short: 'TDAH',       title: 'TDAH y Desconexión Cognitiva', cards: tdahCards, level: worstLevel(tdahLevels), meta: `${tdahCards.length} instrumento(s)${totalInfInTdah ? ' · ' + totalInfInTdah + ' allegado(s)' : ''}` },
-      { id: 'tea',  short: 'TEA / CEA',  title: 'Espectro autista (TEA / CEA)', cards: teaCards,  level: worstLevel(teaLevels),  meta: `${teaCards.length} instrumento(s)` },
-      { id: 'bip',  short: 'Bipolar',    title: 'Trastorno bipolar',            cards: bipCards,  level: worstLevel(bipLevels),  meta: `${bipCards.length} instrumento(s)` },
+      { id: 'bip',  short: 'TB',         title: 'Trastorno bipolar',            cards: bipCards,  level: worstLevel(bipLevels),  meta: `${bipCards.length} instrumento(s)` },
       { id: 'dep',  short: 'Depresión',  title: 'Depresión y riesgo',           cards: depCards,  level: worstLevel(depLevels),  meta: `${depCards.length} instrumento(s)` },
+      { id: 'sue',  short: 'Sueño',      title: 'Sueño y cronotipo',            cards: sueCards,  level: worstLevel(sueLevels),  meta: `${sueCards.length} instrumento(s)` },
       { id: 'anx',  short: 'Ansiedad',   title: 'Ansiedad',                     cards: anxCards,  level: worstLevel(anxLevels),  meta: `${anxCards.length} instrumento(s)` },
       { id: 'toc',  short: 'TOC',        title: 'TOC (Obsesiones y compulsiones)', cards: tocCards, level: worstLevel(tocLevels), meta: `${tocCards.length} instrumento(s)` },
-      { id: 'sue',  short: 'Sueño',      title: 'Sueño y cronotipo',            cards: sueCards,  level: worstLevel(sueLevels),  meta: `${sueCards.length} instrumento(s)` },
       { id: 'tra',  short: 'Trauma',     title: 'Trauma y regulación emocional', cards: traCards, level: worstLevel(traLevels),  meta: `${traCards.length} instrumento(s)` },
+      { id: 'tea',  short: 'TEA / CEA',  title: 'Espectro autista (TEA / CEA)', cards: teaCards,  level: worstLevel(teaLevels),  meta: `${teaCards.length} instrumento(s)` },
+      { id: 'tdah', short: 'TDAH',       title: 'TDAH y Desconexión Cognitiva', cards: tdahCards, level: worstLevel(tdahLevels), meta: `${tdahCards.length} instrumento(s)${totalInfInTdah ? ' · ' + totalInfInTdah + ' allegado(s)' : ''}` },
       { id: 'tam',  short: 'Diferenc.',  title: 'Tamizajes diferenciales y alimentación', cards: tamCards, level: worstLevel(tamLevels), meta: `${tamCards.length} instrumento(s)` },
       { id: 'seg',  short: 'Seguim.',    title: 'Seguimiento psicofarmacológico y bienestar', cards: segCards, level: worstLevel(segLevels), meta: `${segCards.length} instrumento(s)` }
     ].filter(s => s.cards.length > 0);
@@ -676,7 +677,7 @@ window.ResultsUI = (function () {
       <div class="card toolbar-card" style="padding:12px 16px;">
         <div class="results-toolbar-row">
           <div class="results-toolbar-left">
-            ${pacSubs.length ? `<label class="small muted" for="sel-sub-view"><strong>Toma paciente:</strong></label><select id="sel-sub-view" class="select toolbar-select">${pacSubs.map(s => `<option value="${esc(s.token)}" ${selPac && s.token === selPac.token ? 'selected' : ''}>${S.formatDateAR(s.fecha_envio)} (${Object.keys(s.respuestas || {}).length} escalas)</option>`).join('')}</select>` : '<span class="small muted">Sin toma de autorreporte (mostrando allegados/consulta)</span>'}
+            ${pacSubs.length ? `<label class="small muted" for="sel-sub-view"><strong>Toma paciente:</strong></label><select id="sel-sub-view" class="select toolbar-select">${pacSubs.map(s => `<option value="${esc(s.token)}" ${selPac && s.token === selPac.token ? 'selected' : ''}>${S.formatDateAR(s.fecha_envio)} (${Object.keys(s.respuestas || {}).length} escalas)${!String(s.revisado_en || '').trim() ? ' · Nueva' : ''}</option>`).join('')}</select>` : '<span class="small muted">Sin toma de autorreporte (mostrando allegados/consulta)</span>'}
           </div>
           <div class="results-toolbar-right">
             <button type="button" class="btn btn-primary btn-sm" id="btn-export-report">Generar informe</button>

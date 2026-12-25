@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Pestaña Configuración organizada en 5 subpestañas (v1.7.0)
+ * Escalas Clínicas — Pestaña Configuración organizada en 5 subpestañas (v1.8.0)
  * 1. General (tema, ventana temporal con allegados)
  * 2. Informes y PDF (encabezado, matrícula, firma/sello digital, textos base y orden de escalas)
  * 3. Mensajes (invitaciones predeterminadas y contención/urgencias)
@@ -26,6 +26,14 @@ window.SettingsUI = (function () {
   };
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function compareSemver(a, b) {
+    const pa = String(a || '0').split('.').map(n => Number(n) || 0);
+    const pb = String(b || '0').split('.').map(n => Number(n) || 0);
+    for (let i = 0; i < 3; i++) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+    }
+    return 0;
+  }
   function applyTheme(theme) {
     const isDark = theme === 'dark';
     document.documentElement.classList.toggle('theme-dark', isDark);
@@ -55,7 +63,7 @@ window.SettingsUI = (function () {
       'paciente_id','fecha_nacimiento','baremo_bdefs','pronombres','rol','vinculo','etapa_conocimiento','fecha_envio',
       'asrs_parta','asrs_total','wurs25','baars_inf_inat_c3','baars_inf_hi_c3','baars_act_inat_c3','baars_act_hi_c3','baars_act_sct_c3',
       'bdefs_total','bfis_media','aci_core10','gad7','phq9','phq9_item9','isi','mdq_si','mdq_res','hcl32_si','bsds_sum',
-      'raads14','aq50','raads_r','cat_q','gsq','ocir','spin','pdss_sr','itq_ptsd','itq_dso','ders_sf','msi_bpd','pcl5','audit','audit_c','dast10','rmeq','ess','bes','salsex','fibser_burden','who5_pct'
+      'raads14','aq50','raads_r','cat_q','gsq','ocir','spin','pdss_sr','itq_ptsd','itq_dso','ders_sf','msi_bpd','pcl5','audit','audit_c','dast10','rmeq','ess','bes','salsex','fibser_burden','who5_pct','consentimiento_investigacion'
     ];
     const lines = [headers.join(';')], pacMap = {};
     allPacs.forEach(p => { pacMap[p.paciente_id] = p; });
@@ -75,7 +83,7 @@ window.SettingsUI = (function () {
         sc.itq ? sc.itq.ptsdSym : '', sc.itq ? sc.itq.dsoSym : '', sc.ders_sf ? sc.ders_sf.sum : '', sc.msi_bpd ? sc.msi_bpd.yesCount : '',
         sc.pcl5 ? sc.pcl5.sum : '', sc.audit ? sc.audit.sum : '', sc.audit ? sc.audit.auditC : '', sc.dast10 ? sc.dast10.sum : '',
         sc.rmeq ? sc.rmeq.sum : '', sc.ess ? sc.ess.sum : '', sc.bes ? sc.bes.sum : '', sc.salsex ? sc.salsex.sum : '',
-        sc.fibser ? sc.fibser.burden : '', sc.who5 ? sc.who5.pct : ''
+        sc.fibser ? sc.fibser.burden : '', sc.who5 ? sc.who5.pct : '', (r.metadatos && r.metadatos.research_consent === true) ? 'Sí' : ((r.metadatos && r.metadatos.research_consent === false) ? 'No' : '')
       ];
       lines.push(row.map(csvCell).join(';'));
     });
@@ -190,6 +198,17 @@ window.SettingsUI = (function () {
               <div class="window-presets">${[30, 45, 60, 90].map(d => `<button type="button" class="btn btn-sm ${windowDays === d ? 'btn-primary' : ''}" data-win-preset="${d}">${d}</button>`).join('')}</div>
             </div>
           </section>
+          <section class="card" style="grid-column: 1 / -1;">
+            <h3 class="card-title">Variante lingüística de escalas (vista paciente)</h3>
+            <p class="card-desc">Define la variante predeterminada al generar nuevos enlaces (también podés cambiarla puntualmente al asignar cada enlace). En <strong>Español estándar</strong> se utiliza tuteo neutro y textos estándar en escalas de acceso abierto.</p>
+            ${(() => {
+              const langVar = (API.getReportConfig().languageVariant === 'estandar') ? 'estandar' : 'rioplatense';
+              return `<div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
+                <button type="button" class="btn ${langVar === 'rioplatense' ? 'btn-primary' : ''}" id="set-lang-rio" style="flex:1;min-width:180px;">Español rioplatense (voseo)</button>
+                <button type="button" class="btn ${langVar === 'estandar' ? 'btn-primary' : ''}" id="set-lang-est" style="flex:1;min-width:180px;">Español estándar (tuteo neutro)</button>
+              </div>`;
+            })()}
+          </section>
         </div>`;
     } else if (subTab === 'informes') {
       const rcfg = API.getReportConfig();
@@ -234,7 +253,8 @@ window.SettingsUI = (function () {
               <div class="field"><label>Apertura predeterminada — Historia Clínica</label><textarea id="set-rep-hcintro" class="textarea" rows="3">${esc(rcfg.hcIntroBase || '')}</textarea></div>
               <div class="field"><label>Apertura predeterminada — Devolución al Paciente</label><textarea id="set-rep-pacintro" class="textarea" rows="3">${esc(rcfg.pacIntroBase || '')}</textarea></div>
             </div>
-            <div class="field"><label>Nota metodológica de cierre (siempre en párrafo aparte)</label><textarea id="set-rep-method" class="textarea" rows="2">${esc(rcfg.methodNote || '')}</textarea></div>
+            <div class="field"><label>Nota metodológica base (siempre al cierre en párrafo aparte)</label><textarea id="set-rep-method" class="textarea" rows="2">${esc(rcfg.methodNote || '')}</textarea></div>
+            <div class="field"><label>Aclaración adicional sobre adaptaciones lingüísticas / baremos (se incluye automáticamente solo cuando corresponde)</label><textarea id="set-rep-method-adapt" class="textarea" rows="2">${esc(rcfg.methodNoteAdapt || '')}</textarea></div>
             <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn btn-sm btn-ghost" id="set-rep-reset">Restaurar textos y encabezado</button>
               <button type="button" class="btn btn-primary" id="set-rep-save">Guardar configuración de informes</button>
@@ -298,7 +318,11 @@ window.SettingsUI = (function () {
       const hasRemoteVault = !!(state.data && state.data.vault && state.data.vault.payload_cifrado), unlocked = !!state.vaultUnlocked;
       const sessExp = API.getSessionExpiresAt();
       const vf = String(window.APP_CONFIG.APP_VERSION || ''), vb = String((state.data && state.data.version_backend) || '');
-      const isDemo = API.isDemoMode(), versionMismatch = !isDemo && vb && vf && vb !== vf;
+      const minVb = String(window.APP_CONFIG.MIN_BACKEND_VERSION || '1.7.0');
+      const isDemo = API.isDemoMode(), backendOutdated = !isDemo && vb && compareSemver(vb, minVb) < 0;
+      const rcfgPriv = API.getReportConfig();
+      const rcEnabled = !!rcfgPriv.researchConsentEnabled;
+      const rcScope = rcfgPriv.researchConsentScope === 'all' ? 'all' : 'patient';
       bodyHtml = `
         <div class="settings-grid">
           <section class="card">
@@ -330,11 +354,33 @@ window.SettingsUI = (function () {
               <div class="version-chip"><span class="small muted">Frontend</span><strong>v${esc(vf)}</strong></div>
               <div class="version-chip"><span class="small muted">Backend</span><strong>${vb ? 'v' + esc(vb) : '—'}</strong></div>
             </div>
-            ${versionMismatch ? `<div class="alert-banner alert-warn" style="margin-top:10px;margin-bottom:0;font-size:0.83rem;"><strong>Desfasaje detectado:</strong> Frontend (<code>v${esc(vf)}</code>) y Backend (<code>v${esc(vb)}</code>) no coinciden. Actualizá ambos o tocá <strong>Forzar actualización</strong>.</div>` : ''}
+            ${backendOutdated ? `<div class="alert-banner alert-warn" style="margin-top:10px;margin-bottom:0;font-size:0.83rem;"><strong>Backend desactualizado:</strong> esta versión requiere Backend <code>v${esc(minVb)}</code> o superior (actual: <code>v${esc(vb)}</code>).</div>` : ''}
+            ${!backendOutdated && !isDemo && vb && vb !== vf ? `<p class="small muted" style="margin-top:8px;margin-bottom:0;">Backend <code>v${esc(vb)}</code> compatible (mínimo requerido: <code>v${esc(minVb)}</code>).</p>` : ''}
             <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">
               <button type="button" class="btn btn-primary" id="set-force-update">Forzar actualización de la app</button>
               <p class="small muted" style="margin:0;">Limpia la caché vieja del navegador y descarga la última versión publicada sin borrar tu sesión ni la clave de nombres.</p>
               ${!isDemo ? `<hr class="divider" style="margin:6px 0;"><button type="button" class="btn btn-danger" id="set-logout-btn">Cerrar sesión en este dispositivo</button>` : ''}
+            </div>
+          </section>
+
+          <section class="card" style="grid-column: 1 / -1;">
+            <div class="card-header" style="margin-bottom:6px;">
+              <div>
+                <h3 class="card-title">Consentimiento optativo para investigación anonimizada</h3>
+                <p class="card-desc">Apagado por defecto. Al activarlo, aparece una casilla <strong>destildada por defecto y opcional</strong> al confirmar el envío del cuestionario, sin interferir con la atención clínica.</p>
+              </div>
+              <span class="badge ${rcEnabled ? 'badge-accent' : ''}">${rcEnabled ? 'Activado' : 'Apagado'}</span>
+            </div>
+            <label class="remember-vault-label" style="margin-top:8px;">
+              <input type="checkbox" id="set-rc-enabled" ${rcEnabled ? 'checked' : ''}>
+              <span>Mostrar casilla optativa de autorización para investigación anonimizada al finalizar</span>
+            </label>
+            <div class="field ${rcEnabled ? '' : 'hidden'}" id="set-rc-scope-wrap" style="margin-top:10px;max-width:340px;margin-bottom:0;">
+              <label>A quién se le muestra</label>
+              <select id="set-rc-scope" class="select">
+                <option value="patient" ${rcScope === 'patient' ? 'selected' : ''}>Solo a pacientes (recomendado)</option>
+                <option value="all" ${rcScope === 'all' ? 'selected' : ''}>A pacientes y allegados</option>
+              </select>
             </div>
           </section>
         </div>`;
@@ -410,6 +456,15 @@ window.SettingsUI = (function () {
     const saveWin = (val) => { const n = Math.max(1, Math.min(365, Math.round(Number(val) || 30))); API.savePrefs({ windowDays: n }); showToast(`Ventana temporal fijada en ±${n} días.`); rerender(); };
     if (wInp) wInp.addEventListener('change', () => saveWin(wInp.value));
     document.querySelectorAll('[data-win-preset]').forEach(btn => btn.addEventListener('click', () => saveWin(btn.getAttribute('data-win-preset'))));
+    const saveLang = async (variant) => {
+      const nextCfg = API.saveReportConfigLocal({ languageVariant: variant });
+      try { await API.clinicianSaveReportConfig(nextCfg); if (state.data) state.data.report_config = nextCfg; } catch (e) {}
+      showToast(variant === 'estandar' ? 'Variante predeterminada: Español estándar.' : 'Variante predeterminada: Español rioplatense.');
+      rerender();
+    };
+    const bLangRio = document.getElementById('set-lang-rio'), bLangEst = document.getElementById('set-lang-est');
+    if (bLangRio) bLangRio.addEventListener('click', () => saveLang('rioplatense'));
+    if (bLangEst) bLangEst.addEventListener('click', () => saveLang('estandar'));
 
     // Informes y PDF
     const bRepSave = document.getElementById('set-rep-save');
@@ -425,6 +480,7 @@ window.SettingsUI = (function () {
         hcIntroBase: document.getElementById('set-rep-hcintro').value.trim(),
         pacIntroBase: document.getElementById('set-rep-pacintro').value.trim(),
         methodNote: document.getElementById('set-rep-method').value.trim() || API.DEFAULT_REPORT_CONFIG.methodNote,
+        methodNoteAdapt: document.getElementById('set-rep-method-adapt').value.trim(),
         useSignatureImage: !!document.getElementById('set-rep-usesig').checked
       };
       bRepSave.disabled = true; bRepSave.textContent = 'Guardando...';
@@ -527,6 +583,20 @@ window.SettingsUI = (function () {
 
     const logoutBtn = document.getElementById('set-logout-btn');
     if (logoutBtn && onLogout) logoutBtn.addEventListener('click', () => onLogout());
+    const saveResearchCfg = async () => {
+      const enEl = document.getElementById('set-rc-enabled'), scEl = document.getElementById('set-rc-scope');
+      if (!enEl) return;
+      const nextCfg = API.saveReportConfigLocal({
+        researchConsentEnabled: !!enEl.checked,
+        researchConsentScope: scEl ? scEl.value : 'patient'
+      });
+      try { await API.clinicianSaveReportConfig(nextCfg); if (state.data) state.data.report_config = nextCfg; } catch (e) {}
+      showToast(enEl.checked ? 'Consentimiento optativo para investigación activado.' : 'Consentimiento para investigación desactivado.');
+      rerender();
+    };
+    const rcChk = document.getElementById('set-rc-enabled'), rcSel = document.getElementById('set-rc-scope');
+    if (rcChk) rcChk.addEventListener('change', saveResearchCfg);
+    if (rcSel) rcSel.addEventListener('change', saveResearchCfg);
 
     const bU = document.getElementById('set-vault-unlock');
     if (bU) bU.addEventListener('click', async () => {

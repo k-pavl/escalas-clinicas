@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.7.0)
+ * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.8.0)
  */
 window.AppAPI = (function () {
   'use strict';
@@ -31,12 +31,12 @@ window.AppAPI = (function () {
     windowDays: 30,
     hideTestCases: false,
     crisisMsg: DEFAULT_CRISIS_MSG,
-    invitePatient: 'Hola. Te comparto el enlace para completar las escalas de evaluación clínica antes de la consulta.\n\nNo hace falta hacerlas todas de una vez: al finalizar cada bloque tocás "Guardar y continuar" y podés pausar cuando quieras. Podés empezar en el celular y seguir en la computadora con este mismo link:\n{ENLACE}',
-    inviteInformant: 'Hola. Te comparto este enlace para que uno o más allegados (pareja, familia, amistades o colegas) puedan completar un cuestionario breve para la evaluación clínica.\n\nPodés reenviar este mismo link a todas las personas que elijas: cada una indica su vínculo al abrirlo y sus respuestas se guardan por separado y de forma privada:\n{ENLACE}'
+    invitePatient: 'Hola. Te comparto el enlace para completar las escalas de evaluación clínica antes de la consulta.\n\nNo hace falta hacerlas todas de una vez: tu avance se guarda automáticamente y podés tocar "Guardar y salir" cuando quieras. Podés empezar en el celular y seguir en la computadora con este mismo link:\n{ENLACE}',
+    inviteInformant: 'Hola. Te comparto este enlace para que uno o más allegados (pareja, familia, amistades o colegas) puedan completar un cuestionario breve para la evaluación clínica.\n\nPodés reenviar este mismo link a todas las personas que elijas: cada una indica su vínculo al abrirlo y sus respuestas se registran por separado para integrarse a la evaluación clínica:\n{ENLACE}'
   };
 
-
-  const DEFAULT_SCALE_ORDER = [
+  // Orden maestro único (jerarquía diagnóstica de Ghaemi)
+  const LEGACY_SCALE_ORDER_V17 = [
     'diva5', 'asrs_v11', 'wurs25', 'baars_infancia', 'baars_actual', 'aci_cds', 'bdefs_lf', 'bfis_lf',
     'raads14', 'aq50', 'raads_r', 'cat_q', 'gsq',
     'bipolarity_index', 'ymrs', 'fast', 'mdq', 'hcl32', 'bsds',
@@ -49,35 +49,97 @@ window.AppAPI = (function () {
     'who5', 'fibser', 'salsex'
   ];
 
+  const DEFAULT_SCALE_ORDER = [
+    'bipolarity_index', 'ymrs', 'fast', 'mdq', 'hcl32', 'bsds',
+    'cssrs', 'madrs', 'phq9',
+    'isi', 'ess', 'rmeq',
+    'gad7', 'spin', 'pdss_sr',
+    'ybocs', 'ocir',
+    'pcl5', 'itq', 'ders_sf',
+    'raads14', 'aq50', 'raads_r', 'cat_q', 'gsq',
+    'diva5', 'asrs_v11', 'wurs25', 'baars_infancia', 'baars_actual', 'aci_cds', 'bdefs_lf', 'bfis_lf',
+    'audit', 'dast10', 'msi_bpd', 'bes',
+    'who5', 'fibser', 'salsex'
+  ];
+
+  const DEFAULT_SCALE_PACKAGES = [
+    {
+      id: 'pkg_tamizaje_inicial',
+      name: 'Tamizaje primera consulta',
+      rol: 'Paciente',
+      scales: ['mdq', 'phq9', 'isi', 'gad7', 'asrs_v11', 'who5']
+    },
+    {
+      id: 'pkg_tdah_completo',
+      name: 'Evaluación TDAH completa',
+      rol: 'Paciente',
+      scales: ['asrs_v11', 'wurs25', 'baars_infancia', 'baars_actual', 'aci_cds', 'bdefs_lf', 'bfis_lf']
+    },
+    {
+      id: 'pkg_tea_cea',
+      name: 'Evaluación TEA / CEA',
+      rol: 'Paciente',
+      scales: ['raads14', 'aq50', 'raads_r', 'cat_q', 'gsq']
+    },
+    {
+      id: 'pkg_seguimiento',
+      name: 'Control de seguimiento',
+      rol: 'Paciente',
+      scales: ['phq9', 'isi', 'gad7', 'who5', 'fibser', 'salsex']
+    },
+    {
+      id: 'pkg_allegados_tdah',
+      name: 'Allegados TDAH',
+      rol: 'Allegado',
+      scales: ['baars_infancia_allegado', 'baars_actual_allegado', 'bdefs_lf_allegado', 'bfis_lf_allegado']
+    }
+  ];
+
+  const LEGACY_PAC_INTRO_V17 = 'Este informe resume de manera clara los cuestionarios completados como parte de tu evaluación y seguimiento clínico, para ordenar qué áreas hoy demandan mayor esfuerzo y cómo fueron evolucionando.';
+  const LEGACY_HC_INTRO_V17 = 'Se presenta el resumen cuantitativo y evolutivo de las evaluaciones psicométricas administradas como complemento del proceso diagnóstico y de seguimiento clínico.';
+
   const DEFAULT_REPORT_CONFIG = {
     clinicianName: (window.APP_CONFIG && window.APP_CONFIG.CLINICIAN_NAME) || 'Pablo Fleitas Rumak',
     clinicianSubtitle: (window.APP_CONFIG && window.APP_CONFIG.CLINICIAN_SUBTITLE) || 'Médico psiquiatra',
     matricula: '',
     hcTitle: 'Informe de Evaluación Psicométrica',
-    pacTitle: 'Informe de Devolución Clínica',
-    hcIntroBase: 'Se presenta el resumen cuantitativo y evolutivo de las evaluaciones psicométricas administradas como complemento del proceso diagnóstico y de seguimiento clínico.',
-    pacIntroBase: 'Este informe resume de manera clara los cuestionarios completados como parte de tu evaluación y seguimiento clínico, para ordenar qué áreas hoy demandan mayor esfuerzo y cómo fueron evolucionando.',
+    pacTitle: 'Informe de Devolución Clínica e Interconsulta',
+    hcIntroBase: 'Se presenta el informe cuantitativo de los instrumentos psicométricos administrados como complemento del proceso diagnóstico y del seguimiento clínico.',
+    pacIntroBase: 'El presente informe sintetiza los resultados de las evaluaciones psicométricas realizadas en el marco del proceso clínico, con el propósito de documentar los hallazgos actuales y facilitar su integración en el seguimiento o en eventuales interconsultas.',
     methodNote: 'Las escalas psicométricas constituyen herramientas cuantitativas de apoyo y seguimiento; sus hallazgos no establecen un diagnóstico nosológico por sí solos y se interpretan integrados a la anamnesis longitudinal y el examen semiológico.',
+    methodNoteAdapt: 'Algunos instrumentos incluidos corresponden a versiones estándar en español o adaptaciones lingüísticas al español rioplatense que no cuentan con baremos poblacionales argentinos específicos; sus puntajes deben ponderarse en función del contexto clínico.',
     useSignatureImage: true,
-    scaleOrder: DEFAULT_SCALE_ORDER.slice()
+    languageVariant: 'rioplatense',
+    researchConsentEnabled: false,
+    researchConsentScope: 'patient',
+    scaleOrder: DEFAULT_SCALE_ORDER.slice(),
+    scalePackages: null
   };
 
   function getReportConfig() {
     try {
       const raw = localStorage.getItem(REPORT_CFG_KEY);
-      if (!raw) return { ...DEFAULT_REPORT_CONFIG, scaleOrder: DEFAULT_SCALE_ORDER.slice() };
+      if (!raw) return { ...DEFAULT_REPORT_CONFIG, scaleOrder: DEFAULT_SCALE_ORDER.slice(), scalePackages: DEFAULT_SCALE_PACKAGES.map(p => ({ ...p, scales: p.scales.slice() })) };
       const parsed = JSON.parse(raw);
       const merged = { ...DEFAULT_REPORT_CONFIG, ...parsed };
-      if (!Array.isArray(merged.scaleOrder) || !merged.scaleOrder.length) {
+      if (merged.pacIntroBase === LEGACY_PAC_INTRO_V17) merged.pacIntroBase = DEFAULT_REPORT_CONFIG.pacIntroBase;
+      if (merged.hcIntroBase === LEGACY_HC_INTRO_V17) merged.hcIntroBase = DEFAULT_REPORT_CONFIG.hcIntroBase;
+      if (!Array.isArray(merged.scaleOrder) || !merged.scaleOrder.length || JSON.stringify(merged.scaleOrder) === JSON.stringify(LEGACY_SCALE_ORDER_V17)) {
         merged.scaleOrder = DEFAULT_SCALE_ORDER.slice();
       } else {
-        // Ensure any new scale IDs are appended
         DEFAULT_SCALE_ORDER.forEach(id => { if (merged.scaleOrder.indexOf(id) === -1) merged.scaleOrder.push(id); });
+      }
+      if (!Array.isArray(merged.scalePackages)) {
+        merged.scalePackages = DEFAULT_SCALE_PACKAGES.map(p => ({ ...p, scales: p.scales.slice() }));
       }
       return merged;
     } catch (e) {
-      return { ...DEFAULT_REPORT_CONFIG, scaleOrder: DEFAULT_SCALE_ORDER.slice() };
+      return { ...DEFAULT_REPORT_CONFIG, scaleOrder: DEFAULT_SCALE_ORDER.slice(), scalePackages: DEFAULT_SCALE_PACKAGES.map(p => ({ ...p, scales: p.scales.slice() })) };
     }
+  }
+
+  function getScalePackages() {
+    return getReportConfig().scalePackages || DEFAULT_SCALE_PACKAGES.map(p => ({ ...p, scales: p.scales.slice() }));
   }
 
   function saveReportConfigLocal(partial) {
@@ -138,11 +200,13 @@ window.AppAPI = (function () {
   }
 
   const LEGACY_INVITES_PAC = [
-    'Hola, te comparto el enlace para completar las escalas de evaluación clínica antes de la consulta. No hace falta hacerlo todo de una vez: al finalizar cada bloque tocás "Guardar y continuar" y podés empezar en el celular y seguir en la computadora con este mismo link:\n{ENLACE}'
+    'Hola, te comparto el enlace para completar las escalas de evaluación clínica antes de la consulta. No hace falta hacerlo todo de una vez: al finalizar cada bloque tocás "Guardar y continuar" y podés empezar en el celular y seguir en la computadora con este mismo link:\n{ENLACE}',
+    'Hola. Te comparto el enlace para completar las escalas de evaluación clínica antes de la consulta.\n\nNo hace falta hacerlas todas de una vez: al finalizar cada bloque tocás "Guardar y continuar" y podés pausar cuando quieras. Podés empezar en el celular y seguir en la computadora con este mismo link:\n{ENLACE}'
   ];
   const LEGACY_INVITES_INF = [
     'Hola, te comparto este enlace para que uno o más allegados (pareja, padres, hermanos o amigos cercanos) puedan completar un cuestionario breve para la evaluación clínica. Podés reenviar este mismo link a las personas que elijas: cada una indica su vínculo al abrirlo y sus respuestas se guardan por separado:\n{ENLACE}',
-    'Hola, te comparto este enlace para que uno o más allegados (pareja, padres, hermanos, compañeros de trabajo o amigos cercanos) puedan completar un cuestionario breve para la evaluación clínica. Podés reenviar este mismo link a las personas que elijas: cada una indica su vínculo al abrirlo y sus respuestas se guardan por separado:\n{ENLACE}'
+    'Hola, te comparto este enlace para que uno o más allegados (pareja, padres, hermanos, compañeros de trabajo o amigos cercanos) puedan completar un cuestionario breve para la evaluación clínica. Podés reenviar este mismo link a las personas que elijas: cada una indica su vínculo al abrirlo y sus respuestas se guardan por separado:\n{ENLACE}',
+    'Hola. Te comparto este enlace para que uno o más allegados (pareja, familia, amistades o colegas) puedan completar un cuestionario breve para la evaluación clínica.\n\nPodés reenviar este mismo link a todas las personas que elijas: cada una indica su vínculo al abrirlo y sus respuestas se guardan por separado y de forma privada:\n{ENLACE}'
   ];
 
   function getPrefs() {
@@ -418,7 +482,7 @@ window.AppAPI = (function () {
     isDemoMode, setIdToken, setSessionToken, clearAllAuth, hasStoredAuth, getSessionExpiresAt,
     getLocalInformantSessions, saveLocalInformantSession, VaultCrypto, DEFAULT_PREFS, DEFAULT_CRISIS_MSG, getPrefs, savePrefs, formatInvitation, copyText,
     getRememberedVaultPass, setRememberedVaultPass, getPatientFontStep, setPatientFontStep, parseVaultEntry, formatVaultDisplay, formatVaultSortKey,
-    DEFAULT_SCALE_ORDER, DEFAULT_REPORT_CONFIG, getReportConfig, saveReportConfigLocal, getSignatureLocal, saveSignatureLocal, forceAppUpdate,
+    DEFAULT_SCALE_ORDER, DEFAULT_SCALE_PACKAGES, DEFAULT_REPORT_CONFIG, getReportConfig, getScalePackages, saveReportConfigLocal, getSignatureLocal, saveSignatureLocal, forceAppUpdate,
     idbGet, idbPut, idbDelete,
 
     async patientLoad(token, subToken) {
@@ -436,11 +500,11 @@ window.AppAPI = (function () {
             }
           }
           if (asig.cerrada) return { ok: true, locked: true, closed_invitation: true, rol: 'Allegado', mensaje_cierre: 'Esta invitación ya fue cerrada.' };
-          return { ok: true, locked: false, needs_onboarding: true, assignment: { ...asig, has_infancia: scales.some(s => s.etapa_requerida === 'infancia'), has_actual: scales.some(s => s.etapa_requerida !== 'infancia'), total_scales: scales.length } };
+          const _rcO = getReportConfig(); return { ok: true, locked: false, needs_onboarding: true, patient_config: { languageVariant: _rcO.languageVariant, researchConsentEnabled: !!_rcO.researchConsentEnabled, researchConsentScope: _rcO.researchConsentScope }, assignment: { ...asig, has_infancia: scales.some(s => s.etapa_requerida === 'infancia'), has_actual: scales.some(s => s.etapa_requerida !== 'infancia'), total_scales: scales.length } };
         }
         if (asig.estado === 'Enviado') return { ok: true, locked: true, estado: 'Enviado', enviado_en: asig.enviado_en, rol: asig.rol, crisis_msg: getPrefs().crisisMsg };
         const ex = st.respuestas.find(r => r.token === token);
-        return { ok: true, locked: false, needs_onboarding: false, sub_token: token, crisis_msg: getPrefs().crisisMsg, assignment: asig, scales, draft: mergeDrafts(ex ? { respuestas: ex.respuestas, comentarios: ex.comentarios, metadatos: ex.metadatos } : {}, local ? local.draft : null) };
+        const _rc = getReportConfig(); return { ok: true, locked: false, needs_onboarding: false, sub_token: token, crisis_msg: getPrefs().crisisMsg, patient_config: { languageVariant: _rc.languageVariant, researchConsentEnabled: !!_rc.researchConsentEnabled, researchConsentScope: _rc.researchConsentScope }, assignment: asig, scales, draft: mergeDrafts(ex ? { respuestas: ex.respuestas, comentarios: ex.comentarios, metadatos: ex.metadatos } : {}, local ? local.draft : null) };
       }
       const res = await postGas({ action: 'patient_load', token, sub_token: subToken || '' });
       if (!res.locked && !res.needs_onboarding && local && local.draft) res.draft = mergeDrafts(res.draft, local.draft);
@@ -455,7 +519,7 @@ window.AppAPI = (function () {
         const scales = demoFilterStage(asig.escalas.map(sid => { const c = cat.find(x => x.scale_id === sid); return c ? c.definicion : null; }).filter(Boolean), etapa_conocimiento);
         st.respuestas.push({ token, sub_token: sub, etapa_conocimiento, paciente_id: asig.paciente_id, rol: 'Allegado', vinculo, fecha_envio: '', versiones: {}, respuestas: {}, comentarios: {}, metadatos: { etapa_conocimiento } });
         await saveDemoStore(st);
-        return { ok: true, sub_token: sub, assignment: { ...asig, vinculo, etapa_conocimiento }, scales, draft: { respuestas: {}, comentarios: {}, metadatos: { etapa_conocimiento } } };
+        const _rcI = getReportConfig(); return { ok: true, sub_token: sub, patient_config: { languageVariant: _rcI.languageVariant, researchConsentEnabled: !!_rcI.researchConsentEnabled, researchConsentScope: _rcI.researchConsentScope }, assignment: { ...asig, vinculo, etapa_conocimiento }, scales, draft: { respuestas: {}, comentarios: {}, metadatos: { etapa_conocimiento } } };
       }
       return postGas({ action: 'informant_start', token, vinculo, etapa_conocimiento });
     },

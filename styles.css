@@ -2691,7 +2691,7 @@ body.theme-dark .subtab-btn.active { color: #131820; }
 .print-charts-stack { display: flex; flex-direction: column; gap: 12px; }
 .print-charts-section { break-inside: auto; page-break-inside: auto; }
 .print-chart-box { border: 1px solid #DCE2EA; border-radius: 8px; padding: 10px 12px; background: #FFFFFF; break-inside: avoid; page-break-inside: avoid; width: 100%; }
-.print-chart-box svg { width: 100% !important; height: auto !important; max-height: 290px; }
+.print-chart-box svg { width: 100% !important; height: auto !important; max-height: none !important; }
 
 .print-annex-table td { padding: 4px 7px; font-size: 8.5pt; }
 .print-annex-table .annex-main-row td { background: #F1F5F9; border-top: 1.2px solid #CBD5E1; font-size: 8.8pt; }
@@ -2728,4 +2728,205 @@ body.theme-dark .subtab-btn.active { color: #131820; }
   .modal-card-sticky-foot { max-height: 94vh; }
   .modal-sticky-head, .modal-scroll-body, .modal-sticky-foot { padding-left: 14px; padding-right: 14px; }
   .report-check-grid { grid-template-columns: 1fr; }
+}
+
+
+/* ============================================================================
+   v1.8.0 — PDF SIN HUECOS NI TOPE DE ALTURA, MANUAL 3 LÍNEAS, PAQUETES DE
+   ESCALAS, VISTA PACIENTE 1 CUESTIONARIO POR PANTALLA Y CONSENTIMIENTO OPC. C
+   ============================================================================ */
+
+/* PDF: permitir cortes naturales entre páginas en secciones largas sin huecos blancos */
+@media print {
+  .print-section,
+  .print-section-box {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+  .print-section h2,
+  .print-subtable-title {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+  .print-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .print-chart-box,
+  .print-alert-box,
+  .print-method-note,
+  .print-sig-row {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}
+
+.print-subtable-title {
+  margin: 10px 0 4px;
+  font-size: 9pt;
+  font-weight: 800;
+  color: #1E3A5F;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.print-subtable-title:first-child { margin-top: 2px; }
+.print-annex-table .annex-group-row td {
+  background: #E2E8F0;
+  color: #1E3A5F;
+  font-weight: 800;
+  font-size: 8.2pt;
+  letter-spacing: 0.03em;
+  padding: 5px 8px;
+}
+
+/* Manual técnico: tarjetas cerradas en 3 líneas limpias */
+.manual-card-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.manual-line-1 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-weight: 700;
+  font-size: 0.94rem;
+  color: var(--text);
+}
+.manual-line-2 {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.manual-line-3 {
+  font-size: 0.79rem;
+  font-weight: 500;
+  color: var(--text-subtle);
+}
+
+/* Paquetes de escalas */
+.pkg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+.pkg-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pkg-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pkg-card-name {
+  font-size: 0.96rem;
+  color: var(--text);
+}
+.pkg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.pkg-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+/* Barra de paquetes rápidos en el modal Asignar escalas */
+.assign-pkg-bar {
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+.assign-pkg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.assign-pkg-btn {
+  background: var(--surface);
+  font-size: 0.79rem;
+}
+
+/* Vista paciente Opción 1: un cuestionario por pantalla + índice */
+.pt-scale-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 6px 2px;
+}
+.pt-scale-nav-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pt-scale-counter {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+.patient-sticky-legend.is-hidden-top {
+  display: none;
+}
+.patient-sticky-scale-inline {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.3;
+}
+.pt-list-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.pt-list-item {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+}
+.pt-list-item:hover { background: var(--surface-alt); border-color: var(--primary); }
+.pt-list-item.is-current { border-color: var(--primary); background: var(--primary-soft); }
+.pt-list-item-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pt-list-num {
+  width: 24px; height: 24px; border-radius: 999px;
+  background: var(--surface-alt); border: 1px solid var(--border-strong);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.76rem; font-weight: 800; color: var(--primary); flex-shrink: 0;
+}
+.pt-list-title { font-weight: 700; font-size: 0.88rem; color: var(--text); line-height: 1.3; }
+
+/* Consentimiento optativo investigación (Opción C) */
+.research-consent-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border-strong);
+  font-size: 0.83rem;
+  line-height: 1.45;
 }

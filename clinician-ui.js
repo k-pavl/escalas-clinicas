@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Panel Profesional Núcleo (v1.7.0)
+ * Escalas Clínicas — Panel Profesional Núcleo (v1.8.0)
  * - Módulo liviano: delega Resultados a results-ui.js y Respuestas a responses-ui.js.
  * - Escalas asignadas con estados claros (Sin empezar · En proceso · Finalizada),
  *   filtros rápidos y desglose de avance por cada escala incluida.
@@ -8,15 +8,15 @@ window.ClinicianUI = (function () {
   'use strict';
 
   const DISORDER_ORDER = [
-    'TDAH y Desconexión Cognitiva',
-    'Espectro autista (TEA / CEA)',
     'Trastorno bipolar',
     'Depresión',
-    'Ansiedad',
-    'TOC',
     'Sueño y cronotipo',
     'Sueño',
+    'Ansiedad',
+    'TOC',
     'Trauma y regulación emocional',
+    'Espectro autista (TEA / CEA)',
+    'TDAH y Desconexión Cognitiva',
     'Tamizajes diferenciales',
     'Seguimiento psicofarmacológico'
   ];
@@ -111,7 +111,17 @@ window.ClinicianUI = (function () {
       window.AppAPI.setRememberedVaultPass('');
     }
   }
-  function getPatientLink(token) { return window.location.origin + window.location.pathname + '?t=' + encodeURIComponent(token); }
+  function getPatientLink(token, opts) {
+    const o = opts || {};
+    const rcfg = window.AppAPI.getReportConfig();
+    const variant = o.variante_idioma || rcfg.languageVariant || 'rioplatense';
+    let url = window.location.origin + window.location.pathname + '?t=' + encodeURIComponent(token);
+    if (variant === 'estandar') url += '&v=est';
+    if (rcfg.researchConsentEnabled && (rcfg.researchConsentScope === 'all' || o.rol !== 'Allegado')) {
+      url += '&rc=1';
+    }
+    return url;
+  }
 
   function getPatientSafetyAlerts(pid) {
     const S = window.AppScoring, alerts = [];
@@ -345,14 +355,14 @@ window.ClinicianUI = (function () {
 
     let contentHtml = '';
     if (state.activeNav === 'pacientes') contentHtml = renderPatientsWorkspace();
-    if (state.activeNav === 'escalas')   contentHtml = window.ManualUI.renderPage();
+    if (state.activeNav === 'escalas')   contentHtml = window.ManualUI.renderPage(state);
     if (state.activeNav === 'config')    contentHtml = window.SettingsUI.renderPage(state);
 
     document.getElementById('app').innerHTML = renderTopbar() + contentHtml + renderMobileBottomNav();
     bindGlobalEvents();
 
     if (state.activeNav === 'pacientes') bindWorkspaceEvents();
-    if (state.activeNav === 'escalas')   window.ManualUI.bindEvents();
+    if (state.activeNav === 'escalas')   window.ManualUI.bindEvents(state, { showToast, rerender: renderApp });
     if (state.activeNav === 'config')    window.SettingsUI.bindEvents(state, { showToast, rerender: renderApp, reloadAll: loadBootstrap, onLogout: doLogout });
   }
 
@@ -431,7 +441,7 @@ window.ClinicianUI = (function () {
           <aside class="card sidebar-card">
             <div class="card-header" style="margin-bottom:8px;">
               <h2 class="card-title">Pacientes (${pacientes.length})</h2>
-              <button type="button" class="btn btn-sm btn-primary" id="btn-new-patient">+ Nuevo</button>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-new-patient">Nuevo</button>
             </div>
             <input type="search" id="inp-search-patient" class="input" placeholder="Buscar por apellido, nombre o código..." value="${esc(state.searchQuery)}">${hasTests ? `<label class="hide-tests-toggle"><input type="checkbox" id="chk-hide-tests" ${hideTests ? 'checked' : ''}><span>Ocultar casos de prueba (TEST-*)</span></label>` : ''}
             <div class="patient-list">
@@ -479,7 +489,7 @@ window.ClinicianUI = (function () {
             ${current ? renderPatientDetail(current) : `
               <div class="card" style="text-align:center;padding:42px 20px;">
                 <h2 class="card-title">Seleccioná un paciente o creá uno nuevo</h2>
-                <button type="button" class="btn btn-primary" id="btn-empty-new" style="margin-top:14px;">+ Nuevo paciente</button>
+                <button type="button" class="btn btn-primary" id="btn-empty-new" style="margin-top:14px;">Nuevo paciente</button>
               </div>`}
           </section>
         </div>
@@ -558,32 +568,25 @@ window.ClinicianUI = (function () {
 
     const groups = [
       {
-        title: 'TDAH y Desconexión Cognitiva',
-        items: [
-          {
-            type: 'baars_combo',
-            title: 'BAARS-IV Actual + SCT',
-            max: 9, unit: '/9',
-            cut: { value: 5, label: 'Corte adulto (≥5)', color: 'alert' }
-          },
-          { k: 'asrs_parta',  title: 'ASRS v1.1 (Parte A)', max: 6, unit: '/6', cut: { value: 4, label: 'Corte (4)', color: 'alert' } },
-          { k: 'aci_core10',  title: 'ACI — Núcleo CDS', max: 30, unit: '/30', cut: { value: 15, label: 'Mod. (15)', color: 'warn' } },
-          { k: 'bdefs_total', title: 'BDEFS-LF (Puntaje total)', max: 356, unit: '', cut: { value: 222, label: 'Ref. (222)', color: 'warn' } },
-          { k: 'bfis_mean',   title: 'BFIS-LF (Deterioro medio)', max: 9, unit: '/9', cut: { value: 5, label: 'Mod. (5)', color: 'warn' } }
-        ]
-      },
-      {
         title: 'Trastorno bipolar',
         items: [
-          { k: 'ymrs', title: 'YMRS (En consulta)', max: 60, unit: '/60', cut: { value: 13, label: 'Hipo. (13)', color: 'warn' }, isConsult: true },
-          { k: 'fast', title: 'FAST (En consulta)', max: 72, unit: '/72', cut: { value: 21, label: 'Mod. (21)', color: 'warn' }, isConsult: true }
+          { k: 'bipolarity_index', title: 'Bipolarity Index', max: 100, unit: '/100', cut: { value: 50, label: 'Alta prob. (50)', color: 'warn' }, isConsult: true },
+          { k: 'ymrs', title: 'YMRS', max: 60, unit: '/60', cut: { value: 13, label: 'Hipo. (13)', color: 'warn' }, isConsult: true },
+          { k: 'fast', title: 'FAST', max: 72, unit: '/72', cut: { value: 21, label: 'Mod. (21)', color: 'warn' }, isConsult: true }
         ]
       },
       {
-        title: 'Depresión',
+        title: 'Depresión y riesgo',
         items: [
-          { k: 'madrs', title: 'MADRS (En consulta)', max: 60, unit: '/60', cut: { value: 20, label: 'Mod. (20)', color: 'warn' }, isConsult: true },
+          { k: 'madrs', title: 'MADRS', max: 60, unit: '/60', cut: { value: 20, label: 'Mod. (20)', color: 'warn' }, isConsult: true },
           { k: 'phq9',  title: 'PHQ-9', max: 27, unit: '/27', cut: { value: 10, label: 'Corte (10)', color: 'warn' } }
+        ]
+      },
+      {
+        title: 'Sueño y cronotipo',
+        items: [
+          { k: 'isi', title: 'ISI — Insomnio', max: 28, unit: '/28', cut: { value: 15, label: 'Clín. (15)', color: 'alert' } },
+          { k: 'ess', title: 'Epworth (ESS)', max: 24, unit: '/24', cut: { value: 11, label: 'Leve (11)', color: 'warn' } }
         ]
       },
       {
@@ -597,15 +600,8 @@ window.ClinicianUI = (function () {
       {
         title: 'TOC (Obsesiones y compulsiones)',
         items: [
-          { k: 'ybocs', title: 'Y-BOCS (En consulta)', max: 40, unit: '/40', cut: { value: 16, label: 'Mod. (16)', color: 'warn' }, isConsult: true },
+          { k: 'ybocs', title: 'Y-BOCS', max: 40, unit: '/40', cut: { value: 16, label: 'Mod. (16)', color: 'warn' }, isConsult: true },
           { k: 'ocir',  title: 'OCI-R', max: 72, unit: '/72', cut: { value: 21, label: 'Corte (21)', color: 'warn' } }
-        ]
-      },
-      {
-        title: 'Sueño y cronotipo',
-        items: [
-          { k: 'isi', title: 'ISI — Insomnio', max: 28, unit: '/28', cut: { value: 15, label: 'Clín. (15)', color: 'alert' } },
-          { k: 'ess', title: 'Epworth (ESS)', max: 24, unit: '/24', cut: { value: 11, label: 'Leve (11)', color: 'warn' } }
         ]
       },
       {
@@ -616,10 +612,26 @@ window.ClinicianUI = (function () {
         ]
       },
       {
+        title: 'TDAH y Desconexión Cognitiva',
+        items: [
+          { k: 'asrs_parta',  title: 'ASRS v1.1 (Parte A)', max: 6, unit: '/6', cut: { value: 4, label: 'Corte (4)', color: 'alert' } },
+          {
+            type: 'baars_combo',
+            title: 'BAARS-IV Actual + SCT',
+            max: 9, unit: '/9',
+            cut: { value: 5, label: 'Corte adulto (≥5)', color: 'alert' }
+          },
+          { k: 'aci_core10',  title: 'ACI — Núcleo CDS', max: 30, unit: '/30', cut: { value: 15, label: 'Mod. (15)', color: 'warn' } },
+          { k: 'bdefs_total', title: 'BDEFS-LF (Puntaje total)', max: 356, unit: '', cut: { value: 222, label: 'Ref. (222)', color: 'warn' } },
+          { k: 'bfis_mean',   title: 'BFIS-LF (Deterioro medio)', max: 9, unit: '/9', cut: { value: 5, label: 'Mod. (5)', color: 'warn' } }
+        ]
+      },
+      {
         title: 'Tamizajes diferenciales y alimentación',
         items: [
-          { k: 'msi_bpd', title: 'MSI-BPD', max: 10, unit: '/10', cut: { value: 7, label: 'Corte (7)', color: 'alert' } },
           { k: 'audit',   title: 'AUDIT (Alcohol)', max: 40, unit: '/40', cut: { value: 8, label: 'Riesgo (8)', color: 'warn' } },
+          { k: 'dast10',  title: 'DAST-10 (Sustancias)', max: 10, unit: '/10', cut: { value: 3, label: 'Mod. (3)', color: 'warn' } },
+          { k: 'msi_bpd', title: 'MSI-BPD', max: 10, unit: '/10', cut: { value: 7, label: 'Corte (7)', color: 'alert' } },
           { k: 'bes',     title: 'BES (Atracones)', max: 46, unit: '/46', cut: { value: 18, label: 'Mod. (18)', color: 'warn' } }
         ]
       },
@@ -627,7 +639,8 @@ window.ClinicianUI = (function () {
         title: 'Seguimiento psicofarmacológico y bienestar',
         items: [
           { k: 'who5_pct',      title: 'WHO-5 — Bienestar OMS', max: 100, unit: '%', cut: { value: 50, label: 'Umbral (50%)', color: 'warn' } },
-          { k: 'fibser_burden', title: 'FIBSER — Interferencia efectos adversos', max: 6, unit: '/6', cut: { value: 3, label: 'Revisar (3)', color: 'warn' } }
+          { k: 'fibser_burden', title: 'FIBSER — Interferencia efectos adversos', max: 6, unit: '/6', cut: { value: 3, label: 'Revisar (3)', color: 'warn' } },
+          { k: 'salsex',        title: 'PRSexDQ-SALSEX — Esfera sexual', max: 15, unit: '/15', cut: { value: 6, label: 'Mod. (6)', color: 'warn' } }
         ]
       },
       {
@@ -809,15 +822,20 @@ window.ClinicianUI = (function () {
     const filtered = state.asigFilter === 'todas' ? enriched : enriched.filter(x => x.prog.phase === state.asigFilter);
 
     const statusBadge = (prog) => {
-      if (prog.phase === 'finalizada') return `<span class="badge badge-ok">${esc(prog.label)}</span>`;
-      if (prog.phase === 'en_proceso') return `<span class="badge badge-warn">${esc(prog.label)}</span>`;
+      const hasNew = (prog.submittedRows || []).some(r => r.fecha_envio && !String(r.revisado_en || '').trim());
+      const newTag = hasNew ? ' <span class="badge badge-accent" style="margin-left:4px;">Nueva</span>' : '';
+      if (prog.phase === 'finalizada') return `<span class="badge badge-ok">${esc(prog.label)}</span>${newTag}`;
+      if (prog.phase === 'en_proceso') return `<span class="badge badge-warn">${esc(prog.label)}</span>${newTag}`;
       return `<span class="badge">${esc(prog.label)}</span>`;
     };
 
     const renderScalesDetail = (a, prog) => {
       if (a.rol === 'Allegado') {
         const names = (a.escalas || []).map(sid => (catMap[sid] && catMap[sid].titulo_corto) || sid).join(', ');
-        const doneBadges = prog.submittedRows.map(r => `<span class="badge badge-ok">${esc(r.vinculo || 'Allegado')} · Finalizada (${S.formatDateAR(r.fecha_envio)}) <button type="button" data-del-resp="${esc(r.sub_token)}" style="border:none;background:none;color:inherit;cursor:pointer;font-weight:800;margin-left:3px;" title="Eliminar solo esta respuesta">×</button></span>`).join('');
+        const doneBadges = prog.submittedRows.map(r => {
+          const isUnrev = !String(r.revisado_en || '').trim();
+          return `<span class="badge badge-ok">${esc(r.vinculo || 'Allegado')} · Finalizada (${S.formatDateAR(r.fecha_envio)})${isUnrev ? ' <strong style="color:var(--accent);">· Nueva</strong>' : ''} <button type="button" data-del-resp="${esc(r.sub_token)}" style="border:none;background:none;color:inherit;cursor:pointer;font-weight:800;margin-left:3px;" title="Eliminar solo esta respuesta">×</button></span>`;
+        }).join('');
         const progBadges = prog.inProgDrafts.map(r => `<span class="badge badge-warn">${esc(r.vinculo || 'Allegado')} · En proceso</span>`).join('');
         const emptyInfo = (!prog.submittedRows.length && !prog.inProgDrafts.length)
           ? `<div class="small muted" style="margin-top:4px;">Enlace compartido sin respuestas aún${a.max_respuestas ? ' (cupo ' + a.max_respuestas + ')' : ''}.</div>`
@@ -833,7 +851,7 @@ window.ClinicianUI = (function () {
     };
 
     const renderActions = (a, prog) => {
-      const link = getPatientLink(a.token);
+      const link = getPatientLink(a.token, { rol: a.rol, variante_idioma: a.variante_idioma });
       if (a.rol === 'Allegado') {
         return `
           ${!a.cerrada ? `<button type="button" class="btn btn-sm btn-primary" data-copy-inv="${esc(link)}" data-inv-rol="Allegado">Copiar invitación</button>` : ''}
@@ -1069,8 +1087,11 @@ window.ClinicianUI = (function () {
   }
 
   function openAssignModal(p) {
+    const API = window.AppAPI;
     const cat = state.data.catalogo || [];
     let rol = 'Paciente';
+    let langVar = (API.getReportConfig().languageVariant === 'estandar') ? 'estandar' : 'rioplatense';
+    let notasDraft = '';
     const checkedMap = {};
     const modal = document.createElement('div'); modal.className = 'modal-backdrop';
 
@@ -1079,43 +1100,65 @@ window.ClinicianUI = (function () {
       const groupSet = new Set();
       filtered.forEach(c => groupSet.add(c.grupo || 'Otras'));
       const groups = Array.from(groupSet).sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+      const compatPkgs = API.getScalePackages().filter(pk => (pk.rol || 'Paciente') === rol);
 
       modal.innerHTML = `
-        <div class="modal-card" style="max-width:620px;">
-          <h3 class="card-title">Asignar escalas — ${esc(displayPatientName(p.paciente_id))}</h3>
-          <div class="form-grid" style="margin-top:10px;">
-            <div class="field"><label>Destinatario</label><select id="ma-rol" class="select"><option value="Paciente" ${rol === 'Paciente' ? 'selected' : ''}>Paciente</option><option value="Allegado" ${rol === 'Allegado' ? 'selected' : ''}>Allegados (enlace único compartido)</option></select></div>
-            ${rol === 'Allegado' ? `
-              <div class="field"><label>Cupo máximo de allegados (opcional)</label><select id="ma-max" class="select"><option value="">Sin límite (cerrás vos el enlace)</option><option value="2">Hasta 2 allegados</option><option value="3">Hasta 3 allegados</option><option value="4" selected>Hasta 4 allegados</option><option value="6">Hasta 6 allegados</option></select></div>
-            ` : `
-              <div class="field"><label>Nota breve (opcional)</label><input type="text" id="ma-notas" class="input" placeholder="Ej.: Evaluación inicial, control 6 m"></div>
-            `}
+        <div class="modal-card modal-card-sticky-foot" style="max-width:640px;">
+          <div class="modal-sticky-head">
+            <div class="card-header" style="margin-bottom:0;">
+              <h3 class="card-title">Asignar escalas — ${esc(displayPatientName(p.paciente_id))}</h3>
+              <button type="button" class="btn btn-sm btn-ghost" id="ma-x">✕</button>
+            </div>
           </div>
-          ${rol === 'Allegado' ? `<div class="alert-banner alert-info" style="font-size:0.82rem;margin-top:0;">Cada allegado que abra el enlace completará su vínculo y etapa de conocimiento (ocultando automáticamente Infancia si solo lo conoce en la adultez).</div>` : ''}
-          <div class="field" style="margin-bottom:10px;">
-            <input type="search" id="ma-search" class="input" placeholder="Buscar escala por sigla, nombre o patología..." autocomplete="off">
-          </div>
-          <div id="ma-groups-list" style="display:flex;flex-direction:column;gap:8px;">
-            ${groups.map(g => {
-              const items = filtered.filter(c => (c.grupo || 'Otras') === g);
-              const selCnt = items.filter(c => !!checkedMap[c.scale_id]).length;
-              return `<details class="assign-group-acc" data-assign-group="${esc(g)}" ${selCnt > 0 ? 'open' : ''}>
-                <summary>
-                  <span>${esc(g)} <span class="small muted">(${items.length})</span></span>
-                  <span class="assign-group-badge ${selCnt > 0 ? '' : 'hidden'}" data-group-count="${esc(g)}">${selCnt} selec.</span>
-                </summary>
-                <div class="assign-group-body">
-                  ${items.map(c => {
-                    const sTxt = (c.titulo_corto + ' ' + c.titulo + ' ' + g).toLowerCase();
-                    return `<label class="scale-check-item" data-scale-search="${esc(sTxt)}"><input type="checkbox" name="ma-scale" value="${esc(c.scale_id)}" data-scale-group="${esc(g)}" ${checkedMap[c.scale_id] ? 'checked' : ''}><div><strong>${esc(c.titulo_corto)}</strong><div class="small muted">${esc(c.titulo)}</div></div></label>`;
-                  }).join('')}
+          <div class="modal-scroll-body">
+            <div class="form-grid">
+              <div class="field"><label>Destinatario</label><select id="ma-rol" class="select"><option value="Paciente" ${rol === 'Paciente' ? 'selected' : ''}>Paciente</option><option value="Allegado" ${rol === 'Allegado' ? 'selected' : ''}>Allegados (enlace único compartido)</option></select></div>
+              <div class="field"><label>Variante lingüística</label><select id="ma-lang" class="select"><option value="rioplatense" ${langVar === 'rioplatense' ? 'selected' : ''}>Español rioplatense</option><option value="estandar" ${langVar === 'estandar' ? 'selected' : ''}>Español estándar</option></select></div>
+            </div>
+            <div class="form-grid" style="margin-top:-2px;">
+              ${rol === 'Allegado' ? `
+                <div class="field"><label>Cupo máximo de allegados (opcional)</label><select id="ma-max" class="select"><option value="">Sin límite (cerrás vos el enlace)</option><option value="2">Hasta 2 allegados</option><option value="3">Hasta 3 allegados</option><option value="4" selected>Hasta 4 allegados</option><option value="6">Hasta 6 allegados</option></select></div>
+              ` : `
+                <div class="field"><label>Nota breve (opcional)</label><input type="text" id="ma-notas" class="input" value="${esc(notasDraft)}" placeholder="Ej.: Evaluación inicial, control 6 m"></div>
+              `}
+            </div>
+            ${rol === 'Allegado' ? `<div class="alert-banner alert-info" style="font-size:0.82rem;margin-top:0;">Cada allegado que abra el enlace completará su vínculo y etapa de conocimiento (ocultando automáticamente Infancia si solo lo conoce en la adultez).</div>` : ''}
+
+            ${compatPkgs.length ? `
+              <div class="assign-pkg-bar">
+                <div class="small muted" style="font-weight:700;margin-bottom:6px;">Paquetes rápidos (${rol === 'Allegado' ? 'Allegados' : 'Paciente'}):</div>
+                <div class="assign-pkg-chips">
+                  ${compatPkgs.map(pk => `<button type="button" class="btn btn-sm assign-pkg-btn" data-apply-pkg="${esc(pk.id)}">${esc(pk.name)} <span class="muted">(${(pk.scales || []).length})</span></button>`).join('')}
+                  <button type="button" class="btn btn-sm btn-ghost" id="ma-clear-sel">Limpiar</button>
                 </div>
-              </details>`;
-            }).join('')}
+              </div>` : ''}
+
+            <div class="field" style="margin-bottom:10px;">
+              <input type="search" id="ma-search" class="input" placeholder="Buscar escala por sigla, nombre o patología..." autocomplete="off">
+            </div>
+            <div id="ma-groups-list" style="display:flex;flex-direction:column;gap:8px;">
+              ${groups.map(g => {
+                const items = filtered.filter(c => (c.grupo || 'Otras') === g);
+                const selCnt = items.filter(c => !!checkedMap[c.scale_id]).length;
+                return `<details class="assign-group-acc" data-assign-group="${esc(g)}" ${selCnt > 0 ? 'open' : ''}>
+                  <summary>
+                    <span>${esc(g)} <span class="small muted">(${items.length})</span></span>
+                    <span class="assign-group-badge ${selCnt > 0 ? '' : 'hidden'}" data-group-count="${esc(g)}">${selCnt} selec.</span>
+                  </summary>
+                  <div class="assign-group-body">
+                    ${items.map(c => {
+                      const sTxt = (c.titulo_corto + ' ' + c.titulo + ' ' + g).toLowerCase();
+                      return `<label class="scale-check-item" data-scale-search="${esc(sTxt)}"><input type="checkbox" name="ma-scale" value="${esc(c.scale_id)}" data-scale-group="${esc(g)}" ${checkedMap[c.scale_id] ? 'checked' : ''}><div><strong>${esc(c.titulo_corto)}</strong><div class="small muted">${esc(c.titulo)}</div></div></label>`;
+                    }).join('')}
+                  </div>
+                </details>`;
+              }).join('')}
+            </div>
+            <p id="ma-err" class="small" style="color:var(--alert-text);margin-top:8px;"></p>
           </div>
-          <p id="ma-err" class="small" style="color:var(--alert-text);"></p>
-          <div class="modal-actions">
+          <div class="modal-sticky-foot">
             <span class="small muted" id="ma-total-sel" style="margin-right:auto;align-self:center;">0 seleccionada(s)</span>
+            <button type="button" class="btn btn-sm" id="ma-save-pkg" title="Guardar las escalas marcadas como un nuevo paquete reutilizable">Guardar como paquete</button>
             <button type="button" class="btn" id="ma-cancel">Cancelar</button>
             <button type="button" class="btn btn-primary" id="ma-submit">Generar enlace</button>
           </div>
@@ -1125,14 +1168,51 @@ window.ClinicianUI = (function () {
         const total = Object.keys(checkedMap).filter(k => checkedMap[k]).length;
         const totEl = modal.querySelector('#ma-total-sel');
         if (totEl) totEl.textContent = `${total} seleccionada(s)`;
+        const svBtn = modal.querySelector('#ma-save-pkg');
+        if (svBtn) svBtn.disabled = total === 0;
         groups.forEach(g => {
           const items = filtered.filter(c => (c.grupo || 'Otras') === g);
           const cnt = items.filter(c => !!checkedMap[c.scale_id]).length;
-          const b = modal.querySelector(`[data-group-count="${CSS.escape ? CSS.escape(g) : g.replace(/"/g, '\\"')}"]`);
+          const b = modal.querySelector(`[data-group-count="${CSS.escape ? CSS.escape(g) : g.replace(/"/g, '\"')}"]`);
           if (b) { b.textContent = `${cnt} selec.`; b.classList.toggle('hidden', cnt === 0); }
         });
       };
       updateCounters();
+
+      modal.querySelector('#ma-x').addEventListener('click', () => modal.remove());
+      modal.querySelector('#ma-lang').addEventListener('change', e => { langVar = e.target.value; });
+      const nInp = modal.querySelector('#ma-notas');
+      if (nInp) nInp.addEventListener('input', e => { notasDraft = e.target.value; });
+
+      modal.querySelectorAll('[data-apply-pkg]').forEach(btn => btn.addEventListener('click', () => {
+        const pk = compatPkgs.find(x => x.id === btn.getAttribute('data-apply-pkg'));
+        if (!pk) return;
+        const validIds = new Set(filtered.map(c => c.scale_id));
+        Object.keys(checkedMap).forEach(k => delete checkedMap[k]);
+        (pk.scales || []).forEach(sid => { if (validIds.has(sid)) checkedMap[sid] = true; });
+        renderModal();
+        showToast(`Paquete «${pk.name}» aplicado.`);
+      }));
+
+      const bClr = modal.querySelector('#ma-clear-sel');
+      if (bClr) bClr.addEventListener('click', () => {
+        Object.keys(checkedMap).forEach(k => delete checkedMap[k]);
+        renderModal();
+      });
+
+      const bSavePkg = modal.querySelector('#ma-save-pkg');
+      if (bSavePkg) bSavePkg.addEventListener('click', async () => {
+        const scales = Object.keys(checkedMap).filter(k => checkedMap[k]);
+        if (!scales.length) return;
+        const pkgName = prompt('Nombre para el nuevo paquete de escalas:');
+        if (!pkgName || !pkgName.trim()) return;
+        const curPkgs = API.getScalePackages().slice();
+        curPkgs.push({ id: 'pkg_' + Date.now().toString(36), name: pkgName.trim(), rol, scales });
+        const nextCfg = API.saveReportConfigLocal({ scalePackages: curPkgs });
+        try { await API.clinicianSaveReportConfig(nextCfg); if (state.data) state.data.report_config = nextCfg; } catch (e) {}
+        showToast(`Paquete «${pkgName.trim()}» guardado.`);
+        renderModal();
+      });
 
       modal.querySelectorAll('input[name="ma-scale"]').forEach(cb => cb.addEventListener('change', () => {
         checkedMap[cb.value] = cb.checked;
@@ -1171,13 +1251,20 @@ window.ClinicianUI = (function () {
         const maxEl = modal.querySelector('#ma-max'), notasEl = modal.querySelector('#ma-notas');
         ev.target.disabled = true; ev.target.textContent = 'Generando enlace...';
         try {
-          const res = await window.AppAPI.clinicianCreateAssignment({ paciente_id: p.paciente_id, rol, vinculo: '', escalas, max_respuestas: maxEl && maxEl.value ? Number(maxEl.value) : '', notas_asignacion: notasEl ? notasEl.value.trim() : '' });
-          // Actualización directa en memoria (sin recargar toda la app)
+          const res = await API.clinicianCreateAssignment({
+            paciente_id: p.paciente_id, rol, vinculo: '', escalas,
+            max_respuestas: maxEl && maxEl.value ? Number(maxEl.value) : '',
+            notas_asignacion: notasEl ? notasEl.value.trim() : '',
+            variante_idioma: langVar
+          });
           if (!state.data.asignaciones) state.data.asignaciones = [];
-          if (res && res.asignacion) state.data.asignaciones.unshift(res.asignacion);
+          if (res && res.asignacion) {
+            if (!res.asignacion.variante_idioma) res.asignacion.variante_idioma = langVar;
+            state.data.asignaciones.unshift(res.asignacion);
+          }
           modal.remove(); state.activeTab = 'asignaciones'; state.asigFilter = 'todas';
           renderApp();
-          openInvitationConfirmModal(rol, getPatientLink(res.asignacion.token));
+          openInvitationConfirmModal(rol, getPatientLink(res.asignacion.token, { rol, variante_idioma: langVar }));
         } catch (e) { modal.querySelector('#ma-err').textContent = e.message; ev.target.disabled = false; ev.target.textContent = 'Generar enlace'; }
       });
     }

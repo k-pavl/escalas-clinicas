@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Motor Psicométrico, Semáforo por Ítem y Contraste Multi-Allegado (v1.5.1)
+ * Escalas Clínicas — Motor Psicométrico, Semáforo por Ítem y Contraste Multi-Allegado (v1.8.0)
  * Terminología psiquiátrica estándar (DSM-5-TR / OMS).
  * Incluye 37 escalas autoadministradas + 7 entrevistas heteroadministradas en consulta.
  * Helpers v1.5.0: concordancia de pronombres, orden jerárquico de allegados y ventana temporal.
@@ -837,11 +837,13 @@ window.AppScoring = (function () {
       if (metricKey === 'ders_sf'        && sc.ders_sf)      val = sc.ders_sf.sum;
       if (metricKey === 'ess'            && sc.ess)          val = sc.ess.sum;
       if (metricKey === 'bes'            && sc.bes)          val = sc.bes.sum;
+      if (metricKey === 'dast10'         && sc.dast10)       val = sc.dast10.sum;
+      if (metricKey === 'salsex'         && sc.salsex)       val = sc.salsex.sum;
       if (metricKey === 'fibser_burden'  && sc.fibser)       val = sc.fibser.burden;
       if (metricKey === 'who5_pct'       && sc.who5)         val = sc.who5.pct;
       if (val !== null) pts.push({ date: String(s.fecha_envio).slice(0, 10), value: val, label: formatDateAR(s.fecha_envio) });
     });
-    if (metricKey === 'madrs' || metricKey === 'ymrs' || metricKey === 'ybocs' || metricKey === 'fast') {
+    if (metricKey === 'madrs' || metricKey === 'ymrs' || metricKey === 'ybocs' || metricKey === 'fast' || metricKey === 'bipolarity_index') {
       (interviews || []).filter(e => e.instrumento_id === metricKey).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).forEach(e => {
         pts.push({ date: String(e.fecha).slice(0, 10), value: scoreInterview(metricKey, e.datos).total, label: formatDateAR(e.fecha) });
       });
@@ -1020,8 +1022,62 @@ window.AppScoring = (function () {
     };
   }
 
+
+  // Categorización interna de validación lingüística/normativa por instrumento
+  // validacion_local: validación argentina o hispanohablante directa con baremo/validación publicada
+  // estandar_espanol: versión estándar en español validada internacionalmente (sin baremos argentinos específicos)
+  // adaptacion_local: traducción / adaptación clínica al español rioplatense sin baremo argentino propio
+  const SCALE_VALIDATION_STATUS = {
+    bsds: 'validacion_local',
+    salsex: 'validacion_local',
+    fast: 'validacion_local',
+    rmeq: 'validacion_local',
+    phq9: 'estandar_espanol',
+    gad7: 'estandar_espanol',
+    asrs_v11: 'estandar_espanol',
+    mdq: 'estandar_espanol',
+    hcl32: 'estandar_espanol',
+    isi: 'estandar_espanol',
+    ess: 'estandar_espanol',
+    audit: 'estandar_espanol',
+    dast10: 'estandar_espanol',
+    who5: 'estandar_espanol',
+    fibser: 'estandar_espanol',
+    pcl5: 'estandar_espanol',
+    itq: 'estandar_espanol',
+    ocir: 'estandar_espanol',
+    spin: 'estandar_espanol',
+    pdss_sr: 'estandar_espanol',
+    ders_sf: 'estandar_espanol',
+    msi_bpd: 'estandar_espanol',
+    bes: 'estandar_espanol',
+    aq50: 'estandar_espanol',
+    raads14: 'estandar_espanol',
+    raads_r: 'estandar_espanol',
+    cat_q: 'estandar_espanol',
+    gsq: 'estandar_espanol',
+    wurs25: 'estandar_espanol',
+    madrs: 'estandar_espanol',
+    ymrs: 'estandar_espanol',
+    ybocs: 'estandar_espanol',
+    cssrs: 'estandar_espanol',
+    bipolarity_index: 'estandar_espanol',
+    diva5: 'adaptacion_local',
+    baars_infancia: 'adaptacion_local',
+    baars_actual: 'adaptacion_local',
+    bdefs_lf: 'adaptacion_local',
+    bfis_lf: 'adaptacion_local',
+    aci_cds: 'adaptacion_local'
+  };
+
+  function getValidationStatusLabel(code) {
+    if (code === 'validacion_local') return 'Validación local / hispanohablante';
+    if (code === 'estandar_espanol') return 'Versión estándar en español (sin baremo argentino propio)';
+    return 'Adaptación clínica local (sin baremo argentino propio)';
+  }
+
   return {
-    CGI_S_LABELS, CGI_I_LABELS, formatNum, formatPct, formatDateAR, calcExactAge,
+    CGI_S_LABELS, SCALE_VALIDATION_STATUS, getValidationStatusLabel, CGI_I_LABELS, formatNum, formatPct, formatDateAR, calcExactAge,
     formatAmbitos, parseFlexibleNumber, getItemSeverity,
     scoreScale, scoreSubmission, scoreDiva5, scoreCssrs, scoreMadrs, scoreYmrs, scoreBipolarityIndex, scoreYbocs, scoreFast, scoreInterview,
     buildMultiInformantComparison, buildLongitudinalSeries,
