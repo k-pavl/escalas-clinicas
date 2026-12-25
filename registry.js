@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Registro Maestro Único y Utilidades Compartidas (v1.9.1)
+ * Escalas Clínicas — Registro Maestro Único y Utilidades Compartidas (v1.9.2)
  * Centraliza: orden maestro de Ghaemi, metadatos de 40 instrumentos, validación,
  * esc(), showToast(), getLocalIsoDate(), compareSemver() y createModal().
  */
@@ -122,7 +122,7 @@ window.AppRegistry = (function () {
     { id: 'asrs_v11',         name: 'ASRS v1.1 (Tamizaje TDAH)',              shortLabel: 'ASRS v1.1 (Tamizaje TDAH)',      group: 'TDAH y Desconexión Cognitiva', modality: 'auto',   validation: 'estandar_espanol' },
     { id: 'wurs25',           name: 'WURS-25 (Antecedentes Infantiles)',      shortLabel: 'WURS-25 (Infancia)',             group: 'TDAH y Desconexión Cognitiva', modality: 'auto',   validation: 'estandar_espanol' },
     { id: 'baars_infancia',   name: 'BAARS-IV Infancia (5–12 años)',          shortLabel: 'BAARS-IV Infancia',              group: 'TDAH y Desconexión Cognitiva', modality: 'auto',   validation: 'adaptacion_local' },
-    { id: 'baars_actual',     name: 'BAARS-IV Actual + SCT',                  shortLabel: 'BAARS-IV Actual + SCT',          group: 'TDAH y Desconexión Cognitiva', modality: 'auto',   validation: 'adaptacion_local' },
+    { id: 'baars_actual',     name: 'BAARS-IV Actual + Desconexión Cognitiva (CDS)', shortLabel: 'BAARS-IV Actual + CDS',          group: 'TDAH y Desconexión Cognitiva', modality: 'auto',   validation: 'adaptacion_local' },
     { id: 'aci_cds',          name: 'ACI (Desconexión Cognitiva / CDS)',      shortLabel: 'ACI (CDS)',                      group: 'TDAH y Desconexión Cognitiva', modality: 'auto',   validation: 'adaptacion_local' },
     { id: 'bdefs_lf',         name: 'BDEFS-LF (Funciones Ejecutivas)',        shortLabel: 'BDEFS-LF (Funciones Ejecutivas)',group: 'TDAH y Desconexión Cognitiva', modality: 'auto',   validation: 'adaptacion_local' },
     { id: 'bfis_lf',          name: 'BFIS-LF (Deterioro Funcional)',          shortLabel: 'BFIS-LF (Impacto Funcional)',    group: 'TDAH y Desconexión Cognitiva', modality: 'auto',   validation: 'adaptacion_local' },
@@ -141,8 +141,13 @@ window.AppRegistry = (function () {
 
   function getValidationStatusLabel(code) {
     if (code === 'validacion_local') return 'Validación local / hispanohablante';
-    if (code === 'estandar_espanol') return 'Versión estándar en español (sin baremo argentino propio)';
-    return 'Adaptación clínica local (sin baremo argentino propio)';
+    if (code === 'estandar_espanol') return 'Estándar en español (sin baremo argentino propio)';
+    return 'Traducción / adaptación local no validada';
+  }
+  function getValidationBadgeMeta(code) {
+    if (code === 'validacion_local') return { label: 'Validación local / hispanohablante', shortLabel: 'Validada local', cls: 'val-badge-local' };
+    if (code === 'estandar_espanol') return { label: 'Estándar en español (sin baremo argentino)', shortLabel: 'Estándar español', cls: 'val-badge-std' };
+    return { label: 'Traducción / adaptación local no validada', shortLabel: 'Traducción no validada', cls: 'val-badge-adapt' };
   }
   function getGroupRank(groupName) {
     const norm = groupName === 'Sueño' ? 'Sueño y cronotipo' : groupName;
@@ -159,6 +164,6 @@ window.AppRegistry = (function () {
     esc, showToast, getLocalIsoDate, compareSemver, createModal,
     MASTER_GROUPS_ORDER, GROUP_DISPLAY_TITLE, MASTER_SCALE_ORDER,
     SCALES_META, SCALES_BY_ID, SCALE_LABELS, SCALE_VALIDATION_STATUS,
-    getValidationStatusLabel, getGroupRank, getScaleRank
+    getValidationStatusLabel, getValidationBadgeMeta, getGroupRank, getScaleRank
   };
 })();

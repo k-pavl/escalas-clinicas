@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Manual de Escalas (40 instrumentos) y Ventanas de Ayuda (?) (v1.9.1)
+ * Escalas Clínicas — Manual de Escalas (40 instrumentos) y Ventanas de Ayuda (?) (v1.9.2)
  * - Puntos de corte presentados con cada rango en una línea independiente.
  * - Licencia mostrada únicamente como texto simple al desplegar la ficha (sin etiquetas de color ni filtro).
  * - Apertura exclusiva tipo acordeón: abrir una escala cierra automáticamente las demás.
@@ -235,7 +235,7 @@ window.ManualUI = (function () {
       modalidad: 'Heteroadministrada en consulta (10 ítems · última semana)', autor: 'Montgomery & Åsberg (1979)',
       licencia: 'Uso libre en práctica clínica.',
       estructura: '10 ítems puntuados por el clínico de 0 a 6 (rango 0–60).',
-      cortes: ['0–6: Normal / Remisión', '7–19: Depresión leve', '20–34: Depresión moderada', '≥35: Depresión grave', 'Ítem 10 ≥2: Alerta de riesgo suicida'],
+      cortes: ['0–6: Sin síntomas depresivos clínicos / Remisión', '7–19: Síntomas depresivos leves', '20–34: Síntomas depresivos moderados', '≥35: Síntomas depresivos graves', 'Ítem 10 ≥2: Alerta de riesgo suicida'],
       fortalezas: 'Alta sensibilidad al cambio farmacológico y menor sesgo somático.',
       limitaciones: 'No evalúa síntomas depresivos atípicos (hipersomnia, hiperfagia).',
       omisiones: 'Evaluar los 10 ítems durante la entrevista.',
@@ -294,7 +294,7 @@ window.ManualUI = (function () {
       modalidad: 'Autorreporte (20 ítems · último mes)', autor: 'Weathers, Litz, Keane, Palmieri, Marx & Schnurr (2013)',
       licencia: 'Uso libre — dominio público (National Center for PTSD, Departamento de Asuntos de Veteranos de EE. UU.).',
       estructura: { intro: '20 ítems (escala 0–4; rango 0–80) en los 4 clusters DSM-5:', items: ['Cluster B — Intrusión (ítems 1–5)', 'Cluster C — Evitación (ítems 6–7)', 'Cluster D — Cogniciones y ánimo negativos (ítems 8–14)', 'Cluster E — Hiperactivación y reactividad (ítems 15–20)'] },
-      cortes: ['0–19: Negativo', '20–32: Subsindrómico', '≥33/80: Tamizaje positivo / diagnóstico provisional de TEPT', 'Regla DSM-5 por clusters (ítem ≥2 = presente): B≥1, C≥1, D≥2 y E≥2'],
+      cortes: ['0–19: Negativo', '20–32: Subsindrómico', '≥33/80: Sobre punto de corte de síntomas postraumáticos', 'Regla DSM-5 por clusters (ítem ≥2 = presente): B≥1, C≥1, D≥2 y E≥2'],
       fortalezas: 'Estándar de referencia para tamizaje y seguimiento longitudinal de síntomas postraumáticos (cambio ≥10 pts = variación clínicamente significativa).',
       limitaciones: 'Requiere verificar previamente la exposición a un evento traumático (Criterio A) en consulta.',
       omisiones: 'Informa ítems respondidos y aplica criterio de clusters sobre respuestas válidas.',
@@ -382,7 +382,7 @@ window.ManualUI = (function () {
       modalidad: 'Autorreporte (8 ítems · vida actual)', autor: 'Murray W. Johns (1991)',
       licencia: 'Uso clínico individual libre (licencia Mapi Research Trust para distribución comercial).',
       estructura: '8 situaciones cotidianas puntuadas de 0 a 3 según probabilidad de quedarse dormido/a (rango 0–24).',
-      cortes: ['0–10: Somnolencia diurna normal', '11–12: Somnolencia diurna leve', '13–15: Somnolencia diurna moderada', '≥16: Somnolencia diurna grave (investigar apnea del sueño, hipersomnia o sedación farmacológica)'],
+      cortes: ['0–10: Sin somnolencia diurna excesiva', '11–12: Somnolencia diurna leve', '13–15: Somnolencia diurna moderada', '≥16: Somnolencia diurna grave (investigar apnea del sueño, hipersomnia o sedación farmacológica)'],
       fortalezas: 'Detecta hipersomnia diurna y sedación secundaria a psicofármacos que pueden simular inatención o fatiga depresiva.',
       limitaciones: 'No mide fatiga sin tendencia al sueño ni insomnio de conciliación.',
       omisiones: 'Suma los ítems respondidos.',
@@ -404,7 +404,7 @@ window.ManualUI = (function () {
       modalidad: 'Autorreporte (18 ítems · escala 1–5)', autor: 'Kaufman, Xia, Fosco et al. (2016)',
       licencia: 'Uso libre en clínica e investigación académica con atribución.',
       estructura: { intro: '18 ítems (escala 1–5; ítems 1, 4 y 6 invertidos; rango 18–90) en 6 subescalas:', items: ['Conciencia emocional', 'Claridad emocional', 'No aceptación', 'Dificultades con metas', 'Control de impulsos', 'Acceso a estrategias'] },
-      cortes: ['<45: Regulación emocional dentro de rango esperado', '45–54: Desregulación emocional moderada', '≥55: Desregulación emocional marcada (transdiagnóstica en TDAH, TB, TLP y trauma)'],
+      cortes: ['<45: Sin dificultades significativas en regulación emocional', '45–54: Desregulación emocional moderada', '≥55: Desregulación emocional marcada (transdiagnóstica en TDAH, TB, TLP y trauma)'],
       fortalezas: 'Mide en detalle qué eslabón de la regulación emocional está comprometido y permite seguimiento longitudinal.',
       limitaciones: 'Es una medida dimensional transdiagnóstica, no específica de un único trastorno.',
       omisiones: 'Calcula total y medias por dimensión sobre ítems respondidos.',
@@ -536,6 +536,14 @@ window.ManualUI = (function () {
     const code = S.SCALE_VALIDATION_STATUS[key];
     return code ? S.getValidationStatusLabel(code) : '';
   }
+  function renderValBadge(key) {
+    const R = window.AppRegistry;
+    if (!R || !R.SCALE_VALIDATION_STATUS || !R.getValidationBadgeMeta) return '';
+    const code = R.SCALE_VALIDATION_STATUS[key];
+    if (!code) return '';
+    const meta = R.getValidationBadgeMeta(code);
+    return `<span class="val-badge ${meta.cls}" title="${esc(meta.label)}">${esc(meta.shortLabel)}</span>`;
+  }
 
   function showHelpModal(key) {
     const entry = ENTRIES.find(e => e.key === key) || EXTRA_HELP[key]; if (!entry) return;
@@ -615,13 +623,13 @@ window.ManualUI = (function () {
                 const cm = CARD_META[e.key] || { modType: 'auto', modLabel: e.modalidad || 'Autoadministrada', items: '', time: '', period: '' };
                 const isConsult = cm.modType === 'hetero';
                 const valTxt = getValidationInfo(e.key);
-                const searchStr = (e.titulo + ' ' + (Array.isArray(e.cortes) ? e.cortes.join(' ') : e.cortes) + ' ' + e.fortalezas + ' ' + dispTitle + ' ' + g + ' ' + cm.modLabel + ' ' + cm.period).toLowerCase();
+                const searchStr = (e.titulo + ' ' + (Array.isArray(e.cortes) ? e.cortes.join(' ') : e.cortes) + ' ' + e.fortalezas + ' ' + dispTitle + ' ' + g + ' ' + cm.modLabel + ' ' + cm.period + ' ' + valTxt).toLowerCase();
                 return `<details class="manual-card" data-search="${esc(searchStr)}" data-group="${esc(g)}" data-consult="${isConsult ? '1' : '0'}">
                   <summary>
                     <div class="manual-card-lines">
                       <div class="manual-line-1">
                         <span>${esc(e.titulo)}</span>
-                        ${renderModBadge(cm)}
+                        <div class="manual-badge-pair">${renderModBadge(cm)}${renderValBadge(e.key)}</div>
                       </div>
                       <div class="manual-line-2">${esc(cm.items)}${cm.time ? ` · ${esc(cm.time)}` : ''}</div>
                       <div class="manual-line-3">Período: ${esc(cm.period)}</div>
@@ -832,6 +840,56 @@ window.ManualUI = (function () {
     renderModal();
   }
 
+  function renderLanguageVariantTab() {
+    const API = window.AppAPI, R = window.AppRegistry;
+    const langVar = (API.getReportConfig().languageVariant === 'estandar') ? 'estandar' : 'rioplatense';
+    const meta = (R && R.SCALES_META) || [];
+    const byVal = {
+      validacion_local: meta.filter(m => m.validation === 'validacion_local'),
+      estandar_espanol: meta.filter(m => m.validation === 'estandar_espanol'),
+      adaptacion_local: meta.filter(m => m.validation === 'adaptacion_local')
+    };
+    return `
+      <div class="settings-grid">
+        <section class="card" style="grid-column: 1 / -1;">
+          <h3 class="card-title">Variante lingüística predeterminada (vista paciente)</h3>
+          <p class="card-desc">Define la variante predeterminada al generar nuevos enlaces (también podés elegirla puntualmente al asignar cada enlace). En <strong>Español estándar</strong> se entregan redacciones estándar en español y tuteo neutro; en <strong>Español rioplatense</strong> se utiliza voseo argentino.</p>
+          <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
+            <button type="button" class="btn ${langVar === 'rioplatense' ? 'btn-primary' : ''}" id="esc-lang-rio" style="flex:1;min-width:200px;">Español rioplatense (voseo)</button>
+            <button type="button" class="btn ${langVar === 'estandar' ? 'btn-primary' : ''}" id="esc-lang-est" style="flex:1;min-width:200px;">Español estándar (tuteo neutro)</button>
+          </div>
+        </section>
+
+        <section class="card" style="grid-column: 1 / -1;">
+          <h3 class="card-title">Estatus de validación y traducción de los ${meta.length} instrumentos</h3>
+          <p class="card-desc">Esta clasificación se muestra en cada ficha del Manual técnico y genera automáticamente la aclaración metodológica correspondiente al pie de los informes.</p>
+          <div class="val-summary-grid" style="margin-top:12px;">
+            <div class="val-summary-box">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                <span class="val-badge val-badge-local">Validación local / hispanohablante</span>
+                <strong>${byVal.validacion_local.length}</strong>
+              </div>
+              <p class="small muted" style="margin:0;line-height:1.45;">${byVal.validacion_local.map(m => esc(m.name.split(' (')[0])).join(' · ')}</p>
+            </div>
+            <div class="val-summary-box">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                <span class="val-badge val-badge-std">Estándar en español (sin baremo argentino)</span>
+                <strong>${byVal.estandar_espanol.length}</strong>
+              </div>
+              <p class="small muted" style="margin:0;line-height:1.45;">${byVal.estandar_espanol.map(m => esc(m.name.split(' (')[0])).join(' · ')}</p>
+            </div>
+            <div class="val-summary-box">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                <span class="val-badge val-badge-adapt">Traducción / adaptación local no validada</span>
+                <strong>${byVal.adaptacion_local.length}</strong>
+              </div>
+              <p class="small muted" style="margin:0;line-height:1.45;">${byVal.adaptacion_local.map(m => esc(m.name.split(' (')[0])).join(' · ')}</p>
+            </div>
+          </div>
+        </section>
+      </div>`;
+  }
+
   function renderPage(state) {
     return `
       <main class="container-wide">
@@ -839,22 +897,23 @@ window.ManualUI = (function () {
           <div class="manual-top-row">
             <div>
               <h2 class="card-title">Escalas</h2>
-              <p class="card-desc">Manual técnico (${ENTRIES.length} instrumentos) y paquetes guardados para asignar.</p>
+              <p class="card-desc">Manual técnico (${ENTRIES.length} instrumentos), paquetes guardados y variante lingüística.</p>
             </div>
             <div class="subtabs-bar" role="tablist">
               <button type="button" class="subtab-btn ${activeSubTab === 'manual' ? 'active' : ''}" data-scales-subtab="manual">Manual técnico</button>
               <button type="button" class="subtab-btn ${activeSubTab === 'paquetes' ? 'active' : ''}" data-scales-subtab="paquetes">Paquetes de escalas</button>
+              <button type="button" class="subtab-btn ${activeSubTab === 'variante' ? 'active' : ''}" data-scales-subtab="variante">Variante lingüística</button>
             </div>
           </div>
           ${activeSubTab === 'manual' ? `
             <div class="manual-filter-row">
-              <input type="search" id="manual-search" class="input" placeholder="Buscar escala, síntoma o corte..." style="max-width:280px;">
+              <input type="search" id="manual-search" class="input" placeholder="Buscar escala, dominio, validación o corte..." style="max-width:300px;">
               <div class="subtabs-bar manual-area-pills" id="manual-area-tabs" role="tablist">
                 ${AREA_TABS.map(t => `<button type="button" class="subtab-btn ${activeArea === t.id ? 'active' : ''}" data-manual-area="${esc(t.id)}">${esc(t.label)}</button>`).join('')}
               </div>
             </div>` : ''}
         </div>
-        ${activeSubTab === 'paquetes' ? renderPackagesTab(state) : renderManualTab()}
+        ${activeSubTab === 'paquetes' ? renderPackagesTab(state) : (activeSubTab === 'variante' ? renderLanguageVariantTab() : renderManualTab())}
       </main>`;
   }
 
@@ -913,6 +972,20 @@ window.ManualUI = (function () {
       const inp = document.getElementById('manual-search');
       if (inp) inp.addEventListener('input', () => applyManualFilter(false));
       applyManualFilter(true);
+      return;
+    }
+
+    if (activeSubTab === 'variante') {
+      const saveLang = async val => {
+        const nextCfg = API.saveReportConfigLocal({ languageVariant: val });
+        if (state && state.data) state.data.report_config = nextCfg;
+        try { await API.clinicianSaveReportConfig(nextCfg); if (callbacks && callbacks.showToast) callbacks.showToast(val === 'estandar' ? 'Variante predeterminada: Español estándar.' : 'Variante predeterminada: Español rioplatense.'); }
+        catch (e) { if (callbacks && callbacks.showToast) callbacks.showToast('Variante guardada en este dispositivo.'); }
+        if (callbacks && callbacks.rerender) callbacks.rerender();
+      };
+      const bRio = document.getElementById('esc-lang-rio'), bEst = document.getElementById('esc-lang-est');
+      if (bRio) bRio.addEventListener('click', () => saveLang('rioplatense'));
+      if (bEst) bEst.addEventListener('click', () => saveLang('estandar'));
       return;
     }
 

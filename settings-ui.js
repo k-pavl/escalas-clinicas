@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Pestaña Configuración organizada en 5 subpestañas (v1.9.1)
+ * Escalas Clínicas — Pestaña Configuración organizada en 5 subpestañas (v1.9.2)
  * 1. General (tema, ventana temporal con allegados)
  * 2. Informes y PDF (encabezado, matrícula, firma/sello digital, textos base y orden de escalas)
  * 3. Mensajes (invitaciones predeterminadas y contención/urgencias)
@@ -157,17 +157,6 @@ window.SettingsUI = (function () {
               <span class="small muted">días (±)</span>
               <div class="window-presets">${[30, 45, 60, 90].map(d => `<button type="button" class="btn btn-sm ${windowDays === d ? 'btn-primary' : ''}" data-win-preset="${d}">${d}</button>`).join('')}</div>
             </div>
-          </section>
-          <section class="card" style="grid-column: 1 / -1;">
-            <h3 class="card-title">Variante lingüística de escalas (vista paciente)</h3>
-            <p class="card-desc">Define la variante predeterminada al generar nuevos enlaces (también podés cambiarla puntualmente al asignar cada enlace). En <strong>Español estándar</strong> se utiliza tuteo neutro y textos estándar en escalas de acceso abierto.</p>
-            ${(() => {
-              const langVar = (API.getReportConfig().languageVariant === 'estandar') ? 'estandar' : 'rioplatense';
-              return `<div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
-                <button type="button" class="btn ${langVar === 'rioplatense' ? 'btn-primary' : ''}" id="set-lang-rio" style="flex:1;min-width:180px;">Español rioplatense (voseo)</button>
-                <button type="button" class="btn ${langVar === 'estandar' ? 'btn-primary' : ''}" id="set-lang-est" style="flex:1;min-width:180px;">Español estándar (tuteo neutro)</button>
-              </div>`;
-            })()}
           </section>
         </div>`;
     } else if (subTab === 'informes') {
@@ -416,16 +405,6 @@ window.SettingsUI = (function () {
     const saveWin = (val) => { const n = Math.max(1, Math.min(365, Math.round(Number(val) || 30))); API.savePrefs({ windowDays: n }); showToast(`Ventana temporal fijada en ±${n} días.`); rerender(); };
     if (wInp) wInp.addEventListener('change', () => saveWin(wInp.value));
     document.querySelectorAll('[data-win-preset]').forEach(btn => btn.addEventListener('click', () => saveWin(btn.getAttribute('data-win-preset'))));
-    const saveLang = async (variant) => {
-      const nextCfg = API.saveReportConfigLocal({ languageVariant: variant });
-      try { await API.clinicianSaveReportConfig(nextCfg); if (state.data) state.data.report_config = nextCfg; } catch (e) {}
-      showToast(variant === 'estandar' ? 'Variante predeterminada: Español estándar.' : 'Variante predeterminada: Español rioplatense.');
-      rerender();
-    };
-    const bLangRio = document.getElementById('set-lang-rio'), bLangEst = document.getElementById('set-lang-est');
-    if (bLangRio) bLangRio.addEventListener('click', () => saveLang('rioplatense'));
-    if (bLangEst) bLangEst.addEventListener('click', () => saveLang('estandar'));
-
     // Informes y PDF
     const bRepSave = document.getElementById('set-rep-save');
     if (bRepSave) bRepSave.addEventListener('click', async () => {

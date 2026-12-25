@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Panel Profesional Núcleo (v1.9.1)
+ * Escalas Clínicas — Panel Profesional Núcleo (v1.9.2)
  * - Módulo liviano: delega Resultados a results-ui.js y Respuestas a responses-ui.js.
  * - Escalas asignadas con estados claros (Sin empezar · En proceso · Finalizada),
  *   filtros rápidos y desglose de avance por cada escala incluida.
@@ -513,6 +513,7 @@ window.ClinicianUI = (function () {
           <div class="patient-header-actions">
             <button type="button" class="btn btn-sm btn-primary" id="btn-assign-scales">Asignar escalas</button>
             <button type="button" class="btn btn-sm btn-accent" id="btn-eval-consult">Evaluar en consulta</button>
+            <button type="button" class="btn btn-sm" id="btn-export-report">Generar informe</button>
           </div>
         </div>
         ${p.notas_clinicas ? `<div class="patient-header-notes">${esc(p.notas_clinicas)}</div>` : ''}
@@ -870,7 +871,7 @@ window.ClinicianUI = (function () {
               </div>` : ''}
 
             <div class="field" style="margin-bottom:10px;">
-              <input type="search" id="ma-search" class="input" placeholder="Buscar escala por sigla, nombre o patología..." autocomplete="off">
+              <input type="search" id="ma-search" class="input" placeholder="Buscar escala por sigla, nombre o dominio clínico..." autocomplete="off">
             </div>
             <div id="ma-groups-list" style="display:flex;flex-direction:column;gap:8px;">
               ${groups.map(g => {
@@ -1131,6 +1132,12 @@ window.ClinicianUI = (function () {
     const btnExport = document.getElementById('btn-export-report');
     if (btnExport) btnExport.addEventListener('click', () => {
       const allSubs = (state.data.respuestas || []).filter(r => r.paciente_id === p.paciente_id && r.fecha_envio).sort((a, b) => String(b.fecha_envio).localeCompare(String(a.fecha_envio)));
+      const entsNow = (state.data.entrevistas_clinicas || []).filter(e => e.paciente_id === p.paciente_id);
+      const cgisNow = (state.data.evaluaciones_clinicas || []).filter(c => c.paciente_id === p.paciente_id);
+      if (!allSubs.length && !entsNow.length && !cgisNow.length) {
+        showToast('Todavía no hay evaluaciones registradas para generar un informe.');
+        return;
+      }
       const pacSubs = allSubs.filter(s => s.rol === 'Paciente'), infSubs = allSubs.filter(s => s.rol === 'Allegado');
       const sel = pacSubs.find(s => s.token === state.selectedPacSubToken) || pacSubs[0] || null;
       const idxCur = sel ? pacSubs.findIndex(s => s.token === sel.token) : -1;

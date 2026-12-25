@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.9.1)
+ * Escalas Clínicas — Capa de Datos, Sesión Persistente 30 días y Multi-Allegado (v1.9.2)
  */
 window.AppAPI = (function () {
   'use strict';
@@ -97,7 +97,7 @@ window.AppAPI = (function () {
     hcIntroBase: 'Se sintetizan los resultados cuantitativos de los instrumentos psicométricos administrados en el marco del proceso clínico.',
     pacIntroBase: 'El presente informe sintetiza los resultados de las evaluaciones psicométricas realizadas en el marco del proceso clínico, con el propósito de documentar los hallazgos actuales y facilitar su integración en el seguimiento o en eventuales interconsultas.',
     methodNote: 'Las escalas psicométricas constituyen herramientas cuantitativas de apoyo y seguimiento; sus hallazgos no establecen un diagnóstico nosológico por sí solos y se interpretan integrados a la anamnesis longitudinal y el examen semiológico.',
-    methodNoteAdapt: 'Algunos instrumentos incluidos corresponden a versiones estándar en español o adaptaciones lingüísticas al español rioplatense que no cuentan con baremos poblacionales argentinos específicos; sus puntajes deben ponderarse en función del contexto clínico.',
+    methodNoteAdapt: 'Los instrumentos que corresponden a traducciones o adaptaciones locales no validadas o a versiones estándar en español sin baremos poblacionales argentinos propios se especifican automáticamente al pie del informe.',
     useSignatureImage: true,
     languageVariant: 'rioplatense',
     researchConsentEnabled: false,

@@ -1,11 +1,11 @@
 /**
- * Escalas Clínicas — Pestaña Unificada «Resultados y evolución» (v1.9.1)
+ * Escalas Clínicas — Pestaña Unificada «Resultados y evolución» (v1.9.2)
  */
 window.ResultsUI = (function () {
   'use strict';
 
   const esc = s => window.AppRegistry.esc(s);
-  const LEVEL_NAMES = { alerta: 'Prioritario', significativo: 'Significativo', subumbral: 'Subsindrómico', esperable: 'Esperable' };
+  const LEVEL_NAMES = { alerta: 'Prioritario', significativo: 'Significativo', subumbral: 'Subumbral', esperable: 'Sin hallazgos clínicos' };
   const LEVEL_RANK  = { alerta: 4, significativo: 3, subumbral: 2, esperable: 1 };
   const RMEQ_ZONES = [
     { from: 4, to: 7.5,  label: 'Definitivamente vespertino', fill: 'rgba(194, 65, 12, 0.28)' },
@@ -27,7 +27,7 @@ window.ResultsUI = (function () {
   }
   function sevPill(level, customText) {
     const cls = level === 'alerta' ? 'sev-alerta' : (level === 'significativo' ? 'sev-significativo' : (level === 'subumbral' ? 'sev-subumbral' : 'sev-esperable'));
-    return `<span class="sev-pill ${cls}">${esc(customText || LEVEL_NAMES[level] || 'Esperable')}</span>`;
+    return `<span class="sev-pill ${cls}">${esc(customText || LEVEL_NAMES[level] || 'Sin hallazgos clínicos')}</span>`;
   }
   function levelToBarColor(level) {
     if (level === 'alerta' || level === 'significativo') return 'alert';
@@ -131,9 +131,6 @@ window.ResultsUI = (function () {
   }
 
   function renderDomainAccordion(sec, forceOpen) {
-    const posCards = sec.cards.filter(c => c.level !== 'esperable');
-    const negCards = sec.cards.filter(c => c.level === 'esperable');
-    const allNeg = posCards.length === 0;
     return `
       <details class="disorder-accordion" data-domain-acc="${esc(sec.id)}" ${forceOpen ? 'open' : ''}>
         <summary>
@@ -148,13 +145,7 @@ window.ResultsUI = (function () {
           </div>
         </summary>
         <div class="disorder-body">
-          ${posCards.map(c => c.html).join('')}
-          ${negCards.length ? (allNeg
-            ? negCards.map(c => c.html).join('')
-            : `<details class="neg-scales-toggle">
-                <summary><span>Ver ${negCards.length} escala(s) dentro de rango esperable</span><span class="small muted">▼</span></summary>
-                <div class="neg-scales-body">${negCards.map(c => c.html).join('')}</div>
-              </details>`) : ''}
+          ${sec.cards.map(c => c.html).join('')}
         </div>
       </details>`;
   }
@@ -379,7 +370,7 @@ window.ResultsUI = (function () {
     const pclE = getPacEntryForScale('pcl5');
     if (pclE) { const pc = pclE.sc.pcl5, evo = buildScaleEvo('pcl5', o => o.sum, 80, '/80', { value: 33, label: 'Corte (33)', color: 'alert' }, o => `${o.sum}/80`); pushCard('tra', pc.level, !!evo, { title: 'PCL-5 — Lista de Verificación de Estrés Postraumático', subtitle: `Autorreporte · ${pclE.dateStr} · Total ${pc.sum}/80`, levelLabel: pc.levelLabel, helpKey: 'pcl5', evolution: evo, chartHtml: `<div class="src-chart-slot"><div class="chart-scroll-x"><div class="chart-scroll-inner">${C.svgHorizontalBars([{ label: 'Puntaje total PCL-5', value: pc.sum, valLabel: `${pc.sum}/80`, color: levelToBarColor(pc.level) }, ...pc.clusters.map(c => ({ label: c.label, value: Math.round((c.sum / c.max) * 80), valLabel: `${c.sum}/${c.max}`, color: c.count >= c.req ? 'var(--ch-p0)' : 'muted' }))], 80, { cutoffs: [{ value: 33, label: 'Corte (33)', color: 'alert' }] })}</div></div></div>` }); }
     const itqE = getPacEntryForScale('itq');
-    if (itqE) { const iq = itqE.sc.itq, evo = buildScaleEvo('itq', o => o.totalSym, 48, '/48', null, o => `TEPT ${o.ptsdSym}/24 · DSO ${o.dsoSym}/24`); pushCard('tra', iq.level, !!evo, { title: 'ITQ — Cuestionario Internacional de Trauma (CIE-11)', subtitle: `Autorreporte · ${itqE.dateStr} · Síntomas postraumáticos ${iq.ptsdSym}/24 · Autoorganización ${iq.dsoSym}/24`, levelLabel: iq.levelLabel, helpKey: 'itq', evolution: evo, chartHtml: `<div class="src-chart-slot"><div class="chart-scroll-x"><div class="chart-scroll-inner">${C.svgHorizontalBars(iq.clusters.map(c => ({ label: c.label, value: c.sum, valLabel: `${c.sum}/8${c.met ? ' ✓' : ''}`, color: c.met ? 'alert' : 'muted' })), 8, { cutoffs: [{ value: 2, label: 'Umbral (2)', color: 'warn' }] })}</div></div></div>` }); }
+    if (itqE) { const iq = itqE.sc.itq, evo = buildScaleEvo('itq', o => o.totalSym, 48, '/48', null, o => `TEPT ${o.ptsdSym}/24 · Autoorganización ${o.dsoSym}/24`); pushCard('tra', iq.level, !!evo, { title: 'ITQ — Cuestionario Internacional de Trauma (CIE-11)', subtitle: `Autorreporte · ${itqE.dateStr} · Síntomas postraumáticos ${iq.ptsdSym}/24 · Autoorganización ${iq.dsoSym}/24`, levelLabel: iq.levelLabel, helpKey: 'itq', evolution: evo, chartHtml: `<div class="src-chart-slot"><div class="chart-scroll-x"><div class="chart-scroll-inner">${C.svgHorizontalBars(iq.clusters.map(c => ({ label: c.label, value: c.sum, valLabel: `${c.sum}/8${c.met ? ' ✓' : ''}`, color: c.met ? 'alert' : 'muted' })), 8, { cutoffs: [{ value: 2, label: 'Umbral (2)', color: 'warn' }] })}</div></div></div>` }); }
     const dersE = getPacEntryForScale('ders_sf');
     if (dersE) { const dr = dersE.sc.ders_sf, evo = buildScaleEvo('ders_sf', o => o.sum, 90, '/90', { value: 55, label: 'Marcada (55)', color: 'alert' }, o => `${o.sum}/90`); pushCard('tra', dr.level, !!evo, { title: 'DERS-SF — Escala de Dificultades en la Regulación Emocional', subtitle: `Autorreporte · ${dersE.dateStr} · Total ${dr.sum}/90 (media ${S.formatNum(dr.mean, 2)}/5)`, levelLabel: dr.levelLabel, helpKey: 'ders_sf', evolution: evo, chartHtml: `<div class="src-chart-slot"><div class="chart-scroll-x"><div class="chart-scroll-inner">${C.svgHorizontalBars(dr.subscales.map(s => ({ label: s.label, value: s.sum, valLabel: `${s.sum}/15`, color: s.sum >= 10 ? 'alert' : (s.sum >= 8 ? 'warn' : 'var(--ch-p0)') })), 15, { cutoffs: [{ value: 9, label: 'Elevado (9)', color: 'warn' }] })}</div></div></div>` }); }
 
@@ -430,7 +421,7 @@ window.ResultsUI = (function () {
       const rows = [], parts = [];
       if (baPac) { const o = baPac.sc.baars_actual; rows.push({ idx: 0, name: 'Paciente', isNew: baPac.isNew, date: baPac.dateStr, vals: { inat: `${o.inat.count3}/9`, hi: `${o.hi.count3}/9`, sct: `${o.sct.count3}/9` }, level: o.level, levelLabel: o.levelLabel }); parts.push({ idx: 0, label: 'Paciente', values: [o.inat.count3, o.hi.count3, o.sct.count3], valLabels: [`${o.inat.count3}/9`, `${o.hi.count3}/9`, `${o.sct.count3}/9`] }); }
       baInf.forEach(x => { const b = x.sc.baars_actual_allegado; rows.push({ idx: x.idx, name: x.label, isNew: x.isNew, date: x.dateStr, vals: { inat: `${b.inat.count3}/9`, hi: `${b.hi.count3}/9`, sct: `${b.sct.count3}/9` }, level: b.level, levelLabel: b.levelLabel }); parts.push({ idx: x.idx, label: x.label, values: [b.inat.count3, b.hi.count3, b.sct.count3], valLabels: [`${b.inat.count3}/9`, `${b.hi.count3}/9`, `${b.sct.count3}/9`] }); });
-      const chartHtml = renderInteractiveChartBox('baars_act_' + p.paciente_id, parts, en => C.svgGroupedHorizontalBars([{ label: 'Inatención actual' }, { label: 'Hiperactividad-Impulsividad actual' }, { label: 'Desconexión Cognitiva (SCT)' }], parts.filter((_, i) => en[i]), 9, { showLegend: true, warnCut: 5, alertCut: 5, cutoffs: [{ value: 5, label: 'Corte adulto (5)', color: 'alert' }] }));
+      const chartHtml = renderInteractiveChartBox('baars_act_' + p.paciente_id, parts, en => C.svgGroupedHorizontalBars([{ label: 'Inatención actual' }, { label: 'Hiperactividad-Impulsividad actual' }, { label: 'Desconexión Cognitiva (CDS)' }], parts.filter((_, i) => en[i]), 9, { showLegend: true, warnCut: 5, alertCut: 5, cutoffs: [{ value: 5, label: 'Corte adulto (5)', color: 'alert' }] }));
       const baEntries = pacAsc.filter(x => !!x.sc.baars_actual);
       let baEvo = null;
       if (baEntries.length >= 2) {
@@ -440,12 +431,12 @@ window.ResultsUI = (function () {
           svg: C.svgMultiLineChart([
             { idx: 0, label: 'Inatención', points: baEntries.map(x => ({ label: x.dateStr, value: x.sc.baars_actual.inat.count3 })) },
             { idx: 1, label: 'Hiperactividad-Impulsividad', points: baEntries.map(x => ({ label: x.dateStr, value: x.sc.baars_actual.hi.count3 })) },
-            { idx: 2, label: 'Desconexión Cognitiva (SCT)', points: baEntries.map(x => ({ label: x.dateStr, value: x.sc.baars_actual.sct.count3 })) }
+            { idx: 2, label: 'Desconexión Cognitiva (CDS)', points: baEntries.map(x => ({ label: x.dateStr, value: x.sc.baars_actual.sct.count3 })) }
           ], 9, '/9', { value: 5, label: 'Corte adulto (5)', color: 'alert' }),
-          history: baEntries.slice().reverse().map(x => ({ pacToken: x.token, dateStr: x.dateStr, scoreText: `Inatención ${x.sc.baars_actual.inat.count3}/9 · Hiperactividad-Impulsividad ${x.sc.baars_actual.hi.count3}/9 · SCT ${x.sc.baars_actual.sct.count3}/9`, level: x.sc.baars_actual.level, levelLabel: x.sc.baars_actual.levelLabel }))
+          history: baEntries.slice().reverse().map(x => ({ pacToken: x.token, dateStr: x.dateStr, scoreText: `Inatención ${x.sc.baars_actual.inat.count3}/9 · Hiperactividad-Impulsividad ${x.sc.baars_actual.hi.count3}/9 · CDS ${x.sc.baars_actual.sct.count3}/9`, level: x.sc.baars_actual.level, levelLabel: x.sc.baars_actual.levelLabel }))
         };
       }
-      pushCard('tdah', worstLevel(rows.map(r => r.level)), !!baEvo, { title: 'BAARS-IV Actual + Desconexión Cognitiva (SCT)', subtitle: `${baPac ? 'Autorreporte' : 'Solo allegado(s)'}${baInf.length ? ` + ${baInf.length} allegado(s)` : ''}`, levelLabel: rows[0].levelLabel, helpKey: 'baars_actual', evolution: baEvo, bodyHtml: renderMultiTable(rows, [{ key: 'inat', label: 'Inatención' }, { key: 'hi', label: 'Hiperactividad-Impulsividad' }, { key: 'sct', label: 'SCT' }]), chartHtml });
+      pushCard('tdah', worstLevel(rows.map(r => r.level)), !!baEvo, { title: 'BAARS-IV Actual + Desconexión Cognitiva (CDS)', subtitle: `${baPac ? 'Autorreporte' : 'Solo allegado(s)'}${baInf.length ? ` + ${baInf.length} allegado(s)` : ''}`, levelLabel: rows[0].levelLabel, helpKey: 'baars_actual', evolution: baEvo, bodyHtml: renderMultiTable(rows, [{ key: 'inat', label: 'Inatención' }, { key: 'hi', label: 'Hiperactividad-Impulsividad' }, { key: 'sct', label: 'CDS' }]), chartHtml });
     }
     const aciE = getPacEntryForScale('aci_cds');
     if (aciE) { const aci = aciE.sc.aci_cds, evo = buildScaleEvo('aci_cds', o => o.core10.sum, 30, '/30', { value: 15, label: 'Moderado (15)', color: 'warn' }, o => `Núcleo ${o.core10.sum}/30 · Total ${o.total.sum}/48`); pushCard('tdah', aci.level, !!evo, { title: 'ACI — Inventario de Concentración Adulta (CDS)', subtitle: `Autorreporte · ${aciE.dateStr} · Total 16 ítems: ${aci.total.sum}/48`, levelLabel: aci.levelLabel, helpKey: 'aci_cds', evolution: evo, chartHtml: C.htmlSingleBar({ label: 'Núcleo de Desconexión Cognitiva (10 ítems)', value: aci.core10.sum, valLabel: `${aci.core10.sum}/30`, color: levelToBarColor(aci.level) }, 30, { cutoffs: [{ value: 15, label: 'Moderado (15)', color: 'warn' }, { value: 20, label: 'Elevado (20)', color: 'alert' }] }) }); }
@@ -527,9 +518,10 @@ window.ResultsUI = (function () {
       </div>`;
 
     const domainChipsHtml = sections.length > 1 ? `
-      <div class="domain-quick-bar">
-        ${sections.map(s => `<button type="button" class="domain-quick-chip level-${s.level}" data-jump-domain="${esc(s.id)}">
-          <span class="dq-dot"></span><span>${esc(s.short)}</span>${s.evoCount > 0 ? '<span class="dq-evo-tag">↗</span>' : ''}
+      <div class="quick-domain-map" role="navigation" aria-label="Accesos rápidos por dominio">
+        <span class="quick-map-label">Dominios:</span>
+        ${sections.map(s => `<button type="button" class="quick-map-chip level-${s.level}" data-jump-domain="${esc(s.id)}">
+          <span class="dq-dot"></span><span>${esc(s.short)}</span>${s.evoCount > 0 ? '<span class="dq-evo-tag" title="Con evolución longitudinal">↗</span>' : ''}
         </button>`).join('')}
       </div>` : '';
 

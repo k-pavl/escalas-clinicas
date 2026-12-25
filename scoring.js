@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Motor Psicométrico, Semáforo por Ítem y Contraste Multi-Allegado (v1.9.1)
+ * Escalas Clínicas — Motor Psicométrico, Semáforo por Ítem y Contraste Multi-Allegado (v1.9.2)
  * Terminología psiquiátrica estándar (DSM-5-TR / OMS).
  * Incluye 37 escalas autoadministradas + 7 entrevistas heteroadministradas en consulta.
  * Helpers v1.5.0: concordancia de pronombres, orden jerárquico de allegados y ventana temporal.
@@ -121,10 +121,10 @@ window.AppScoring = (function () {
     if (!totalAll.answered) return null;
     const inatPos = inat.count3 >= 5, hiPos = hi.count3 >= 5, sctPos = sct.count3 >= 5;
     let level = 'esperable', levelLabel = 'Negativo (<5/9)';
-    if (inatPos && hiPos) { level = 'significativo'; levelLabel = 'Positivo — Presentación combinada (≥5/9)'; }
-    else if (inatPos)     { level = 'significativo'; levelLabel = 'Positivo — Presentación inatenta (≥5/9)'; }
-    else if (hiPos)       { level = 'significativo'; levelLabel = 'Positivo — Presentación hiperactivo-impulsiva (≥5/9)'; }
-    else if (inat.count3 >= 3 || hi.count3 >= 3 || sctPos) { level = 'subumbral'; levelLabel = 'Subsindrómico / Evaluar CDS'; }
+    if (inatPos && hiPos) { level = 'significativo'; levelLabel = 'Sobre umbral en inatención e hiperactividad-impulsividad (≥5/9)'; }
+    else if (inatPos)     { level = 'significativo'; levelLabel = 'Sobre umbral en inatención (≥5/9)'; }
+    else if (hiPos)       { level = 'significativo'; levelLabel = 'Sobre umbral en hiperactividad-impulsividad (≥5/9)'; }
+    else if (inat.count3 >= 3 || hi.count3 >= 3 || sctPos) { level = 'subumbral'; levelLabel = 'Síntomas subumbrales / Desconexión Cognitiva elevada'; }
     return {
       inat, hi, hip, imp, sct,
       tdahTotal: { sum: tdahTotal.sum, count3: tdahTotal.count3, max: 72, pct: tdahTotal.answered ? (tdahTotal.sum - tdahTotal.answered) / (tdahTotal.answered * 3) : 0, missing: tdahTotal.missing },
@@ -290,7 +290,7 @@ window.AppScoring = (function () {
     }
     if (!answered) return null;
     let level = 'esperable', levelLabel = 'Negativo (<14)';
-    if (yesCount >= 14)      { level = 'significativo'; levelLabel = 'Positivo para hipomanía (≥14)'; }
+    if (yesCount >= 14)      { level = 'significativo'; levelLabel = 'Tamizaje positivo de síntomas hipomaníacos (≥14)'; }
     else if (yesCount >= 11) { level = 'subumbral';     levelLabel = 'Subsindrómico (11–13)'; }
     return { yesCount, max: 32, answered, missingTotal: 32 - answered, f1Activo: f1, f1Max: f1Idx.length, f2Irritable: f2, f2Max: f2Idx.length, duracion: resp.duracion || '', impacto_global: resp.impacto_global || '', reaccion_otros: resp.reaccion_otros || '', level, levelLabel, cutoffText: 'Corte estándar: ≥14/32 Sí (F1 Activo/Eufórico vs. F2 Irritable/Riesgo)' };
   }
@@ -309,10 +309,10 @@ window.AppScoring = (function () {
     else if (adjStr.indexOf('+4') !== -1 || adjStr.toLowerCase().indexOf('bastante') !== -1) adjPts = 4;
     else if (adjStr.indexOf('+2') !== -1 || adjStr.toLowerCase().indexOf('cierta') !== -1) adjPts = 2;
     const total = checked + adjPts;
-    let level = 'esperable', levelLabel = 'Muy poco probable (0–6)';
-    if (total >= 20)      { level = 'significativo'; levelLabel = 'Alta probabilidad de espectro bipolar (≥20)'; }
-    else if (total >= 13) { level = 'significativo'; levelLabel = 'Probabilidad moderada / Corte positivo (13–19)'; }
-    else if (total >= 7)  { level = 'subumbral';     levelLabel = 'Baja probabilidad (7–12)'; }
+    let level = 'esperable', levelLabel = 'Tamizaje negativo (0–6)';
+    if (total >= 20)      { level = 'significativo'; levelLabel = 'Alta probabilidad en tamizaje (≥20)'; }
+    else if (total >= 13) { level = 'significativo'; levelLabel = 'Moderada probabilidad en tamizaje (13–19)'; }
+    else if (total >= 7)  { level = 'subumbral';     levelLabel = 'Baja probabilidad en tamizaje (7–12)'; }
     return { checked, adjPts, sum: total, max: 25, ajuste_global: adjStr, item6Flag: !!(resp.i6 === 1 || resp.i6 === true || String(resp.i6) === '1'), missingTotal: adjStr ? 0 : 1, level, levelLabel, cutoffText: '0–6 improbable · 7–12 baja · 13–19 moderada (≥13 positivo) · ≥20 alta' };
   }
 
@@ -412,9 +412,9 @@ window.AppScoring = (function () {
       return { ...sd, sum: s, answered: a };
     });
     if (!answered) return null;
-    let level = 'esperable', levelLabel = 'Sin camuflaje elevado (<100)';
-    if (total >= 125) { level = 'significativo'; levelLabel = 'Camuflaje autista muy elevado (≥125)'; }
-    else if (total >= 100) { level = 'subumbral'; levelLabel = 'Camuflaje autista elevado (100–124)'; }
+    let level = 'esperable', levelLabel = 'Sin camuflaje social elevado (<100)';
+    if (total >= 125) { level = 'significativo'; levelLabel = 'Camuflaje social muy elevado (≥125)'; }
+    else if (total >= 100) { level = 'subumbral'; levelLabel = 'Camuflaje social elevado (100–124)'; }
     return { sum: total, max: 175, answered, missingTotal: 25 - answered, subscales: subs, level, levelLabel, cutoffText: '<100 bajo/moderado · ≥100 camuflaje elevado · ≥125 muy elevado' };
   }
 
@@ -430,7 +430,7 @@ window.AppScoring = (function () {
     if (!answered) return null;
     const i2Yes = String(resp.i2 || '').trim().toLowerCase() === 'sí' || String(resp.i2 || '').trim().toLowerCase() === 'si';
     let band = 'Negativo (<5)', level = 'esperable';
-    if (yesCount >= 7) { band = 'Tamizaje positivo para TLP (≥7)'; level = 'significativo'; }
+    if (yesCount >= 7) { band = 'Tamizaje positivo de rasgos límite (≥7)'; level = 'significativo'; }
     else if (yesCount >= 5) { band = 'Subsindrómico (5–6)'; level = 'subumbral'; }
     if (i2Yes) level = 'alerta';
     return { yesCount, max: 10, answered, missingTotal: 10 - answered, item2Flag: i2Yes, alertSafety: i2Yes, level, levelLabel: i2Yes ? `${band} · Riesgo autolesivo/suicida (Ítem 2)` : band, cutoffText: '≥7/10 corte positivo TLP (Ítem 2 positivo = alerta de seguridad)' };
@@ -463,7 +463,7 @@ window.AppScoring = (function () {
     if (!all.answered) return null;
     const total = all.sum, auditC = cSub.sum;
     let level = 'esperable', levelLabel = 'Consumo de bajo riesgo (Zona I · 0–7)';
-    if (total >= 20)      { level = 'significativo'; levelLabel = 'Probable dependencia al alcohol (Zona IV · ≥20)'; }
+    if (total >= 20)      { level = 'significativo'; levelLabel = 'Alto riesgo / indicador de posible trastorno por consumo grave (Zona IV · ≥20)'; }
     else if (total >= 16) { level = 'significativo'; levelLabel = 'Consumo perjudicial (Zona III · 16–19)'; }
     else if (total >= 8)  { level = 'subumbral';     levelLabel = 'Consumo de riesgo (Zona II · 8–15)'; }
     return { sum: total, max: 40, auditC, auditCMax: 12, answered: all.answered, missingTotal: all.missing, level, levelLabel, cutoffText: 'OMS: 0–7 bajo riesgo · 8–15 riesgo · 16–19 perjudicial · ≥20 probable dependencia' };
@@ -488,9 +488,9 @@ window.AppScoring = (function () {
       return { key: m.key, label: m.label, hyper: hy, hypo: ho, sum: hy + ho, max: 24, answered: a };
     });
     if (!answered) return null;
-    let level = 'esperable', levelLabel = 'Perfil sensorial dentro de rango esperado (<55)';
-    if (total >= 80) { level = 'significativo'; levelLabel = 'Sensibilidad sensorial atípica marcada (≥80)'; }
-    else if (total >= 55) { level = 'subumbral'; levelLabel = 'Sensibilidad sensorial elevada (55–79)'; }
+    let level = 'esperable', levelLabel = 'Sin alteraciones sensoriales significativas (<55)';
+    if (total >= 80) { level = 'significativo'; levelLabel = 'Reactividad sensorial marcada (≥80)'; }
+    else if (total >= 55) { level = 'subumbral'; levelLabel = 'Reactividad sensorial elevada (55–79)'; }
     return { sum: total, max: 168, hyperSum, hypoSum, hyperMax: 84, hypoMax: 84, answered, missingTotal: 42 - answered, modalities, level, levelLabel, cutoffText: '<55 rango esperado · 55–79 elevada · ≥80 marcada (Hiper e Hiposensibilidad en 7 modalidades)' };
   }
   function scoreOcir(resp) {
@@ -508,7 +508,7 @@ window.AppScoring = (function () {
     });
     if (!answered) return null;
     let level = 'esperable', levelLabel = 'Negativo (<15)';
-    if (total >= 21) { level = 'significativo'; levelLabel = 'Tamizaje positivo para TOC (≥21)'; }
+    if (total >= 21) { level = 'significativo'; levelLabel = 'Tamizaje positivo de síntomas obsesivo-compulsivos (≥21)'; }
     else if (total >= 15) { level = 'subumbral'; levelLabel = 'Síntomas obsesivo-compulsivos subsindrómicos (15–20)'; }
     return { sum: total, max: 72, answered, missingTotal: 18 - answered, subscales, level, levelLabel, cutoffText: 'Corte clínico estándar OCI-R: ≥21/72 (15–20 subsindrómico)' };
   }
@@ -535,10 +535,10 @@ window.AppScoring = (function () {
     const all = calcSubscale(resp, 1, 7);
     if (!all.answered) return null;
     let band = 'Sin síntomas de pánico (0–1)', level = 'esperable';
-    if (all.sum >= 16) { band = 'Trastorno de pánico grave (≥16)'; level = 'significativo'; }
-    else if (all.sum >= 10) { band = 'Trastorno de pánico marcado (10–15)'; level = 'significativo'; }
-    else if (all.sum >= 6) { band = 'Trastorno de pánico moderado / Corte clínico (6–9)'; level = 'significativo'; }
-    else if (all.sum >= 2) { band = 'Síntomas de pánico leves / limítrofes (2–5)'; level = 'subumbral'; }
+    if (all.sum >= 16) { band = 'Síntomas de pánico graves (≥16)'; level = 'significativo'; }
+    else if (all.sum >= 10) { band = 'Síntomas de pánico marcados (10–15)'; level = 'significativo'; }
+    else if (all.sum >= 6) { band = 'Síntomas de pánico moderados (6–9)'; level = 'significativo'; }
+    else if (all.sum >= 2) { band = 'Síntomas de pánico leves (2–5)'; level = 'subumbral'; }
     return { sum: all.sum, max: 28, answered: all.answered, missingTotal: all.missing, band, level, levelLabel: band, cutoffText: '0–1 sin síntomas · 2–5 leve · 6–9 moderado (≥6 corte clínico) · 10–15 marcado · ≥16 grave' };
   }
   function scoreItq(resp) {
@@ -557,7 +557,7 @@ window.AppScoring = (function () {
     let level = 'esperable', levelLabel = 'Bajo umbral de la escala';
     if (cptsdMet) { level = 'significativo'; levelLabel = 'Supera umbrales de síntomas postraumáticos y autoorganización'; }
     else if (ptsdMet) { level = 'significativo'; levelLabel = 'Supera umbrales de síntomas postraumáticos'; }
-    else if (dsoMet) { level = 'subumbral'; levelLabel = 'Alteración de la autoorganización (DSO) sin TEPT completo'; }
+    else if (dsoMet) { level = 'subumbral'; levelLabel = 'Alteraciones en la autoorganización sin cumplir umbrales completos de TEPT'; }
     else if (ptsdSym >= 8 || dsoSym >= 8) { level = 'subumbral'; levelLabel = 'Síntomas postraumáticos subsindrómicos'; }
     return {
       ptsdSym, dsoSym, totalSym: ptsdSym + dsoSym, maxSym: 48, ptsdMet, dsoMet, cptsdMet, answered: all.answered, missingTotal: all.missing, level, levelLabel,
@@ -565,11 +565,11 @@ window.AppScoring = (function () {
         { label: 'TEPT · Reexperimentación', sum: sum([re1,re2].filter(v=>v!==null)), max: 8, met: ge2(re1,re2) },
         { label: 'TEPT · Evitación', sum: sum([av1,av2].filter(v=>v!==null)), max: 8, met: ge2(av1,av2) },
         { label: 'TEPT · Amenaza actual', sum: sum([th1,th2].filter(v=>v!==null)), max: 8, met: ge2(th1,th2) },
-        { label: 'DSO · Desregulación afectiva', sum: sum([ad1,ad2].filter(v=>v!==null)), max: 8, met: ge2(ad1,ad2) },
-        { label: 'DSO · Autoconcepto negativo', sum: sum([nsc1,nsc2].filter(v=>v!==null)), max: 8, met: ge2(nsc1,nsc2) },
-        { label: 'DSO · Alteraciones vinculares', sum: sum([dr1,dr2].filter(v=>v!==null)), max: 8, met: ge2(dr1,dr2) }
+        { label: 'Autoorganización · Desregulación afectiva', sum: sum([ad1,ad2].filter(v=>v!==null)), max: 8, met: ge2(ad1,ad2) },
+        { label: 'Autoorganización · Autoconcepto negativo', sum: sum([nsc1,nsc2].filter(v=>v!==null)), max: 8, met: ge2(nsc1,nsc2) },
+        { label: 'Autoorganización · Alteraciones vinculares', sum: sum([dr1,dr2].filter(v=>v!==null)), max: 8, met: ge2(dr1,dr2) }
       ],
-      cutoffText: 'Algoritmo CIE-11: ítem ≥2 en cada cluster + deterioro funcional (TEPT complejo = TEPT + DSO)'
+      cutoffText: 'Algoritmo CIE-11: ítem ≥2 en cada cluster + deterioro funcional (TEPT complejo = TEPT + Alteraciones en la autoorganización)'
     };
   }
   function scoreDersSf(resp) {
@@ -587,10 +587,10 @@ window.AppScoring = (function () {
     });
     if (!answered) return null;
     const mean = total / answered;
-    let level = 'esperable', levelLabel = 'Regulación emocional dentro de rango esperado (<45)';
+    let level = 'esperable', levelLabel = 'Sin dificultades significativas en regulación emocional (<45)';
     if (total >= 55) { level = 'significativo'; levelLabel = 'Desregulación emocional marcada (≥55)'; }
     else if (total >= 45) { level = 'subumbral'; levelLabel = 'Desregulación emocional moderada (45–54)'; }
-    return { sum: total, max: 90, mean, answered, missingTotal: 18 - answered, subscales, level, levelLabel, cutoffText: 'Rango 18–90 (<45 esperada · 45–54 moderada · ≥55 marcada; ítems 1, 4 y 6 invertidos)' };
+    return { sum: total, max: 90, mean, answered, missingTotal: 18 - answered, subscales, level, levelLabel, cutoffText: 'Rango 18–90 (<45 sin dificultades significativas · 45–54 moderada · ≥55 marcada; ítems 1, 4 y 6 invertidos)' };
   }
   function scoreDast10(resp) {
     if (!resp) return null;
@@ -601,11 +601,11 @@ window.AppScoring = (function () {
       if (i === 3) { if (isNo) total++; } else { if (isYes) total++; }
     }
     if (!answered) return null;
-    let band = 'Sin problemas reportados (0)', level = 'esperable';
-    if (total >= 9) { band = 'Nivel grave (9–10 · evaluación intensiva)'; level = 'significativo'; }
-    else if (total >= 6) { band = 'Nivel sustancial (6–8 · evaluación intensiva)'; level = 'significativo'; }
-    else if (total >= 3) { band = 'Nivel moderado (3–5 · profundizar evaluación)'; level = 'significativo'; }
-    else if (total >= 1) { band = 'Nivel bajo (1–2 · monitoreo / consejo breve)'; level = 'subumbral'; }
+    let band = 'Sin indicadores de consumo problemático (0)', level = 'esperable';
+    if (total >= 9) { band = 'Grado grave (9–10)'; level = 'significativo'; }
+    else if (total >= 6) { band = 'Grado sustancial (6–8)'; level = 'significativo'; }
+    else if (total >= 3) { band = 'Grado moderado (3–5)'; level = 'significativo'; }
+    else if (total >= 1) { band = 'Grado bajo (1–2)'; level = 'subumbral'; }
     return { sum: total, max: 10, answered, missingTotal: 10 - answered, band, level, levelLabel: band, cutoffText: '0 sin riesgo · 1–2 bajo · 3–5 moderado · 6–8 sustancial · 9–10 grave (ítem 3 invertido)' };
   }
   function scoreRmeq(resp) {
@@ -631,7 +631,7 @@ window.AppScoring = (function () {
     if (!resp) return null;
     const all = calcSubscale(resp, 1, 8), total = all.sum;
     if (!all.answered) return null;
-    let band = 'Somnolencia diurna normal (0–10)', level = 'esperable';
+    let band = 'Sin somnolencia diurna excesiva (0–10)', level = 'esperable';
     if (total >= 16) { band = 'Somnolencia diurna grave (≥16)'; level = 'significativo'; }
     else if (total >= 13) { band = 'Somnolencia diurna moderada (13–15)'; level = 'significativo'; }
     else if (total >= 11) { band = 'Somnolencia diurna leve (11–12)'; level = 'subumbral'; }
@@ -642,8 +642,8 @@ window.AppScoring = (function () {
     const all = calcSubscale(resp, 1, 16), total = all.sum;
     if (!all.answered) return null;
     let band = 'Sin conductas de atracón significativas (≤17)', level = 'esperable';
-    if (total >= 27) { band = 'Atracones graves (≥27)'; level = 'significativo'; }
-    else if (total >= 18) { band = 'Atracones moderados (18–26)'; level = 'subumbral'; }
+    if (total >= 27) { band = 'Sintomatología de atracón grave (≥27)'; level = 'significativo'; }
+    else if (total >= 18) { band = 'Sintomatología de atracón moderada (18–26)'; level = 'subumbral'; }
     return { sum: total, max: 46, answered: all.answered, missingTotal: all.missing, band, level, levelLabel: band, cutoffText: '0–17 sin atracones significativos · 18–26 moderados · ≥27 graves' };
   }
   function scoreSalsex(resp) {
@@ -651,8 +651,8 @@ window.AppScoring = (function () {
     const screenYes = parseFlexibleNumber(resp.i1) === 1, spontaneousNo = parseFlexibleNumber(resp.i2) === 1;
     const sub = calcSubscale(resp, 3, 7), total = sub.sum, i7 = parseFlexibleNumber(resp.i7) || 0;
     if (!sub.answered && resp.i1 === undefined && resp.i2 === undefined) return null;
-    let band = 'Sin disfunción sexual reportada (0)', level = 'esperable';
-    if (total >= 11 || i7 === 3) { band = i7 === 3 ? 'Disfunción sexual mal tolerada (riesgo de abandono)' : 'Disfunción sexual grave (11–15)'; level = 'significativo'; }
+    let band = 'Sin disfunción sexual referida (0)', level = 'esperable';
+    if (total >= 11 || i7 === 3) { band = i7 === 3 ? 'Disfunción sexual mal tolerada (riesgo potencial de no adherencia)' : 'Disfunción sexual grave (11–15)'; level = 'significativo'; }
     else if (total >= 6) { band = 'Disfunción sexual moderada (6–10)'; level = 'significativo'; }
     else if (total >= 1 || screenYes) { band = 'Disfunción sexual leve (1–5)'; level = 'subumbral'; }
     return {
@@ -667,9 +667,9 @@ window.AppScoring = (function () {
     const _fbAns = [resp.i1, resp.i2, resp.i3].filter(x => x !== undefined && x !== null && String(x).trim() !== '').length;
     if (!_fbAns) return null;
     const freq = parseFlexibleNumber(resp.i1) || 0, inten = parseFlexibleNumber(resp.i2) || 0, burden = parseFlexibleNumber(resp.i3) || 0;
-    let level = 'esperable', levelLabel = 'Efectos adversos bien tolerados (Interferencia 0–2)';
-    if (burden >= 5) { level = 'significativo'; levelLabel = 'Interferencia grave / intolerable (≥5 · revisar esquema)'; }
-    else if (burden >= 3) { level = 'subumbral'; levelLabel = 'Interferencia moderada a marcada (3–4 · considerar ajuste)'; }
+    let level = 'esperable', levelLabel = 'Sin interferencia significativa por efectos adversos (0–2)';
+    if (burden >= 5) { level = 'significativo'; levelLabel = 'Interferencia grave por efectos adversos (≥5)'; }
+    else if (burden >= 3) { level = 'subumbral'; levelLabel = 'Interferencia moderada a marcada por efectos adversos (3–4)'; }
     return { freq, inten, burden, max: 6, answered: [resp.i1, resp.i2, resp.i3].filter(x => x !== undefined && x !== '').length, level, levelLabel, cutoffText: 'Carga/Interferencia (Ítem 3): 0–2 aceptable · 3–4 valorar ajuste · 5–6 modificar tratamiento' };
   }
   function scoreWho5(resp) {
@@ -738,10 +738,10 @@ window.AppScoring = (function () {
     const items = (datos && datos.items) || {}; let total = 0, answered = 0;
     for (let i = 1; i <= 10; i++) { const v = parseFlexibleNumber(items['i' + i]); if (v !== null) { total += v; answered++; } }
     const i10 = parseFlexibleNumber(items.i10) || 0;
-    let band = 'Normal / Remisión', level = 'esperable';
-    if (total >= 35) { band = 'Depresión grave'; level = 'significativo'; }
-    else if (total >= 20) { band = 'Depresión moderada'; level = 'significativo'; }
-    else if (total >= 7)  { band = 'Depresión leve'; level = 'subumbral'; }
+    let band = 'Sin síntomas depresivos clínicos / Remisión (0–6)', level = 'esperable';
+    if (total >= 35) { band = 'Síntomas depresivos graves'; level = 'significativo'; }
+    else if (total >= 20) { band = 'Síntomas depresivos moderados'; level = 'significativo'; }
+    else if (total >= 7)  { band = 'Síntomas depresivos leves'; level = 'subumbral'; }
     if (i10 >= 2) level = 'alerta';
     return { total, max: 60, answered, item10: i10, alertSafety: i10 >= 2, band, level, label: i10 >= 2 ? `${band} · Riesgo suicida (Ítem 10: ${i10}/6)` : band };
   }
@@ -749,11 +749,11 @@ window.AppScoring = (function () {
   function scoreYmrs(datos) {
     const items = (datos && datos.items) || {}; let total = 0, answered = 0;
     for (let i = 1; i <= 11; i++) { const v = parseFlexibleNumber(items['i' + i]); if (v !== null) { total += v; answered++; } }
-    let band = 'Remisión / Sin manía', level = 'esperable';
-    if (total >= 38) { band = 'Manía grave'; level = 'significativo'; }
-    else if (total >= 26) { band = 'Manía moderada'; level = 'significativo'; }
-    else if (total >= 20) { band = 'Manía leve'; level = 'significativo'; }
-    else if (total >= 13) { band = 'Síntomas subsindrómicos / hipomanía leve'; level = 'subumbral'; }
+    let band = 'Sin síntomas maníacos / Remisión', level = 'esperable';
+    if (total >= 38) { band = 'Síntomas maníacos graves'; level = 'significativo'; }
+    else if (total >= 26) { band = 'Síntomas maníacos moderados'; level = 'significativo'; }
+    else if (total >= 20) { band = 'Síntomas maníacos leves'; level = 'significativo'; }
+    else if (total >= 13) { band = 'Síntomas hipomaníacos subsindrómicos'; level = 'subumbral'; }
     return { total, max: 60, answered, band, level, label: band };
   }
 
@@ -771,11 +771,11 @@ window.AppScoring = (function () {
     const items = (datos && datos.items) || {}; let obs = 0, comp = 0, answered = 0;
     for (let i = 1; i <= 10; i++) { const v = parseFlexibleNumber(items['i' + i]); if (v !== null) { if (i <= 5) obs += v; else comp += v; answered++; } }
     const total = obs + comp;
-    let band = 'TOC subclínico / remisión (0–7)', level = 'esperable';
-    if (total >= 32) { band = 'TOC extremo (32–40)'; level = 'significativo'; }
-    else if (total >= 24) { band = 'TOC grave (24–31)'; level = 'significativo'; }
-    else if (total >= 16) { band = 'TOC moderado (16–23)'; level = 'significativo'; }
-    else if (total >= 8) { band = 'TOC leve (8–15)'; level = 'subumbral'; }
+    let band = 'Síntomas obsesivo-compulsivos subclínicos / remisión (0–7)', level = 'esperable';
+    if (total >= 32) { band = 'Síntomas obsesivo-compulsivos extremos (32–40)'; level = 'significativo'; }
+    else if (total >= 24) { band = 'Síntomas obsesivo-compulsivos graves (24–31)'; level = 'significativo'; }
+    else if (total >= 16) { band = 'Síntomas obsesivo-compulsivos moderados (16–23)'; level = 'significativo'; }
+    else if (total >= 8) { band = 'Síntomas obsesivo-compulsivos leves (8–15)'; level = 'subumbral'; }
     return { total, obs, comp, max: 40, answered, band, level, label: band };
   }
   function scoreFast(datos) {

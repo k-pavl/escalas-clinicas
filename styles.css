@@ -1,5 +1,5 @@
 /* ============================================================================
- * ESCALAS CLÍNICAS — Hoja de estilos consolidada v1.9.1
+ * ESCALAS CLÍNICAS — Hoja de estilos consolidada v1.9.2
  * Estética editorial clínica (papel cálido #FAF9F6) + Modo Oscuro OLED (#000)
  * ============================================================================ */
 
@@ -2629,7 +2629,7 @@ body.theme-dark .subtab-btn.active { color: #131820; }
 /* ============================================================================
    v1.9.1 — LAYOUT UNIFICADO, C-SSRS, EVOLUCIÓN INTEGRADA, PRINT LIMPIO, A11Y
    ============================================================================ */
-.settings-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pkg-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 .neg-scales-body { grid-template-columns: 1fr; }
 .modal-card { max-height: 90dvh; }
@@ -2711,4 +2711,31 @@ button:focus-visible, .btn:focus-visible, .tab-btn:focus-visible, .subtab-btn:fo
   body.mode-patient .sticky-footer-inner { flex-wrap: wrap; gap: 6px; }
   body.mode-patient .sticky-footer-inner > .progress-wrap,
   body.mode-patient .sticky-footer-inner > div:first-child { flex: 1 1 100%; }
+}
+
+
+/* ============================================================================
+   v1.9.2 — PÍLDORAS DE DOMINIO PULIDAS, INSIGNIAS DE VALIDACIÓN, 2 COLS CONFIG
+   ============================================================================ */
+.quick-domain-map { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 12px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.quick-map-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 5px 11px; font-size: 0.78rem; font-weight: 700; cursor: pointer; border: 1px solid var(--border-strong); background: var(--surface-alt); color: var(--text); transition: transform 0.12s ease, opacity 0.12s ease; }
+.dq-dot { width: 7px; height: 7px; border-radius: 999px; background: currentColor; opacity: 0.85; flex-shrink: 0; }
+.quick-map-chip.level-esperable { background: var(--sev-ok-bg, var(--surface-alt)); color: var(--sev-ok-fg, var(--text-muted)); border-color: var(--sev-ok-border, var(--border)); }
+.quick-map-chip.level-subumbral { background: var(--sev-warn-bg); color: var(--sev-warn-fg); border-color: var(--sev-warn-border); }
+.quick-map-chip.level-significativo, .quick-map-chip.level-alerta { background: var(--sev-alert-bg); color: var(--sev-alert-fg); border-color: var(--sev-alert-border); }
+
+.manual-badge-pair { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; flex-shrink: 0; }
+.val-badge { display: inline-flex; align-items: center; font-size: 0.69rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
+.val-badge-local { background: var(--ok-bg); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.val-badge-std   { background: var(--primary-soft); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 32%, transparent); }
+.val-badge-adapt { background: var(--warn-bg); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+
+.val-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.val-summary-box { padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-alt); }
+
+@media (max-width: 820px) {
+  .quick-domain-map { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .quick-map-chip { flex: 0 0 auto; white-space: nowrap; }
+  .patient-header-actions { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+  .patient-header-actions .btn { flex: 1 1 auto; }
 }

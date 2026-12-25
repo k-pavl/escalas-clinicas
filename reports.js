@@ -1,5 +1,5 @@
 /**
- * Escalas Clínicas — Motor Unificado de Informes A4 y Texto para HC (v1.9.1)
+ * Escalas Clínicas — Motor Unificado de Informes A4 y Texto para HC (v1.9.2)
  */
 window.AppReports = (function () {
   'use strict';
@@ -136,16 +136,35 @@ window.AppReports = (function () {
   }
 
   function buildMethodNote(evCtx, reportCfg) {
-    const S = window.AppScoring, base = String(reportCfg.methodNote || '').trim(), adapt = String(reportCfg.methodNoteAdapt || '').trim();
-    if (!base && !adapt) return '';
-    if (!adapt) return base;
-    const valMap = (S && S.SCALE_VALIDATION_STATUS) || {}, activeIds = new Set();
-    evCtx.ents.forEach(e => activeIds.add(e.instrumento_id));
-    evCtx.pacSubs.forEach(ps => evCtx.orderedScales.forEach(sid => { if (ps.sc[sid]) activeIds.add(sid); }));
-    evCtx.infSubs.forEach(inf => evCtx.orderedScales.forEach(sid => { if (inf.sc[sid + '_allegado']) activeIds.add(sid); }));
+    const S = window.AppScoring;
+    const base = String((reportCfg && reportCfg.methodNote) || window.AppAPI.DEFAULT_REPORT_CONFIG.methodNote || '').trim();
+    const valMap = (S && S.SCALE_VALIDATION_STATUS) || {};
+    const activeIds = [];
+    const seen = new Set();
+    const pushId = id => { if (id && !seen.has(id)) { seen.add(id); activeIds.push(id); } };
+    evCtx.ents.forEach(e => pushId(e.instrumento_id));
+    evCtx.orderedScales.forEach(sid => {
+      if (evCtx.pacSubs.some(ps => !!ps.sc[sid]) || evCtx.infSubs.some(inf => !!inf.sc[sid + '_allegado'])) pushId(sid);
+    });
+
+    const shortName = id => (META_MAP[id] && META_MAP[id].name.split(' (')[0]) || id.toUpperCase();
+    const unvalidatedNames = activeIds.filter(id => valMap[id] === 'adaptacion_local').map(shortName);
+    const stdNoBaremoNames = activeIds.filter(id => valMap[id] === 'estandar_espanol').map(shortName);
     const anyRio = evCtx.pacSubs.some(ps => (ps.sub && ps.sub.metadatos && ps.sub.metadatos.language_variant) === 'rioplatense') ||
                    evCtx.infSubs.some(inf => (inf.sub && inf.sub.metadatos && inf.sub.metadatos.language_variant) === 'rioplatense');
-    return (anyRio || Array.from(activeIds).some(id => valMap[id] !== 'validacion_local')) ? (base ? base + ' ' + adapt : adapt) : base;
+
+    const parts = [];
+    if (base) parts.push(base);
+    if (unvalidatedNames.length) {
+      parts.push(`Aclaración sobre traducciones y validación: los siguientes instrumentos corresponden a traducciones o adaptaciones clínicas locales no validadas localmente y sin baremos poblacionales argentinos propios (${unvalidatedNames.join(', ')}); sus puntajes deben ponderarse en función del contexto clínico.`);
+    }
+    if (stdNoBaremoNames.length) {
+      parts.push(`Los siguientes instrumentos corresponden a versiones estándar en español sin baremo poblacional argentino específico (${stdNoBaremoNames.join(', ')})${anyRio ? ', administrados con adaptación lingüística al español rioplatense' : ''}.`);
+    } else if (anyRio && !unvalidatedNames.length) {
+      const customAdapt = String((reportCfg && reportCfg.methodNoteAdapt) || '').trim();
+      if (customAdapt) parts.push(customAdapt);
+    }
+    return parts.join(' ');
   }
 
   function buildModalityBlocks(evCtx) {
@@ -278,7 +297,7 @@ window.AppReports = (function () {
       if (anyHighlightOrEvo) paras.push(sentences.join(' '));
       else localNames.forEach(n => negOnlyNames.push(n));
     });
-    if (negOnlyNames.length) paras.push(`En las restantes escalas administradas (${negOnlyNames.join(', ')}), los puntajes se ubicaron dentro de rangos esperables o por debajo de los puntos de corte de referencia.`);
+    if (negOnlyNames.length) paras.push(`En las restantes escalas administradas (${negOnlyNames.join(', ')}), los puntajes se ubicaron sin hallazgos clínicos significativos.`);
     return paras.join('\n\n');
   }
 
@@ -328,7 +347,7 @@ window.AppReports = (function () {
       } else if (sid === 'baars_actual') {
         rows.push({ dim: 'Inatención actual', val: `${o.inat.count3}/9`, interp: o.inat.count3 >= 5 ? 'Sobre umbral adulto (≥5)' : 'Bajo umbral adulto' });
         rows.push({ dim: 'Hiperactividad-Impulsividad actual', val: `${o.hi.count3}/9`, interp: o.hi.count3 >= 5 ? 'Sobre umbral adulto (≥5)' : 'Bajo umbral adulto' });
-        rows.push({ dim: 'Desconexión Cognitiva (SCT)', val: `${o.sct.count3}/9`, interp: o.sct.count3 >= 5 ? 'Elevado (≥5)' : 'Bajo umbral' });
+        rows.push({ dim: 'Desconexión Cognitiva (CDS)', val: `${o.sct.count3}/9`, interp: o.sct.count3 >= 5 ? 'Elevado (≥5)' : 'Bajo umbral' });
         if (o.edad_inicio) rows.push({ dim: 'Edad de inicio referida', val: String(o.edad_inicio) });
         if (o.ambitos) rows.push({ dim: 'Ámbitos afectados', val: o.ambitos });
       } else if (sid === 'bdefs_lf' && o.dimensions) {
@@ -338,7 +357,7 @@ window.AppReports = (function () {
       } else if (sid === 'hcl32') {
         rows.push({ dim: 'Factor 1 (Activo / Eufórico)', val: `${o.f1Activo}/${o.f1Max}` }, { dim: 'Factor 2 (Irritable / Riesgo)', val: `${o.f2Irritable}/${o.f2Max}` });
       } else if (sid === 'gsq') {
-        (o.modalities || []).forEach(md => rows.push({ dim: md.label, val: `Hipersensibilidad ${md.hyper}/12 · Hiposensibilidad ${md.hypo}/12`, interp: (md.hyper >= 7 || md.hypo >= 7) ? 'Modalidad elevada (≥7)' : 'Dentro de rango esperado' }));
+        (o.modalities || []).forEach(md => rows.push({ dim: md.label, val: `Hipersensibilidad ${md.hyper}/12 · Hiposensibilidad ${md.hypo}/12`, interp: (md.hyper >= 7 || md.hypo >= 7) ? 'Modalidad elevada (≥7)' : 'Sin alteraciones significativas' }));
       } else if (sid === 'fibser') {
         rows.push({ dim: 'Frecuencia', val: `${o.freq}/6` }, { dim: 'Intensidad', val: `${o.inten}/6` }, { dim: 'Interferencia cotidiana', val: `${o.burden}/6`, interp: o.burden >= 5 ? 'Revisar / ajustar (≥5)' : (o.burden >= 3 ? 'Revisar tolerabilidad (≥3)' : 'Tolerabilidad aceptable') });
       } else if (Array.isArray(o.subscales)) {
@@ -441,12 +460,12 @@ window.AppReports = (function () {
           const series = [];
           if (refPac) { const o = refPac.sc.baars_actual; series.push({ idx: 0, label: `Paciente (${refPac.dateStr})`, values: [o.inat.count3, o.hi.count3, o.sct.count3], valLabels: [`${o.inat.count3}/9`, `${o.hi.count3}/9`, `${o.sct.count3}/9`] }); }
           baInfWin.forEach(x => { const b = x.sc.baars_actual_allegado; series.push({ idx: x.idx, label: `${x.label} (${x.dateStr})`, values: [b.inat.count3, b.hi.count3, b.sct.count3], valLabels: [`${b.inat.count3}/9`, `${b.hi.count3}/9`, `${b.sct.count3}/9`] }); });
-          boxes.push({ title: baInfWin.length ? `BAARS-IV Actual + Desconexión Cognitiva — Contraste multi-informante${refPac ? ' (' + refPac.dateStr + ')' : ''}` : `BAARS-IV Actual + Desconexión Cognitiva (${refPac.dateStr})`, svg: C.svgGroupedHorizontalBars([{ label: 'Inatención actual' }, { label: 'Hiperactividad-Impulsividad actual' }, { label: 'Desconexión Cognitiva (SCT)' }], series, 9, { showLegend: series.length > 1, warnCut: 5, alertCut: 5, cutoffs: showCutoffs ? [{ value: 5, label: 'Corte adulto (5)', color: 'alert' }] : [] }) });
+          boxes.push({ title: baInfWin.length ? `BAARS-IV Actual + Desconexión Cognitiva — Contraste multi-informante${refPac ? ' (' + refPac.dateStr + ')' : ''}` : `BAARS-IV Actual + Desconexión Cognitiva (${refPac.dateStr})`, svg: C.svgGroupedHorizontalBars([{ label: 'Inatención actual' }, { label: 'Hiperactividad-Impulsividad actual' }, { label: 'Desconexión Cognitiva (CDS)' }], series, 9, { showLegend: series.length > 1, warnCut: 5, alertCut: 5, cutoffs: showCutoffs ? [{ value: 5, label: 'Corte adulto (5)', color: 'alert' }] : [] }) });
         }
         if (pacCount >= 2) {
           const pI = [], pH = [], pS = [];
           pacSubs.forEach(ps => { if (!ps.sc.baars_actual) return; pI.push({ label: ps.dateStr, value: ps.sc.baars_actual.inat.count3 }); pH.push({ label: ps.dateStr, value: ps.sc.baars_actual.hi.count3 }); pS.push({ label: ps.dateStr, value: ps.sc.baars_actual.sct.count3 }); });
-          boxes.push({ title: 'Evolución longitudinal — BAARS-IV Actual + Desconexión Cognitiva (autorreporte)', svg: C.svgMultiLineChart([{ idx: 0, label: 'Inatención', points: pI }, { idx: 1, label: 'Hiperactividad-Impulsividad', points: pH }, { idx: 2, label: 'Desconexión Cognitiva (SCT)', points: pS }], 9, '/9', showCutoffs ? { value: 5, label: 'Corte adulto (5)', color: 'alert' } : null) });
+          boxes.push({ title: 'Evolución longitudinal — BAARS-IV Actual + Desconexión Cognitiva (autorreporte)', svg: C.svgMultiLineChart([{ idx: 0, label: 'Inatención', points: pI }, { idx: 1, label: 'Hiperactividad-Impulsividad', points: pH }, { idx: 2, label: 'Desconexión Cognitiva (CDS)', points: pS }], 9, '/9', showCutoffs ? { value: 5, label: 'Corte adulto (5)', color: 'alert' } : null) });
         }
         return;
       }
